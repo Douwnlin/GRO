@@ -413,20 +413,22 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .cform { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .cform label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); } .cform .wide { grid-column:1 / -1; } .cform input, .cform select { font:inherit; }
 @media (max-width:820px) { .settings { flex-direction:column; height:auto; } .settings .side { width:100%; } .sbody { padding:16px; } .cform { grid-template-columns:1fr; } }
 
-/* ---- vault (lock screen) ---- */
-#vault{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#14161f;padding:16px;font-family:system-ui,sans-serif;color:#e8eaf2}
-#vault .vbox{width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
-#vault h1{margin:0 0 4px;font-size:22px}
-#vault p{margin:0;font-size:14px;line-height:1.45;color:#aeb4c8}
-#vault input{padding:12px 14px;border-radius:10px;border:1px solid #3a3f55;background:#1d2030;color:inherit;font-size:16px}
-#vault .vbtn{padding:12px;border-radius:10px;border:0;background:#8ab4ff;color:#10131c;font-size:16px;font-weight:600;cursor:pointer}
-#vault .vbtn:disabled{opacity:.6}
-#vault .vmsg{min-height:18px;color:#ffb4a8}
-#vault .vlink{background:none;border:0;color:#8ab4ff;font-size:13px;cursor:pointer;padding:4px}
-
-/* ---- security panel ---- */
-.sec-list{display:flex;flex-direction:column;gap:6px;margin:8px 0}
-.sec-row{display:flex;gap:10px;align-items:center;font-size:14px}
-.sec-dot{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;background:#8a8f9c33}
-.sec-row.ok .sec-dot{background:#2e9e5b;color:#fff}.sec-row.bad .sec-dot{background:#d64545;color:#fff}
-.sec-log{display:flex;flex-direction:column;gap:2px;font-size:13px}.sec-log .bad{color:#d64545}.sec-log span{opacity:.65}
+/* ---- track page ---- */
+.track { padding:22px; max-width:1300px; }
+.tk-top { display:flex; align-items:center; gap:10px; margin-bottom:6px; } .tk-top .pl { width:14px; height:14px; vertical-align:-2px; }
+.tk-sec h4 { margin-top:22px; }
+.tk-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:14px; align-items:start; }
+.tk-card { display:flex; flex-direction:column; gap:8px; } .tk-card.wide { grid-column:1/-1; }
+.tk-head { display:flex; align-items:center; gap:8px; } .tk-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.tk-big { font-size:26px; font-weight:650; letter-spacing:-.01em; font-variant-numeric:tabular-nums; } .tk-big.done { color:var(--ok); }
+.tk-plus { width:40px; height:40px; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; } .tk-plus .pl { width:20px; height:20px; stroke:#fff; }
+.tk-dots { display:flex; gap:6px; flex-wrap:wrap; } .tk-dots span { width:16px; height:16px; border-radius:50%; border:2px solid var(--line); } .tk-dots span.on { background:var(--accent); border-color:var(--accent); }
+.tk-bar { height:8px; border-radius:6px; background:var(--soft); overflow:hidden; } .tk-bar span { display:block; height:100%; background:var(--accent); }
+.tk-range { align-self:flex-start; } .tk-range button { border:0; border-radius:0; } .tk-range button.on { background:var(--accent); color:#fff; }
+.tk-entries { display:flex; flex-direction:column; gap:2px; margin-top:6px; } .tk-entries > div { display:flex; align-items:center; gap:6px; }
+.tk-choices { display:flex; flex-direction:column; gap:8px; margin:8px 0; } .tk-choices button { text-align:left; display:flex; flex-direction:column; padding:10px 12px; }
+.chart { width:100%; height:auto; max-height:300px; } .ch-grid { stroke:var(--line); stroke-width:1; } .ch-txt { fill:var(--muted); font-size:11px; }
+.ch-line { fill:none; stroke:var(--accent); stroke-width:2.5; stroke-linejoin:round; } .ch-dot { fill:var(--accent); } .ch-goal { stroke:var(--ok); stroke-width:1.5; stroke-dasharray:5 4; }
+.ch-bar { fill:color-mix(in srgb, var(--accent) 55%, var(--soft)); } .ch-bar.hit { fill:var(--ok); }
+@media (max-width:820px) { .track { padding:14px 16px; } }
+.chart { max-width:760px; } .tk-range button { white-space:nowrap; padding:5px 10px; } .tk-row .ghost { font-size:20px; line-height:1; }

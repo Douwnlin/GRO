@@ -3,6 +3,7 @@ const ICONS = {
   tasks: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
   notes: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 13h7M8.5 16.5h4"/>',
   mail: '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M4 8l8 6 8-6"/>',
+  track: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
   money: '<circle cx="12" cy="12" r="8"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.7-1.5-1.6 0-2.8 1-2.8 2.3 0 3 5.7 1.5 5.7 4.4 0 1.3-1.2 2.3-2.9 2.3-1.3 0-2.4-.6-2.9-1.7M8 11.5h5M8 13.5h5"/>',
   chat: '<path d="M5 6h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/>',
@@ -20,7 +21,7 @@ function icon(name) {
 }
 
 // ---- pop-out windows: drag a rail icon out to float that page; ✕ sends it back to its slot ----
-const PAGES = ['anna', 'today', 'mail', 'notes', 'tasks', 'money'];
+const PAGES = ['anna', 'today', 'mail', 'notes', 'tasks', 'track', 'money'];
 const winsOf = () => (S.wins && typeof S.wins === 'object') ? S.wins : (S.wins = {});
 // Two kinds of pop-out: real OS windows (desktop app / file://) tracked in RealWins, or floating in-app windows (S.wins, used on the web).
 const RealWins = {};
@@ -126,7 +127,7 @@ const App = {
     return 0;
   },
   renderNav() {
-    const items = [['anna', 'Anna'], ['today', 'Calendar'], ['mail', 'Mail'], ['notes', 'Notes'], ['tasks', 'Tasks'], ['money', 'Money']];
+    const items = [['anna', 'Anna'], ['today', 'Calendar'], ['mail', 'Mail'], ['notes', 'Notes'], ['tasks', 'Tasks'], ['track', 'Track'], ['money', 'Money']];
     $('#rail').replaceChildren(...items.map(([id, label]) => {
       const b = this.badge(id);
       const out = isOut(id);

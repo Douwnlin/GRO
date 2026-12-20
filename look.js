@@ -1,6 +1,6 @@
 // Appearance: one global look plus an optional look per page. A page's own settings win over the global ones.
 const LOOK_DEFAULTS = { theme: 'auto', accent: '', size: 'default', density: 'default', radius: 'default', font: 'default' };
-const PAGE_NAMES = { anna: 'Anna', today: 'Calendar', tasks: 'Tasks', notes: 'Notes', mail: 'Mail', money: 'Money', settings: 'Settings' };
+const PAGE_NAMES = { anna: 'Anna', today: 'Calendar', tasks: 'Tasks', track: 'Track', notes: 'Notes', mail: 'Mail', money: 'Money', settings: 'Settings' };
 const LOOK_OPTIONS = {
   theme: ['Theme', [['auto', 'System'], ['light', 'Light'], ['dark', 'Dark']]],
   size: ['Text size', [['small', 'Small'], ['default', 'Default'], ['large', 'Large']]],

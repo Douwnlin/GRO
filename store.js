@@ -60,7 +60,7 @@ function dueInfo(due) {
 // ---- data ----
 const DEFAULTS = () => ({
   tasks: [], projects: [], events: [], blocks: [], planDate: '', dayStart: 540, dayEnd: 1080, includeUndated: false,
-  notes: [], labels: [], anna: {}, calMode: 'day', wins: {}, lang: 'en', connectors: [], mail: null, money: { balance: 0, currency: 'EUR', items: [] },
+  notes: [], labels: [], anna: {}, calMode: 'day', wins: {}, lang: 'en', connectors: [], mail: null, money: { balance: 0, currency: 'EUR', items: [] }, track: { timers: [], routines: [], metrics: [] },
   look: { global: {}, pages: {}, extras: {} }, chat: { thread: [], draft: '' }
 });
 let S = DEFAULTS();
@@ -82,6 +82,7 @@ let S = DEFAULTS();
   S.notes.forEach(n => { n.archived = false; if (n.trashed && !n.trashedAt) n.trashedAt = Date.now(); });
   S.notes = S.notes.filter(n => !n.trashed || n.trashedAt > Date.now() - 30 * 864e5);
   S.labels = S.labels || [];
+  S.track = Object.assign({ timers: [], routines: [], metrics: [] }, S.track);
   S.look = Object.assign({ global: {}, pages: {}, extras: {} }, S.look);
   S.tasks.forEach(t => { t.desc = t.desc || ''; t.project = t.project || ''; t.labels = t.labels || []; t.comments = t.comments || []; t.section = t.section || ''; t.parent = t.parent || ''; t.time = t.time || ''; t.deadline = t.deadline || ''; });
   S.projects.forEach(p => { p.sections = p.sections || []; });

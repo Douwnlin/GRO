@@ -31,6 +31,7 @@ const PACK_ROWS = [
   ['Notes', 'Notizen', 'Notas', 'Notes', 'Note', 'Notas'],
   ['Tasks', 'Aufgaben', 'Tareas', 'Tâches', 'Attività', 'Tarefas'],
   ['Money', 'Geld', 'Dinero', 'Argent', 'Denaro', 'Dinheiro'],
+  ['Track', 'Tracker', 'Seguimiento', 'Suivi', 'Monitoraggio', 'Monitoramento'],
   ['Chat', 'Chat', 'Chat', 'Chat', 'Chat', 'Chat'],
   ['Settings', 'Einstellungen', 'Ajustes', 'Paramètres', 'Impostazioni', 'Definições'],
   ['Style', 'Stil', 'Estilo', 'Style', 'Stile', 'Estilo'],
@@ -262,7 +263,7 @@ const PACK_ROWS = [
 ];
 const PACKS = { de: {}, es: {}, fr: {}, it: {}, pt: {}, ru: {}, zh: {} };
 const PACK_ROWS_RZ = [
-  ['Calendar', 'Календарь', '日历'], ['Mail', 'Почта', '邮件'], ['Notes', 'Заметки', '笔记'], ['Tasks', 'Задачи', '任务'], ['Money', 'Деньги', '资金'],
+  ['Calendar', 'Календарь', '日历'], ['Mail', 'Почта', '邮件'], ['Notes', 'Заметки', '笔记'], ['Tasks', 'Задачи', '任务'], ['Money', 'Деньги', '资金'], ['Track', 'Трекер', '追踪'],
   ['Chat', 'Чат', '聊天'], ['Settings', 'Настройки', '设置'], ['Style', 'Стиль', '样式'], ['Add task', 'Добавить задачу', '添加任务'], ['Search', 'Поиск', '搜索'],
   ['Today', 'Сегодня', '今天'], ['Tomorrow', 'Завтра', '明天'], ['Yesterday', 'Вчера', '昨天'], ['Upcoming', 'Предстоящие', '即将到来'], ['Completed', 'Выполненные', '已完成'],
   ['Labels', 'Метки', '标签'], ['Favorites', 'Избранное', '收藏'], ['My Projects', 'Мои проекты', '我的项目'], ['Overdue', 'Просрочено', '已逾期'], ['Inbox', 'Входящие', '收件箱'],
