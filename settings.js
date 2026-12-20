@@ -1,0 +1,177 @@
+// Settings page: Appearance (the old Style panel), Language, Connectors.
+const SetUI = { sub: 'appearance', lookPage: 'all', editId: null, showKey: {}, upd: { info: null, msg: '', busy: false, ready: false } };
+const SUBPAGES = [['appearance', 'Appearance'], ['language', 'Language'], ['connectors', 'Connectors'], ['updates', 'Updates']];
+
+// ---- Appearance ----
+function lookPanel() {
+  const page = SetUI.lookPage, all = page === 'all';
+  const own = () => S.look.pages[page] || {};
+  const owners = () => Object.keys(S.look.pages).filter(p => Object.keys(S.look.pages[p]).length).map(p => PAGE_NAMES[p]);
+  const redraw = () => { save(); applyLook(App.view); App.render(); };
+  const setLook = (key, value) => {
+    if (all) S.look.global[key] = value; else S.look.pages[page] = { ...own(), [key]: value };
+    redraw();
+  };
+  const setExtra = (key, value) => { S.look.extras[page] = { ...(S.look.extras[page] || {}), [key]: value }; redraw(); };
+  const seg = (options, current, onPick) => el('div', { class: 'seg' }, options.map(([v, label]) => el('button', { class: current === v ? 'on' : '', onclick: () => onPick(v) }, label)));
+  const shown = all ? { ...LOOK_DEFAULTS, ...S.look.global } : lookFor(page);
+  const hasOwn = !all && Object.keys(own()).length > 0;
+  return el('div', { class: 'look sblock' },
+    el('p', { class: 'hint' }, 'Change the look of one page, or of all pages at once.'),
+    el('div', { class: 'chips' }, [['all', 'All pages'], ...Object.entries(PAGE_NAMES).filter(([id]) => id !== 'settings')].map(([id, name]) =>
+      el('button', { class: 'chipb' + (page === id ? ' on' : ''), onclick: () => { SetUI.lookPage = id; App.render(); } }, name))),
+    all ? el('p', { class: 'hint' }, 'Applies to every page that has no setting of its own.' + (owners().length ? ` (${owners().join(', ')})` : '')) : null,
+    Object.entries(LOOK_OPTIONS).map(([key, [label, options]]) => el('div', { class: 'lrow' }, el('span', {}, label), seg(options, shown[key], v => setLook(key, v)))),
+    el('div', { class: 'lrow' }, el('span', {}, 'Accent colour'), el('div', { class: 'swatches' },
+      ACCENTS.map(([c, name]) => el('button', { class: 'sw' + (shown.accent === c ? ' on' : ''), title: name, style: `background:${c || 'var(--accent-default, #4a5bd8)'}`, onclick: () => setLook('accent', c) })),
+      el('input', { type: 'color', title: 'Custom colour', value: shown.accent || '#4a5bd8', onchange: e => setLook('accent', e.target.value) }))),
+    !all && PAGE_EXTRAS[page] ? [el('h4', {}, 'Page options'), PAGE_EXTRAS[page].map(([key, label, type, a, b]) => {
+      if (type === 'bool') return el('label', { class: 'lrow check' }, el('span', {}, label), el('input', { type: 'checkbox', checked: X(page, key, a), onchange: e => setExtra(key, e.target.checked) }));
+      return el('div', { class: 'lrow' }, el('span', {}, label), seg(a, X(page, key, b), v => setExtra(key, v)));
+    })] : null,
+    el('div', { class: 'srow' },
+      hasOwn ? el('button', { onclick: () => { delete S.look.pages[page]; redraw(); } }, 'Match all pages') : null,
+      el('button', { class: 'ghost', onclick: () => { S.look = { global: {}, pages: {}, extras: S.look.extras }; redraw(); } }, 'Reset all looks')));
+}
+
+// ---- Language ----
+function languagePanel() {
+  const cur = curLang().code;
+  return el('div', { class: 'sblock' },
+    el('p', { class: 'hint' }, 'Choose the language of the whole app. Dates follow it too.'),
+    el('div', { class: 'langs' }, LANGS.map(l => {
+      const on = l.code === cur;
+      const row = el(l.pack ? 'button' : 'div', { class: 'lang' + (on ? ' on' : '') + (l.pack ? '' : ' off'), lang: l.code,
+        ...(l.pack ? { onclick: () => setLanguage(l.code) } : { 'aria-disabled': 'true', title: l.name + ': not downloaded' }) },
+        el('span', { class: 'ln', 'data-user': '1' }, l.native), el('small', { 'data-user': '1' }, l.name),
+        el('em', { class: 'lb' }, on ? 'In use' : l.pack ? 'Downloaded' : 'Not downloaded'));
+      return row;
+    })),
+    el('p', { class: 'hint' }, 'More language packs will be added later.'),
+    el('p', { class: 'hint' }, 'Most of the interface is translated. Some sentences, sample data and anything you typed yourself stay as they are.'));
+}
+
+// ---- Connectors ----
+const CONN_TYPES = [['agent', 'Agent'], ['mcp', 'MCP server']];
+const connList = () => (S.connectors = Array.isArray(S.connectors) ? S.connectors : []);
+function cleanUrl(u) {
+  let x; try { x = new URL(String(u).trim()); } catch (e) { return ''; }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(x.hostname);
+  if (x.protocol !== 'https:' && !(x.protocol === 'http:' && local)) return '';
+  return x.href;
+}
+const maskKey = k => k ? '••••' + k.slice(-4) : '—';
+function connectorForm(c) {
+  const name = el('input', { type: 'text', placeholder: 'Name', maxlength: 60, value: c ? c.name : '', autocomplete: 'off' });
+  const type = el('select', {}, CONN_TYPES.map(([v, l]) => el('option', { value: v, selected: c ? c.type === v : v === 'agent' }, l)));
+  const url = el('input', { type: 'url', placeholder: 'https://…', value: c ? c.url : '', autocomplete: 'off', spellcheck: false });
+  const key = el('input', { type: 'password', placeholder: 'API key (optional)', value: c ? c.key || '' : '', autocomplete: 'new-password', spellcheck: false, maxlength: 600 });
+  const agent = el('select', {}, el('option', { value: '' }, 'None'), (S.anna && S.anna.agents || []).map(a => el('option', { value: a.id, selected: c && c.agent === a.id }, a.name)));
+  const err = el('p', { class: 'hint err', hidden: true });
+  const submit = () => {
+    const n = name.value.trim().slice(0, 60), u = url.value.trim();
+    if (!n || !u) { err.textContent = 'Enter a name and a web address.'; err.hidden = false; return; }
+    const clean = cleanUrl(u);
+    if (!clean) { err.textContent = 'The address must start with https:// (or http://localhost for something on this computer).'; err.hidden = false; return; }
+    const rec = { id: c ? c.id : uid(), name: n, type: type.value, url: clean, key: key.value.trim(), agent: agent.value, enabled: c ? c.enabled : true, added: c ? c.added : Date.now() };
+    if (c) Object.assign(c, rec); else connList().push(rec);
+    SetUI.editId = null; commit(); toast('Connector saved.');
+  };
+  return el('form', { class: 'cform', onsubmit: e => { e.preventDefault(); submit(); } },
+    el('label', {}, el('span', {}, 'Name'), name), el('label', {}, el('span', {}, 'Type'), type),
+    el('label', { class: 'wide' }, el('span', {}, 'Web address (URL)'), url),
+    el('label', { class: 'wide' }, el('span', {}, 'API key (optional)'), key),
+    el('label', {}, el('span', {}, 'Use for agent'), agent), err,
+    el('div', { class: 'srow wide' }, el('button', { class: 'primary', type: 'submit' }, c ? 'Save' : 'Add connector'),
+      c || connList().length || SetUI.editId === 'new' ? el('button', { type: 'button', onclick: () => { SetUI.editId = null; App.render(); } }, 'Cancel') : null));
+}
+function connectorsPanel() {
+  const list = connList();
+  return el('div', { class: 'sblock' },
+    el('p', { class: 'hint' }, 'Link agents or MCP servers by giving a web address (URL) and, if needed, an API key.'),
+    list.length ? el('div', { class: 'conns' }, list.map(c => SetUI.editId === c.id ? el('div', { class: 'conn editing' }, connectorForm(c)) :
+      el('div', { class: 'conn' + (c.enabled ? '' : ' offc') },
+        el('div', { class: 'cmain' }, el('b', { 'data-user': '1' }, c.name), el('span', { class: 'ctag' }, (CONN_TYPES.find(t => t[0] === c.type) || CONN_TYPES[0])[1]),
+          c.agent ? el('span', { class: 'ctag', 'data-user': '1' }, ((S.anna.agents || []).find(a => a.id === c.agent) || {}).name || '') : null),
+        el('div', { class: 'curl', 'data-user': '1' }, c.url),
+        el('div', { class: 'ckey' }, el('span', { 'data-user': '1' }, SetUI.showKey[c.id] ? (c.key || '—') : maskKey(c.key)),
+          c.key ? el('button', { class: 'ghost', onclick: () => { SetUI.showKey[c.id] = !SetUI.showKey[c.id]; App.render(); } }, SetUI.showKey[c.id] ? 'Hide' : 'Show') : null),
+        el('div', { class: 'hint' }, 'Saved, not connected yet'),
+        el('div', { class: 'srow' },
+          el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: c.enabled, onchange: e => { c.enabled = e.target.checked; commit(); } }), 'Enabled'),
+          el('span', { class: 'grow' }),
+          el('button', { class: 'ghost', onclick: () => { SetUI.editId = c.id; App.render(); } }, 'Edit'),
+          el('button', { class: 'ghost', onclick: () => { S.connectors = list.filter(x => x !== c); delete SetUI.showKey[c.id]; commit(); toast('Connector removed.'); } }, 'Remove'))))) : el('p', { class: 'empty' }, 'No connectors yet.'),
+    SetUI.editId === 'new' || !list.length ? el('div', { class: 'conn editing' }, connectorForm(null))
+      : el('button', { class: 'ghost withplus', onclick: () => { SetUI.editId = 'new'; App.render(); } }, el('i', {}, plus()), 'Add connector'),
+    el('p', { class: 'hint' }, 'Stored only on this device. Keys are not encrypted and are not sent anywhere yet.'));
+}
+
+// ---- Updates (Windows app only) ----
+function updatesPanel() {
+  const D = window.groDesktop, U = SetUI.upd;
+  if (!D || !D.update) return el('div', { class: 'sblock' }, el('p', { class: 'hint' }, 'Updates are handled by the Windows app. You are using GRO in a web page, which always shows the newest published version.'));
+  if (!U.info) { D.update.info().then(i => { U.info = i || {}; if (SetUI.sub === 'updates') App.render(); }); return el('p', { class: 'hint' }, '…'); }
+  const run = p => { U.busy = true; U.msg = ''; App.render(); p.then(r => { U.busy = false; U.msg = r.message || ''; if (r.status === 'installed') { U.ready = true; U.info = null; } App.render(); }); };
+  const url = el('input', { type: 'url', placeholder: 'https://…/gro-update.json', value: U.info.url || '', spellcheck: false });
+  return el('div', { class: 'sblock' },
+    el('p', {}, el('b', {}, 'GRO ' + U.info.version), el('span', { class: 'hint' }, U.info.source === 'update' ? ' (updated)' : '')),
+    el('p', { class: 'hint' }, 'Updates keep all your data. With an update address GRO updates itself; otherwise install an update file you got from Claude.'),
+    el('div', { class: 'srow' },
+      el('button', { class: 'primary', disabled: U.busy, onclick: () => run(D.update.installFile()) }, 'Install update from file…'),
+      el('button', { disabled: U.busy, onclick: () => run(D.update.check()) }, 'Check for updates')),
+    el('label', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Update address (optional). GRO checks it when it starts and every 3 hours, and installs new versions by itself.'), url,
+      el('div', { class: 'srow' }, el('button', { type: 'button', onclick: () => D.update.setUrl(url.value).then(ok => { U.msg = ok ? 'Saved.' : 'The address must start with https://'; U.info = null; App.render(); }) }, 'Save address'))),
+    U.msg ? el('p', { class: 'hint' }, U.msg) : null,
+    U.ready ? el('div', { class: 'srow' }, el('button', { class: 'primary', onclick: () => D.update.relaunch() }, 'Restart GRO now')) : null);
+}
+
+// ---- Security (only where the vault is active) ----
+const EV = { unlock: 'Unlocked', lock: 'Locked', idle: 'Locked (idle)', blur: 'Locked (left the page)', panic: 'Locked (Ctrl+Shift+L)', fail: 'Wrong passphrase', change: 'Passphrase changed', backup: 'Backup downloaded', erase: 'All data erased' };
+function securityPanel() {
+  const V = window.GROVault, st = SetUI.sec = SetUI.sec || { msg: '' };
+  const say = (m) => { st.msg = m; App.render(); };
+  const pw = (ph, ac) => el('input', { type: 'password', placeholder: ph, autocomplete: ac, 'data-user': '' });
+  const o = pw('Current passphrase', 'current-password'), n = pw('New passphrase (10+ characters)', 'new-password'), r = pw('Repeat new passphrase', 'new-password');
+  const mins = el('select', { onchange: e => { V.setLock(e.target.value); say('Saved.'); } },
+    [[5, '5 minutes'], [15, '15 minutes'], [60, '1 hour'], [0, 'Never']].map(([v, l]) => el('option', { value: v, selected: V.getLock() === v }, l)));
+  const bad = (S.connectors || []).filter(c => !/^https:/i.test(c.url) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(c.url)).length;
+  const it = V.integrity();
+  const checks = [
+    [true, 'Data is encrypted on this device (AES-256-GCM)'],
+    [window.isSecureContext, 'Page is served over a secure connection (https)'],
+    [!!document.querySelector('meta[http-equiv="Content-Security-Policy"]'), 'Content security policy blocks scripts from other sites'],
+    [window.top === window.self, 'Page is not embedded in another site (clickjacking guard)'],
+    [it.ok === true ? true : it.ok === false ? false : null, it.ok === null ? 'App file integrity not checked in this build' : 'All ' + it.count + ' app files match their fingerprints at start'],
+    [V.getLock() > 0, 'Locks automatically when idle'],
+    [bad === 0, bad ? bad + ' connector(s) do not use https' : 'All connectors use https']
+  ];
+  const log = V.getLog().slice(-12).reverse();
+  return el('div', { class: 'sblock' },
+    el('p', { class: 'hint' }, 'Your data is encrypted on this device with a key made from your passphrase. The passphrase is never saved or sent anywhere, and it cannot be recovered if you forget it.'),
+    el('div', { class: 'sec-list' }, checks.map(([ok, t]) => el('div', { class: 'sec-row ' + (ok === true ? 'ok' : ok === false ? 'bad' : 'na') }, el('span', { class: 'sec-dot' }, ok === true ? '✓' : ok === false ? '!' : '–'), el('span', {}, t)))),
+    el('div', { class: 'srow' }, el('button', { class: 'primary', onclick: () => V.lock('lock') }, 'Lock now (Ctrl+Shift+L)'), el('button', { onclick: () => V.backup() }, 'Download encrypted backup')),
+    el('label', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Lock automatically after being idle for'), mins),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: V.getBlur(), onchange: e => { V.setBlur(e.target.checked); say('Saved.'); } }), 'Lock as soon as I switch to another tab or app'),
+    el('div', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Change passphrase'), o, n, r,
+      el('div', { class: 'srow' }, el('button', { type: 'button', onclick: () => {
+        if (n.value !== r.value) return say('The new passphrases are different.');
+        V.change(o.value, n.value).then(() => say('Passphrase changed.'), e => say(e.message));
+      } }, 'Change passphrase'))),
+    el('div', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Recent activity on this device (times only, no data)'),
+      log.length ? el('div', { class: 'sec-log' }, log.map(x => el('div', { class: x.e === 'fail' ? 'bad' : '' }, el('span', {}, new Date(x.t).toLocaleString(LC())), ' ', EV[x.e] || x.e))) : el('p', { class: 'hint' }, 'Nothing yet.'),
+      el('div', { class: 'srow' }, el('button', { type: 'button', onclick: () => { V.clearLog(); say('Cleared.'); } }, 'Clear activity'))),
+    st.msg ? el('p', { class: 'hint' }, st.msg) : null);
+}
+if (window.GROVault && !SUBPAGES.some(s => s[0] === 'security')) SUBPAGES.splice(3, 0, ['security', 'Security']);
+
+Views.settings = {
+  render(root) {
+    const panels = { appearance: lookPanel, language: languagePanel, connectors: connectorsPanel, security: securityPanel, updates: updatesPanel };
+    if (!panels[SetUI.sub]) SetUI.sub = 'appearance';
+    root.replaceChildren(el('div', { class: 'settings' },
+      el('aside', { class: 'side' }, el('h2', { class: 'sh' }, 'Settings'),
+        SUBPAGES.map(([id, label]) => el('button', { class: 'snav' + (SetUI.sub === id ? ' on' : ''), onclick: () => { SetUI.sub = id; SetUI.editId = null; App.render(); } }, label))),
+      el('div', { class: 'sbody' }, el('h1', {}, (SUBPAGES.find(s => s[0] === SetUI.sub) || SUBPAGES[0])[1]), panels[SetUI.sub]())));
+  }
+};
