@@ -134,7 +134,6 @@ const App = {
       return el('a', { href: '#' + id, draggable: false, class: out ? 'out' : this.view === id ? 'on' : '', title: out ? label + ' is in its own window. Click to bring it forward, drag to move it.' : 'Click to open. Drag out to pop into a window.',
         onpointerdown: e => railDrag(e, id), ondragstart: e => e.preventDefault(), onclick: e => { if (WinUI.justDragged) e.preventDefault(); } }, icon(id), label, b ? el('span', { class: 'badge' }, String(b)) : null);
     }),
-    el('button', { class: 'railbtn', title: 'Message Claude', onclick: toggleChat }, icon('chat'), 'Chat'),
     el('button', { class: 'railbtn' + (this.view === 'settings' ? ' on' : ''), title: 'Settings', onclick: () => { location.hash = '#settings'; } }, icon('gear'), 'Settings'));
   },
   render() {

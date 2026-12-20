@@ -61,7 +61,7 @@ function dueInfo(due) {
 const DEFAULTS = () => ({
   tasks: [], projects: [], events: [], blocks: [], planDate: '', dayStart: 540, dayEnd: 1080, includeUndated: false,
   notes: [], labels: [], anna: {}, calMode: 'day', wins: {}, lang: 'en', connectors: [], mail: null, money: { balance: 0, currency: 'EUR', items: [] }, track: { timers: [], routines: [], metrics: [] },
-  look: { global: {}, pages: {}, extras: {} }, chat: { thread: [], draft: '' }
+  look: { global: {}, pages: {}, extras: {} }
 });
 let S = DEFAULTS();
 (function load() {
@@ -74,7 +74,7 @@ let S = DEFAULTS();
     } catch (e) {}
   }
   S = Object.assign(DEFAULTS(), saved);
-  S.chat = Object.assign({ thread: [], draft: '' }, S.chat);
+  delete S.chat;
   // Fixed appointments were replaced by repeating timed tasks: bring old ones over as tasks.
   (S.events || []).forEach(e => S.tasks.push({ id: e.id || uid(), title: e.title, desc: '', due: e.date, time: hhmm(e.start), repeat: null, priority: 4, project: '', labels: [], mins: Math.max(5, e.end - e.start), done: e.date < Parse.ymd(new Date()), doneAt: 0, created: Date.now() }));
   S.events = [];
@@ -107,5 +107,5 @@ function modal(build, onClose) {
   scrim.onclick = close; scrim.hidden = false;
   d.show();
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#dlg').open && !$('#hl')) $('#dlg').close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#dlg').open) $('#dlg').close(); });
 const dialogOpen = () => $('#dlg').open;
