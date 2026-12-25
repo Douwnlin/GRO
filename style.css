@@ -432,3 +432,29 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .ch-bar { fill:color-mix(in srgb, var(--accent) 55%, var(--soft)); } .ch-bar.hit { fill:var(--ok); }
 @media (max-width:820px) { .track { padding:14px 16px; } }
 .tk-top button { white-space:nowrap; } .chart { max-width:760px; } .tk-range button { white-space:nowrap; padding:5px 10px; } .tk-row .ghost { font-size:20px; line-height:1; }
+
+/* Track: diary, progress, habits */
+.track { max-width:1040px; margin:0 auto; }
+.tk-top { flex-wrap:wrap; margin-bottom:14px; } .tk-top h1 { margin:0; }
+.tk-tabs button { border:0; border-radius:0; padding:7px 16px; } .tk-tabs button.on { background:var(--accent); color:#fff; }
+.tk-sechead h4 { margin:0; } .tk-sec { margin-top:22px; }
+.fd-date { display:flex; justify-content:center; align-items:center; gap:4px; margin-bottom:12px; } .fd-date button { font-size:20px; padding:2px 14px; } .fd-date .fd-day { font-size:14px; min-width:150px; color:var(--ink); }
+.fd-layout { display:grid; grid-template-columns:minmax(0,360px) minmax(0,1fr); gap:14px; align-items:start; }
+.fd-side,.fd-main { display:flex; flex-direction:column; gap:14px; }
+.fd-summary,.fd-water,.fd-meal { display:flex; flex-direction:column; gap:10px; }
+.fd-top { display:flex; align-items:center; gap:18px; }
+.fd-ringbox { position:relative; width:150px; flex:none; } .fd-ring { display:block; width:100%; }
+.fd-ring circle { fill:none; stroke-width:11; stroke-linecap:round; } .fd-track { stroke:var(--soft); } .fd-arc { stroke:var(--accent); } .fd-ring.over .fd-arc { stroke:var(--bad); }
+.fd-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; } .fd-center b { font-size:28px; font-variant-numeric:tabular-nums; }
+.fd-lines { flex:1; display:flex; flex-direction:column; gap:8px; } .fd-line { display:flex; justify-content:space-between; gap:8px; color:var(--muted); } .fd-line b { color:var(--ink); font-variant-numeric:tabular-nums; }
+.fd-bars { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.fd-macro { display:flex; flex-direction:column; gap:3px; font-size:12px; } .fd-macro > span { color:var(--muted); }
+.fd-macro.m-p .tk-bar span { background:var(--p3); } .fd-macro.m-c .tk-bar span { background:var(--p2); } .fd-macro.m-f .tk-bar span { background:#8b5cf6; }
+.fd-row { display:flex; justify-content:space-between; gap:10px; width:100%; text-align:left; border:0; border-top:1px solid var(--line); border-radius:0; background:transparent; padding:9px 2px; } .fd-row:hover { background:var(--soft); }
+.fd-row b { font-weight:500; font-variant-numeric:tabular-nums; }
+.fd-add { display:flex; align-items:center; gap:6px; align-self:flex-start; border:0; background:transparent; color:var(--accent); font-weight:600; padding:6px 2px; } .fd-add .pl { width:15px; height:15px; }
+.fd-glasses { display:flex; flex-wrap:wrap; gap:8px; } .fd-glasses button { width:28px; height:34px; padding:0; border:2px solid var(--line); border-radius:4px 4px 10px 10px; } .fd-glasses button.on { background:var(--p3); border-color:var(--p3); }
+.fd-recent { display:flex; flex-direction:column; max-height:200px; overflow:auto; }
+.fd-macros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } .fd-macros label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; } .fd-macros input { width:100%; box-sizing:border-box; color:var(--ink); }
+.dlg-body > label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; }
+@media (max-width:860px) { .fd-layout { grid-template-columns:minmax(0,1fr); } .fd-side { display:contents; } .fd-summary { order:0; } .fd-main { order:1; } .fd-water { order:2; } }

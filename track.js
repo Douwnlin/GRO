@@ -1,5 +1,5 @@
 // Track page: "time since" timers (no graphs), routine counters (e.g. meditation 3/7 per week) and measurements (weight, calories) that open into graphs.
-const TrackUI = { open: {}, range: {} };
+const TrackUI = { open: {}, range: {}, tab: 'diary', date: '' };
 const TK = () => { const t = S.track = S.track || {}; t.timers = t.timers || []; t.routines = t.routines || []; t.metrics = t.metrics || []; return t; };
 const DAYMS = 864e5;
 const tkDate = ts => new Date(ts).toLocaleString(LC(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -145,15 +145,6 @@ function metricDialog(item) {
         } }, 'Save')));
   });
 }
-function addDialog() {
-  modal(close => el('div', { class: 'dlg-body' }, el('h2', {}, 'What do you want to track?'),
-    el('div', { class: 'tk-choices' },
-      el('button', { onclick: () => { close(); setTimeout(() => timerDialog(), 30); } }, el('b', {}, 'Time since'), el('span', { class: 'hint' }, 'How long since something, e.g. quitting smoking')),
-      el('button', { onclick: () => { close(); setTimeout(() => routineDialog(), 30); } }, el('b', {}, 'Routine'), el('span', { class: 'hint' }, 'Count habits, e.g. meditation 0/7 per week')),
-      el('button', { onclick: () => { close(); setTimeout(() => metricDialog(), 30); } }, el('b', {}, 'Measurement'), el('span', { class: 'hint' }, 'Log numbers over time, e.g. weight or calories'))),
-    el('div', { class: 'dlg-actions' }, el('span', { class: 'grow' }), el('button', { onclick: close }, 'Cancel'))));
-}
-
 // ---- cards ----
 function timerCard(t) {
   const best = bestOf(t), resets = (t.history || []).length;
@@ -189,7 +180,7 @@ function routineCard(r) {
 }
 const RANGES = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year'], ['all', 'All']];
 function metricCard(m) {
-  const open = TrackUI.open[m.id], days = daily(m), last = days[days.length - 1], prev = days[days.length - 2];
+  const open = TrackUI.open[m.id] !== false, days = daily(m), last = days[days.length - 1], prev = days[days.length - 2];
   const delta = last && prev ? num(last.v - prev.v) : null;
   const v = el('input', { type: 'number', step: 'any', placeholder: m.agg === 'sum' ? 'Add amount' : 'Value', 'aria-label': 'Value for ' + m.name, style: 'width:110px', class: 'tk-val' });
   const when = el('input', { type: 'datetime-local', value: toLocalInput(Date.now()), hidden: !open });
@@ -217,15 +208,171 @@ function metricCard(m) {
   return card;
 }
 
+// ---- food diary ----
+const MEALS = [['b', 'Breakfast'], ['l', 'Lunch'], ['d', 'Dinner'], ['s', 'Snacks']];
+const MACROS = [['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']];
+// Read without creating anything, so an untouched day or goal never overwrites one from another device.
+const goals = () => Object.assign({ kcal: null, p: null, c: null, f: null, water: 8 }, TK().goals);
+const dayOf = d => Object.assign({ food: [], ex: [], water: 0 }, (TK().diary || {})[d]);
+const dayEdit = d => { const t = TK(); t.diary = t.diary || {}; const x = t.diary[d] = t.diary[d] || {}; x.food = x.food || []; x.ex = x.ex || []; x.water = x.water || 0; return x; };
+const shiftDay = (ymd, n) => { const d = new Date(ymd + 'T00:00'); d.setDate(d.getDate() + n); return Parse.ymd(d); };
+const total = (list, k) => num(list.reduce((a, x) => a + (+x[k] || 0) * (x.qty || 1), 0));
+const show = v => Math.round(v).toLocaleString(LC());
+const viewDay = () => (TrackUI.date && TrackUI.date < today() ? TrackUI.date : today());
+function streak() {
+  let d = today(), n = 0;
+  if (!dayOf(d).food.length) d = shiftDay(d, -1);   // today is not over yet
+  while (dayOf(d).food.length) { n++; d = shiftDay(d, -1); }
+  return n;
+}
+// Foods logged before, newest first, one per name.
+function recentFoods() {
+  const seen = new Map(), diary = TK().diary || {};
+  Object.keys(diary).sort().reverse().forEach(d => (diary[d].food || []).slice().reverse().forEach(f => { const k = f.name.toLowerCase(); if (!seen.has(k)) seen.set(k, f); }));
+  return [...seen.values()];
+}
+
+const field = (label, props) => { const i = el('input', props); return [el('label', {}, label, i), i]; };
+const numIn = (label, value) => field(label, { type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: value == null ? '' : value });
+const readNum = i => (i.value === '' || !(+i.value >= 0) ? null : +i.value);
+
+function foodDialog(date, meal, item) {
+  modal(close => {
+    const name = el('input', { class: 'dlg-title', placeholder: 'Food or drink', value: item ? item.name : '', autocomplete: 'off', 'data-user': '' });
+    const [kl, kcal] = numIn('Calories per serving', item && item.kcal);
+    const [ql, qty] = numIn('Servings', item ? item.qty || 1 : 1);
+    const macros = MACROS.map(([k, label]) => [k, ...numIn(label + ' (g)', item && item[k])]);
+    const where = sel(MEALS, meal);
+    const list = el('div', { class: 'fd-recent' });
+    const all = recentFoods();
+    const fillList = () => {
+      const q = name.value.trim().toLowerCase(), hits = all.filter(f => !q || f.name.toLowerCase().includes(q)).slice(0, 6);
+      fill(list, !item && hits.length ? [el('span', { class: 'hint' }, 'Recent'), hits.map(f => el('button', { type: 'button', class: 'fd-row', onclick: () => {
+        name.value = f.name; kcal.value = f.kcal; macros.forEach(([k, , i]) => { i.value = f[k] == null ? '' : f[k]; }); qty.focus();
+      } }, el('span', { 'data-user': '' }, f.name), el('b', { 'data-user': '' }, show(f.kcal))))] : null);
+    };
+    name.oninput = fillList; fillList();
+    const save_ = () => {
+      if (!name.value.trim()) return name.focus();
+      if (readNum(kcal) == null) return kcal.focus();
+      const rec = { id: item ? item.id : uid(), meal: where.value, name: name.value.trim(), kcal: readNum(kcal), qty: readNum(qty) || 1 };
+      macros.forEach(([k, , i]) => { rec[k] = readNum(i); });
+      const D = dayEdit(date), at = D.food.findIndex(x => x.id === rec.id);
+      if (at < 0) D.food.push(rec); else D.food[at] = rec;
+      close(); commit();
+    };
+    return el('form', { class: 'dlg-body', onsubmit: e => { e.preventDefault(); save_(); } }, el('h2', {}, item ? 'Edit food' : 'Add food'), name,
+      list, el('div', { class: 'grid2' }, kl, ql), el('div', { class: 'fd-macros' }, macros.map(m => m[1])), el('label', {}, 'Meal', where),
+      el('div', { class: 'dlg-actions' },
+        item ? el('button', { type: 'button', class: 'danger', onclick: () => { const D = dayEdit(date); D.food = D.food.filter(x => x.id !== item.id); close(); commit(); } }, 'Delete') : null,
+        el('span', { class: 'grow' }), el('button', { type: 'button', onclick: close }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, item ? 'Save' : 'Add')));
+  });
+}
+function exerciseDialog(date, item) {
+  modal(close => {
+    const name = el('input', { class: 'dlg-title', placeholder: 'e.g. Running', value: item ? item.name : '', 'data-user': '' });
+    const [kl, kcal] = numIn('Calories burned', item && item.kcal);
+    return el('form', { class: 'dlg-body', onsubmit: e => {
+      e.preventDefault();
+      if (!name.value.trim()) return name.focus();
+      if (readNum(kcal) == null) return kcal.focus();
+      const rec = { id: item ? item.id : uid(), name: name.value.trim(), kcal: readNum(kcal) };
+      const D = dayEdit(date), at = D.ex.findIndex(x => x.id === rec.id);
+      if (at < 0) D.ex.push(rec); else D.ex[at] = rec;
+      close(); commit();
+    } }, el('h2', {}, item ? 'Edit exercise' : 'Add exercise'), name, kl,
+      el('div', { class: 'dlg-actions' },
+        item ? el('button', { type: 'button', class: 'danger', onclick: () => { const D = dayEdit(date); D.ex = D.ex.filter(x => x.id !== item.id); close(); commit(); } }, 'Delete') : null,
+        el('span', { class: 'grow' }), el('button', { type: 'button', onclick: close }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, item ? 'Save' : 'Add')));
+  });
+}
+function goalsDialog() {
+  modal(close => {
+    const g = goals();
+    const inputs = [['kcal', 'Calories a day'], ...MACROS.map(([k, l]) => [k, l + ' (g)']), ['water', 'Glasses of water']].map(([k, l]) => [k, ...numIn(l, g[k])]);
+    return el('form', { class: 'dlg-body', onsubmit: e => {
+      e.preventDefault();
+      const next = {}; inputs.forEach(([k, , i]) => { next[k] = readNum(i); });
+      next.water = Math.min(30, Math.round(next.water || 8));
+      TK().goals = next; close(); commit();
+    } }, el('h2', {}, 'Daily goals'), el('p', { class: 'hint' }, 'Leave a box empty for no goal.'), el('div', { class: 'grid2' }, inputs.map(x => x[1])),
+      el('div', { class: 'dlg-actions' }, el('span', { class: 'grow' }), el('button', { type: 'button', onclick: close }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Save')));
+  });
+}
+
+function ring(fraction, over) {
+  const R = 68, C = 2 * Math.PI * R;
+  return sv('svg', { viewBox: '0 0 160 160', class: 'fd-ring' + (over ? ' over' : ''), 'aria-hidden': 'true' },
+    sv('circle', { cx: 80, cy: 80, r: R, class: 'fd-track' }),
+    fraction > 0 ? sv('circle', { cx: 80, cy: 80, r: R, class: 'fd-arc', 'stroke-dasharray': `${Math.min(1, fraction) * C} ${C}`, transform: 'rotate(-90 80 80)' }) : null);
+}
+function diaryView() {
+  const date = viewDay(), D = dayOf(date), g = goals(), food = total(D.food, 'kcal'), burned = total(D.ex, 'kcal');
+  const left = g.kcal == null ? null : g.kcal - food + burned, n = streak();
+  const dayName = date === today() ? 'Today' : date === shiftDay(today(), -1) ? 'Yesterday' : null;
+  const go = d => { TrackUI.date = d >= today() ? '' : d; App.render(); };
+  const line = (label, value) => el('div', { class: 'fd-line' }, el('span', {}, label), el('b', { 'data-user': '' }, value));
+  const summary = el('section', { class: 'card fd-summary' },
+    el('div', { class: 'tk-head' }, el('b', {}, 'Calories'), el('span', { class: 'grow' }), el('button', { class: 'ghost', onclick: goalsDialog }, 'Goals')),
+    el('div', { class: 'fd-top' },
+      el('div', { class: 'fd-ringbox' }, ring(g.kcal ? (food - burned) / g.kcal : 0, left != null && left < 0),
+        el('div', { class: 'fd-center' }, el('b', { 'data-user': '' }, show(left == null ? food : Math.abs(left))), el('small', {}, left == null ? 'Eaten' : left < 0 ? 'Over' : 'Remaining'))),
+      el('div', { class: 'fd-lines' }, line('Goal', g.kcal == null ? '–' : show(g.kcal)), line('Food', show(food)), line('Exercise', show(burned)))),
+    el('div', { class: 'fd-bars' }, MACROS.map(([k, label]) => {
+      const v = total(D.food, k);
+      return el('div', { class: 'fd-macro m-' + k }, el('span', {}, label), el('b', { 'data-user': '' }, `${show(v)}${g[k] ? ' / ' + show(g[k]) : ''} g`),
+        el('div', { class: 'tk-bar' }, el('span', { style: `width:${g[k] ? Math.min(100, v / g[k] * 100) : 0}%` })));
+    })),
+    n > 1 ? el('p', { class: 'hint' }, el('span', {}, 'Logging streak'), ': ', el('b', { 'data-user': '' }, String(n))) : null);
+
+  const block = (title, sum, rows, addLabel, onAdd) => el('section', { class: 'card fd-meal' },
+    el('div', { class: 'tk-head' }, el('b', {}, title), el('span', { class: 'grow' }), el('b', { class: 'fd-sum', 'data-user': '' }, sum ? show(sum) : '')),
+    rows, el('button', { class: 'fd-add', onclick: onAdd }, plus(), el('span', {}, addLabel)));
+  const meals = MEALS.map(([m, title]) => {
+    const items = D.food.filter(x => x.meal === m);
+    return block(title, total(items, 'kcal'), items.map(x => el('button', { class: 'fd-row', onclick: () => foodDialog(date, m, x) },
+      el('span', {}, el('span', { 'data-user': '' }, x.name), (x.qty || 1) !== 1 ? el('small', { 'data-user': '' }, ` × ${x.qty}`) : null), el('b', { 'data-user': '' }, show(x.kcal * (x.qty || 1))))),
+      'Add food', () => foodDialog(date, m));
+  });
+  const exercise = block('Exercise', burned, D.ex.map(x => el('button', { class: 'fd-row', onclick: () => exerciseDialog(date, x) }, el('span', { 'data-user': '' }, x.name), el('b', { 'data-user': '' }, show(x.kcal)))),
+    'Add exercise', () => exerciseDialog(date));
+  const setWater = v => { dayEdit(date).water = Math.max(0, v); commit(); };
+  const water = el('section', { class: 'card fd-water' },
+    el('div', { class: 'tk-head' }, el('b', {}, 'Water'), el('span', { class: 'grow' }), el('b', { 'data-user': '' }, `${D.water} / ${g.water}`)),
+    el('div', { class: 'fd-glasses' }, Array.from({ length: Math.max(g.water, D.water) }, (_, i) => el('button', { class: i < D.water ? 'on' : '', title: 'Glasses of water', 'aria-label': 'Glasses of water', onclick: () => setWater(i + 1 === D.water ? i : i + 1) }))));
+
+  return [
+    el('div', { class: 'fd-date' },
+      el('button', { class: 'ghost', title: 'Previous day', 'aria-label': 'Previous day', onclick: () => go(shiftDay(date, -1)) }, '‹'),
+      el('button', { class: 'ghost fd-day', title: 'Back to today', onclick: () => go(today()) }, dayName ? el('b', {}, dayName) : el('b', { 'data-user': '' }, new Date(date + 'T00:00').toLocaleDateString(LC(), { weekday: 'short', day: 'numeric', month: 'short' }))),
+      el('button', { class: 'ghost', title: 'Next day', 'aria-label': 'Next day', disabled: date >= today(), onclick: () => go(shiftDay(date, 1)) }, '›')),
+    el('div', { class: 'fd-layout' }, el('div', { class: 'fd-side' }, summary, water), el('div', { class: 'fd-main' }, meals, exercise))];
+}
+function caloriesCard() {
+  const diary = TK().diary || {}, rg = TrackUI.range.kcal || '30', since = rg === 'all' ? 0 : Date.now() - (+rg) * DAYMS;
+  const pts = Object.keys(diary).filter(d => (diary[d].food || []).length).sort().map(d => ({ t: new Date(d + 'T00:00').getTime(), v: Math.round(total(diary[d].food, 'kcal')) })).filter(p => p.t >= since - DAYMS);
+  const avg = pts.length ? show(pts.reduce((a, p) => a + p.v, 0) / pts.length) : null;
+  return el('div', { class: 'card tk-card wide' },
+    el('div', { class: 'tk-head' }, el('b', {}, 'Calories eaten'), el('span', { class: 'grow' }), avg ? el('span', { class: 'hint' }, el('span', {}, 'Average'), ' ', el('b', { 'data-user': '' }, avg)) : null),
+    el('div', { class: 'seg tk-range' }, RANGES.map(([id, l]) => el('button', { class: rg === id ? 'on' : '', onclick: () => { TrackUI.range.kcal = id; App.render(); } }, l))),
+    lineChart(pts, goals().kcal, 'kcal'));
+}
+
+const TABS = [['diary', 'Diary'], ['progress', 'Progress'], ['habits', 'Habits']];
 Views.track = {
   render(root) {
-    const T = TK();
-    const section = (title, list, build, empty) => el('section', { class: 'tk-sec' }, el('h4', {}, title), list.length ? el('div', { class: 'tk-grid' }, list.map(build)) : el('p', { class: 'hint' }, empty));
-    root.replaceChildren(el('div', { class: 'track' },
-      el('div', { class: 'tk-top' }, el('h1', {}, 'Track'), el('span', { class: 'grow' }), el('button', { class: 'primary', onclick: addDialog }, plus(), ' Add')),
-      section('Time since', T.timers, timerCard, 'Nothing yet. Add one to count the time since something, like quitting smoking.'),
-      section('Routines', T.routines, routineCard, 'Nothing yet. Add a routine, like meditation 7 times a week, and tap + each time.'),
-      section('Measurements', T.metrics, metricCard, 'Nothing yet. Log things like weight or calories and open them as a graph.')));
+    const T = TK(), tab = TrackUI.tab || 'diary';
+    const section = (title, list, build, empty, onAdd) => el('section', { class: 'tk-sec' },
+      el('div', { class: 'tk-head tk-sechead' }, el('h4', {}, title), el('span', { class: 'grow' }), el('button', { class: 'ghost withplus', onclick: onAdd }, plus(), el('span', {}, 'Add'))),
+      list.length ? el('div', { class: 'tk-grid' }, list.map(build)) : el('p', { class: 'hint' }, empty));
+    const body = tab === 'diary' ? diaryView()
+      : tab === 'progress' ? [el('div', { class: 'tk-grid' }, caloriesCard()), section('Measurements', T.metrics, metricCard, 'Nothing yet. Log things like weight or calories and open them as a graph.', () => metricDialog())]
+        : [section('Routines', T.routines, routineCard, 'Nothing yet. Add a routine, like meditation 7 times a week, and tap + each time.', () => routineDialog()),
+          section('Time since', T.timers, timerCard, 'Nothing yet. Add one to count the time since something, like quitting smoking.', () => timerDialog())];
+    fill(root, el('div', { class: 'track' },
+      el('div', { class: 'tk-top' }, el('h1', {}, 'Track'), el('span', { class: 'grow' }),
+        el('div', { class: 'seg tk-tabs' }, TABS.map(([id, label]) => el('button', { class: tab === id ? 'on' : '', onclick: () => { TrackUI.tab = id; App.render(); } }, label)))),
+      body));
   }
 };
 // The running timers tick every second without redrawing the page.
