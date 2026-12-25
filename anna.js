@@ -181,6 +181,26 @@ function makeSky() {
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }'));
   gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision highp float;
     uniform vec2 size; uniform float focal, roll, time; uniform mat3 cam; uniform sampler2D sky, gas;
+    uniform float px;
+    float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1137, 0.1379)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
+    // pin-sharp stars made on the spot: the sky is cut into cells on the six sides of a cube, some cells hold a star
+    vec3 stars(vec3 d, float cells, float share, float size, float halo) {
+      vec3 a = abs(d); float face; vec2 uv; float m;
+      if (a.x >= a.y && a.x >= a.z) { face = d.x > 0.0 ? 0.0 : 1.0; uv = d.zy / a.x; m = a.x; }
+      else if (a.y >= a.z) { face = d.y > 0.0 ? 2.0 : 3.0; uv = d.xz / a.y; m = a.y; }
+      else { face = d.z > 0.0 ? 4.0 : 5.0; uv = d.xy / a.z; m = a.z; }
+      vec2 g = uv * cells, id = floor(g); vec3 k = vec3(id, face * 17.0 + cells);
+      if (hash(k) > share) return vec3(0.0);
+      vec2 at = vec2(hash(k + 3.1), hash(k + 7.7)) * 0.7 + 0.15;
+      float dist = length(g - id - at) / cells * focal * m;          // in screen pixels
+      float big = hash(k + 1.3), r = size * px * (0.45 + big * big);
+      float core = 1.0 - smoothstep(r - 0.6, r + 0.6, dist);
+      float tw = 0.78 + 0.22 * sin(time * (2.0 + 5.0 * hash(k + 9.0)) + 40.0 * big);
+      float glow = halo * exp(-dist / (r * 2.6)) * big;
+      float hue = hash(k + 5.5);
+      vec3 tint = hue > 0.82 ? vec3(1.0, 0.82, 0.6) : hue > 0.62 ? vec3(0.7, 0.84, 1.0) : vec3(1.0);
+      return tint * (core * (0.45 + 0.55 * big) + glow) * tw;
+    }
     void main() {
       vec2 q = gl_FragCoord.xy - size * 0.5;               // x right, y up
       float c = cos(roll), s = sin(roll);
@@ -191,14 +211,19 @@ function makeSky() {
       col = mix(col, cap, smoothstep(0.62, 0.88, abs(d.y)));
       float band = 1.0 - smoothstep(0.55, 0.75, abs(lat));
       vec3 g = texture2D(gas, vec2(fract(lon * 2.0 + time * 0.004), 0.5 - lat / 1.5)).rgb * 0.65 * band;
-      gl_FragColor = vec4(1.0 - (1.0 - col) * (1.0 - g), 1.0);
+      vec2 e = vec2(1.0 / 4096.0, 1.0 / 2048.0), at = vec2(lon + time * 0.0006, 0.5 - lat / 3.14159265);
+      vec3 soft = (texture2D(sky, at + e).rgb + texture2D(sky, at - e).rgb + texture2D(sky, at + e * vec2(1.0, -1.0)).rgb + texture2D(sky, at - e * vec2(1.0, -1.0)).rgb) * 0.25;
+      col = clamp(col + (texture2D(sky, at).rgb - soft) * 0.55 * (1.0 - smoothstep(0.62, 0.88, abs(d.y))), 0.0, 1.0);   // crisper brushwork
+      col = 1.0 - (1.0 - col) * (1.0 - g);
+      col += stars(d, 150.0, 0.11, 0.55, 0.0) * 0.7 + stars(d, 55.0, 0.14, 0.95, 0.12) + stars(d, 14.0, 0.12, 1.5, 0.55);
+      gl_FragColor = vec4(col, 1.0);
     }`));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return { cv: null };
   gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const at = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-  const u = n => gl.getUniformLocation(prog, n), loc = { size: u('size'), focal: u('focal'), roll: u('roll'), time: u('time'), cam: u('cam') };
+  const u = n => gl.getUniformLocation(prog, n), loc = { size: u('size'), focal: u('focal'), roll: u('roll'), time: u('time'), cam: u('cam'), px: u('px') };
   gl.uniform1i(u('sky'), 0); gl.uniform1i(u('gas'), 1);
   const upload = (unit, image) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
     [[gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v)); };
@@ -213,15 +238,56 @@ function paintSpace() {
   return { glow, stars: Array.from({ length: 900 }, () => { const u = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - u * u), R = 750 + r() * r() * 2600;
     return { x: q * Math.cos(a) * R, y: u * R, z: q * Math.sin(a) * R, s: r(), tw: r() * 7, c: r() > 0.85 ? '#ffd9a0' : r() > 0.7 ? '#a9d8ff' : '#ffffff' }; }) };
 }
+// things that happen in the sky now and then. [name, shortest wait, extra random wait, how long it lasts, first one after]
+const SKY_EVENTS = [['shoot', 2, 3.5, 0.9, 1], ['glint', 2, 4, 1.6, 2], ['comet', 35, 45, 9, 12], ['nova', 80, 110, 6, 25]];
+function skyEvents(ctx, W, H, now, focal, glow) {
+  const ev = Galaxy.events || (Galaxy.events = { list: [], next: {} });
+  // a spot in the current view, remembered as a direction so it stays put in the sky while you turn
+  const spot = (x, y) => { const c = Math.cos(Galaxy.roll), s = Math.sin(Galaxy.roll), qx = x - W / 2, qy = H / 2 - y, v = [qx * c - qy * s, qx * s + qy * c, -focal], l = Math.hypot(...v); return toWorld(v[0] / l, v[1] / l, v[2] / l); };
+  const see = d => { const [x, y, z] = toScreen(...d); return z > -0.15 ? null : [W / 2 - x * focal / z, H / 2 - y * focal / z]; };
+  SKY_EVENTS.forEach(([type, min, extra, dur, first]) => {
+    if (ev.next[type] === undefined) ev.next[type] = now + first + Math.random() * extra * 0.4;
+    if (now < ev.next[type]) return;
+    ev.next[type] = now + min + Math.random() * extra;
+    const x = W * (0.08 + Math.random() * 0.84), y = H * (0.06 + Math.random() * 0.62), turn = Math.PI * (0.1 + Math.random() * 0.8);
+    const len = type === 'comet' ? 260 : 230 + Math.random() * 220;
+    ev.list.push({ type, t0: now, dur: dur * (0.8 + Math.random() * 0.4), a: spot(x, y), b: spot(x + Math.cos(turn) * len, y + Math.sin(turn) * len), size: 0.7 + Math.random() * 0.6 });
+  });
+  ev.list = ev.list.filter(e => now - e.t0 < e.dur);
+  const orb = (x, y, r, rgb, al) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${al})`); g.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+  ev.list.forEach(e => {
+    const f = (now - e.t0) / e.dur, fade = Math.sin(Math.PI * f);
+    ctx.globalAlpha = 1;
+    if (e.type === 'shoot' || e.type === 'comet') {
+      const at = k => { const d = e.a.map((v, i) => v + (e.b[i] - v) * k), l = Math.hypot(...d); return see(d.map(v => v / l)); };
+      const comet = e.type === 'comet', head = at(f), tail = at(Math.max(0, f - (comet ? 0.45 : 0.3))); if (!head || !tail) return;
+      const g = ctx.createLinearGradient(head[0], head[1], tail[0], tail[1]); g.addColorStop(0, `rgba(${comet ? '190,235,255' : '255,255,255'},${0.95 * fade})`); g.addColorStop(1, 'rgba(150,180,255,0)');
+      ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineWidth = (comet ? 3.2 : 1.6) * e.size; ctx.beginPath(); ctx.moveTo(head[0], head[1]); ctx.lineTo(tail[0], tail[1]); ctx.stroke();
+      if (comet) { ctx.lineWidth = 11 * e.size; ctx.globalAlpha = 0.22; ctx.stroke(); ctx.globalAlpha = 1; }
+      orb(head[0], head[1], (comet ? 14 : 5) * e.size, comet ? '200,240,255' : '255,255,255', 0.9 * fade);
+      return;
+    }
+    const p = see(e.a); if (!p) return;
+    const [x, y] = p;
+    if (e.type === 'glint') { ctx.globalAlpha = fade; const d = 26 * e.size * (0.5 + fade * 0.5); ctx.drawImage(glow, x - d / 2, y - d / 2, d, d); return; }
+    // a star exploding: it swells, flashes, throws out a ring and leaves a fading cloud
+    const flash = f < 0.18 ? f / 0.18 : Math.pow(1 - (f - 0.18) / 0.82, 2.2), grow = 1 - Math.pow(1 - f, 3), s = e.size;
+    orb(x, y, (20 + 70 * grow) * s, '255,150,90', 0.42 * (1 - f) * Math.min(1, f * 6));
+    orb(x, y, (10 + 34 * flash) * s, '255,235,200', flash);
+    ctx.strokeStyle = `rgba(150,215,255,${0.45 * (1 - f) * Math.min(1, f * 5)})`; ctx.lineWidth = 0.6 + 2.4 * (1 - f); ctx.beginPath(); ctx.arc(x, y, 90 * grow * s, 0, 7); ctx.stroke();
+    ctx.globalAlpha = flash; const d = 110 * s * flash; ctx.drawImage(glow, x - d / 2, y - d / 2, d, d);
+    for (let i = 0; i < 14; i++) { const an = i * 2.4 + e.t0, rr = (30 + (i * 37 % 60)) * grow * s; ctx.globalAlpha = (1 - f) * 0.9; ctx.fillStyle = i % 2 ? '#ffd9a0' : '#bfe4ff'; ctx.beginPath(); ctx.arc(x + Math.cos(an) * rr, y + Math.sin(an) * rr, 1.3 * (1 - f) + 0.4, 0, 7); ctx.fill(); }
+  });
+}
 function drawSpace(ctx, W, H, time) {
   const sp = Galaxy.space || (Galaxy.space = paintSpace()), art = Galaxy.art, sky = Galaxy.sky || (Galaxy.sky = makeSky());
   const focal = Math.max(W, H) * 0.62 * Math.pow(Galaxy.zoom, 0.12);
   ctx.fillStyle = '#0b0f22'; ctx.fillRect(0, 0, W, H);
   if (sky.cv && art.sky && art.gas && !sky.gl.isContextLost()) {
-    const gl = sky.gl, k = Math.min(1, 1600 / W), w = Math.round(W * k), h = Math.round(H * k);
+    const gl = sky.gl, k = Math.min(2, window.devicePixelRatio || 1, 2560 / W), w = Math.round(W * k), h = Math.round(H * k);
     if (!sky.ready) { sky.upload(0, art.sky); sky.upload(1, art.gas); sky.ready = true; }
     if (sky.cv.width !== w || sky.cv.height !== h) { sky.cv.width = w; sky.cv.height = h; }
-    gl.viewport(0, 0, w, h); gl.uniform2f(sky.loc.size, w, h); gl.uniform1f(sky.loc.focal, focal * k); gl.uniform1f(sky.loc.roll, Galaxy.roll); gl.uniform1f(sky.loc.time, time);
+    gl.viewport(0, 0, w, h); gl.uniform2f(sky.loc.size, w, h); gl.uniform1f(sky.loc.focal, focal * k); gl.uniform1f(sky.loc.roll, Galaxy.roll); gl.uniform1f(sky.loc.time, time); gl.uniform1f(sky.loc.px, k);
     gl.uniformMatrix3fv(sky.loc.cam, false, [...toWorld(1, 0, 0), ...toWorld(0, 1, 0), ...toWorld(0, 0, 1)]);
     gl.drawArrays(gl.TRIANGLES, 0, 3); ctx.drawImage(sky.cv, 0, 0, W, H);
   }
@@ -235,8 +301,7 @@ function drawSpace(ctx, W, H, time) {
     if (st.s > 0.96) { const d = 6 + 9 * near; ctx.drawImage(sp.glow, x - d / 2, y - d / 2, d, d); }
     else { ctx.fillStyle = st.c; ctx.beginPath(); ctx.arc(x, y, 0.35 + st.s * 0.5 + near * 0.5, 0, 7); ctx.fill(); }
   });
-  const n = Math.floor(time / 9), f = (time % 9) / 0.9;   // now and then a shooting star
-  if (f < 1) { const q = seedRand(n * 13 + 5); q(); const x = W * (0.2 + q() * 0.75) - f * 190, y = H * (0.05 + q() * 0.35) + f * 85, tail = ctx.createLinearGradient(x, y, x + 90, y - 40); tail.addColorStop(0, 'rgba(255,255,255,.8)'); tail.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalAlpha = Math.sin(f * Math.PI); ctx.strokeStyle = tail; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 90, y - 40); ctx.stroke(); }
+  skyEvents(ctx, W, H, time / 0.4, focal, sp.glow);   // real seconds; they stop while paused
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 // the sun loop: 40 frames at 8 a second, blended from one to the next; in each 384px frame the disc is 98px in radius
@@ -295,9 +360,14 @@ function startGalaxy(cv, getW, tip) {
     const sun = project(0, 0, 0, W, H), act = Galaxy.focus || Galaxy.hover;
     // orbits: brass lines with invented tick marks, and belts of dust
     const path = i => { ctx.beginPath(); for (let s = 0; s <= 96; s++) { const p = project(...ringPoint(i, (s / 96) * Math.PI * 2), W, H); s ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } };
+    const held = Galaxy.drag && Galaxy.drag.moved && Galaxy.planets[Galaxy.drag.id];   // a planet in hand: show where it can go
     for (let i = 1; i <= 5; i++) {
       const mine = a.agents.filter(g => g.priority === i), lit = mine.some(g => g.id === AnnaUI.sel || g.id === act);
-      path(i); ctx.strokeStyle = lit ? 'rgba(255,214,140,.7)' : 'rgba(170,185,235,.2)'; ctx.lineWidth = lit ? 1.5 : 1; ctx.stroke();
+      path(i);
+      if (held && held.ring === i) {
+        ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(255,205,110,.22)'; ctx.lineWidth = 16; ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,205,110,.4)'; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = '#ffe2a3'; ctx.lineWidth = 2.5; ctx.stroke();
+      } else { ctx.strokeStyle = held ? 'rgba(190,205,255,.5)' : lit ? 'rgba(255,214,140,.7)' : 'rgba(170,185,235,.2)'; ctx.lineWidth = held || lit ? 1.5 : 1; ctx.stroke(); }
     }
     const belt = seedRand(404); ctx.fillStyle = '#cdbb9c';
     for (let d = 0; d < 420; d++) { const th = belt() * 7 + time * 0.018, q = orbitPoint(357 + (belt() - 0.5) * 34, th), p = project(q[0], q[1] + (belt() - 0.5) * 8, q[2], W, H); ctx.globalAlpha = 0.14 + belt() * 0.35; const sz = (0.35 + belt() * 0.85) * p.k; ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, 7); ctx.fill(); }
@@ -361,7 +431,7 @@ function startGalaxy(cv, getW, tip) {
         ctx.strokeStyle = '#ffdf9e'; ctx.lineWidth = Galaxy.focus === g.id ? 2.5 : 1.4; ctx.setLineDash([9, 5]); ctx.lineDashOffset = -time * 6; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       }
       labels.push({ g, i, x: p.x, y: p.y + r * (i % 6 === 1 ? 1.25 : 1) + 8, off, on });
-      Galaxy.hits.push({ id: g.id, x: p.x, y: p.y, r: Math.max(18, r + 6) });
+      Galaxy.hits.push({ id: g.id, x: p.x, y: p.y, r: Math.max(26, r + 14) });
     });
     // name plates last, so they stay readable; only for the planet under the pointer or with keyboard focus
     ctx.font = '600 12.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -390,22 +460,29 @@ function startGalaxy(cv, getW, tip) {
 }
 function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
   const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (cv.clientWidth / r.width), y: (e.clientY - r.top) * (cv.clientHeight / r.height) }; };
-  const hit = p => Galaxy.hits.slice().reverse().find(h => Math.hypot(h.x - p.x, h.y - p.y) <= h.r);
+  // the roomy grab areas can overlap, so the one whose centre is closest (for its size) wins
+  const hit = p => Galaxy.hits.map(h => ({ h, q: Math.hypot(h.x - p.x, h.y - p.y) / h.r })).filter(x => x.q <= 1).sort((x, y) => x.q - y.q).map(x => x.h)[0];
   cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); const p = pos(e), h = hit(p);
     Galaxy.drag = { id: h ? h.id : '', sx: p.x, sy: p.y, moved: false, yaw: Galaxy.yaw, pitch: Galaxy.pitch, side: Math.cos(Galaxy.pitch) >= 0 ? 1 : -1, at: e.timeStamp }; Galaxy.vel = [0, 0]; cv.classList.add('grab'); };
   cv.onpointermove = e => { const p = pos(e), d = Galaxy.drag;
     if (!d) { const h = hit(p); Galaxy.hover = h ? h.id : ''; cv.style.cursor = h ? 'pointer' : 'grab'; return; }
     if (!d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) > 4) d.moved = true; if (!d.moved) return;
     if (d.id && d.id !== 'sun') { // drag a planet in or out to change its orbit (priority)
-      const pl = Galaxy.planets[d.id]; pl.dragging = true; const W = cv.clientWidth, H = cv.clientHeight; let best = 1e9, br = pl.dist;
-      for (let r = 80; r <= 640; r += 5) { const q = project(...orbitPoint(r, pl.angle), W, H), dd = Math.hypot(q.x - p.x, q.y - p.y); if (dd < best) { best = dd; br = r; } }
-      pl.dist = br;
+      const pl = Galaxy.planets[d.id], W = cv.clientWidth, H = cv.clientHeight;
+      const near = [1, 2, 3, 4, 5].map(i => { let best = 1e9, th = 0; for (let k = 0; k < 180; k++) { const t = k / 180 * Math.PI * 2, q = project(...ringPoint(i, t), W, H), dd = Math.hypot(q.x - p.x, q.y - p.y); if (dd < best) { best = dd; th = t; } } return { i, best, th }; });
+      let to = near.reduce((x, y) => (y.best < x.best ? y : x));
+      if (pl.dragging && to.i !== pl.ring && near[pl.ring - 1].best - to.best < 6) to = near[pl.ring - 1];   // no flickering between two close rings
+      pl.dragging = true; pl.ring = to.i; pl.dist = RINGS[to.i]; pl.angle = to.th;
     } else if (!d.id || d.id === 'sun') { const yaw = d.yaw + d.side * (p.x - d.sx) * 0.006, pitch = d.pitch + (p.y - d.sy) * 0.006, now = e.timeStamp, step = Math.max(0.016, (now - d.at) / 1000); d.at = now;
       Galaxy.vel = [(yaw - Galaxy.yaw) / step, (pitch - Galaxy.pitch) / step].map(v => Math.max(-3, Math.min(3, v))); Galaxy.yaw = yaw; Galaxy.pitch = pitch; } };
   cv.onpointerleave = () => { Galaxy.hover = ''; };
+  cv.onpointercancel = () => { const d = Galaxy.drag; Galaxy.drag = null; cv.classList.remove('grab'); if (d && Galaxy.planets[d.id]) Galaxy.planets[d.id].dragging = false; };
   cv.onpointerup = e => { const d = Galaxy.drag; Galaxy.drag = null; cv.classList.remove('grab'); if (!d) return; if (e.timeStamp - d.at > 90 || !d.moved) Galaxy.vel = [0, 0];
     if (d.id && d.id !== 'sun') { const pl = Galaxy.planets[d.id]; pl.dragging = false;
-      if (d.moved) { const g = anna().agents.find(x => x.id === d.id); let bi = 1; for (let i = 2; i <= 5; i++) if (Math.abs(RINGS[i] - pl.dist) < Math.abs(RINGS[bi] - pl.dist)) bi = i; g.priority = bi; save(); onMoved(d.id); } else onSelect(d.id); }
+      if (d.moved && pl.ring) { const g = anna().agents.find(x => x.id === d.id), n = pl.ring; g.priority = n;
+        const mates = anna().agents.filter(x => Math.max(1, Math.min(5, x.priority || 3)) === n);   // set that orbit's clock so the planet stays where it was dropped
+        Galaxy.clock[n] = pl.angle - 2 * ORBITS[n].e * Math.sin(pl.angle) - mates.indexOf(g) / mates.length * Math.PI * 2;
+        save(); onMoved(d.id); } else onSelect(d.id); }
     else if (!d.moved && d.id === 'sun') onSun(); else if (!d.moved && !d.id) onBlank(); };
   cv.ondblclick = e => { if (!hit(pos(e))) Object.assign(Galaxy, { yaw: 0.6, pitch: 0.55, zoom: 1, vel: [0, 0] }); };
   cv.onwheel = e => { e.preventDefault(); Galaxy.zoom = Math.max(0.45, Math.min(2.6, Galaxy.zoom * Math.exp(-e.deltaY * 0.0012))); };
@@ -465,7 +542,7 @@ Views.anna = {
     space.prepend(head);
     root.replaceChildren(el('div', { class: 'page anna' }, space));
     drawPanel(); drawProp();
-    galaxyPointer(cv, toggle, annaSettings, id => { AnnaUI.sel = id; drawPanel(); }, close);
+    galaxyPointer(cv, toggle, annaSettings, () => { if (AnnaUI.sel) drawPanel(); }, close);   // moving a planet doesn't open its panel
     space.onkeydown = e => { if (e.key === 'Escape' && !panel.hidden) close(); };
     Galaxy.focus = Galaxy.hover = '';
     startGalaxy(cv, null, tip);
