@@ -159,7 +159,7 @@ function startGalaxy(cv, getW) {
   };
   Galaxy.raf = requestAnimationFrame(frame);
 }
-function galaxyPointer(cv, onSelect, onSun, onMoved) {
+function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
   const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (cv.clientWidth / r.width), y: (e.clientY - r.top) * (cv.clientHeight / r.height) }; };
   const hit = p => Galaxy.hits.slice().reverse().find(h => Math.hypot(h.x - p.x, h.y - p.y) <= h.r);
   cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); const p = pos(e), h = hit(p);
@@ -175,7 +175,7 @@ function galaxyPointer(cv, onSelect, onSun, onMoved) {
   cv.onpointerup = e => { const d = Galaxy.drag; Galaxy.drag = null; cv.classList.remove('grab'); if (!d) return;
     if (d.id && d.id !== 'sun') { const pl = Galaxy.planets[d.id]; pl.dragging = false;
       if (d.moved) { const g = anna().agents.find(x => x.id === d.id); let bi = 1; for (let i = 2; i <= 5; i++) if (Math.abs(RINGS[i] - pl.dist) < Math.abs(RINGS[bi] - pl.dist)) bi = i; g.priority = bi; save(); onMoved(d.id); } else onSelect(d.id); }
-    else if (!d.moved && d.id === 'sun') onSun(); };
+    else if (!d.moved && d.id === 'sun') onSun(); else if (!d.moved && !d.id) onBlank(); };
   cv.onwheel = e => { e.preventDefault(); Galaxy.zoom = Math.max(0.45, Math.min(2.6, Galaxy.zoom * Math.exp(-e.deltaY * 0.0012))); };
   cv.onkeydown = e => { const k = { ArrowLeft: () => Galaxy.yaw -= 0.1, ArrowRight: () => Galaxy.yaw += 0.1, ArrowUp: () => Galaxy.pitch = Math.max(0.05, Galaxy.pitch - 0.08), ArrowDown: () => Galaxy.pitch = Math.min(1.45, Galaxy.pitch + 0.08),
     '+': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '=': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '-': () => Galaxy.zoom = Math.max(0.45, Galaxy.zoom / 1.1) }[e.key]; if (k) { e.preventDefault(); k(); } };
@@ -224,7 +224,7 @@ Views.anna = {
     space.prepend(head);
     root.replaceChildren(el('div', { class: 'page anna' }, space));
     drawPanel(); drawProp();
-    galaxyPointer(cv, id => { AnnaUI.sel = id; drawPanel(); }, annaSettings, id => { AnnaUI.sel = id; drawPanel(); });
+    galaxyPointer(cv, id => { AnnaUI.sel = id; drawPanel(); }, annaSettings, id => { AnnaUI.sel = id; drawPanel(); }, () => { AnnaUI.sel = ''; panel.hidden = true; });
     startGalaxy(cv);
   }
 };
