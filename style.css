@@ -593,8 +593,10 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .sbody .sec-row { display:flex; gap:10px; align-items:center; } .sbody .sec-list { display:flex; flex-direction:column; gap:6px; }
 /* Anna: painted orrery */
 .space .annabtns .round { font-size:12px; }
-.gtip { position:absolute; z-index:5; max-width:240px; padding:8px 12px; pointer-events:none; background:rgba(10,9,28,.94); border:1px solid #c9a46a; border-radius:var(--rb); font-size:13px; } .gtip[hidden] { display:none; }
-.gtip b { display:block; color:#ffdf9e; } .gtip span { color:#d8d3e8; }
+.gtip { position:absolute; z-index:5; width:max-content; max-width:250px; padding:5px 18px 7px; pointer-events:none; text-align:center; font-size:12.5px; line-height:1.35; isolation:isolate; } .gtip[hidden] { display:none; }
+.gtip::before, .gtip::after { content:''; position:absolute; z-index:-1; clip-path:polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%); }
+.gtip::before { inset:0; background:#c9a46a; } .gtip::after { inset:1px; background:rgba(8,8,26,.93); }
+.gtip b { display:block; color:#f6efe0; font-weight:600; } .gtip.off b { color:#9aa0bd; } .gtip span { display:block; color:#d8d3e8; font-size:12px; }
 .gkeys { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; padding:0; list-style:none; }
 .galaxy:focus-visible { outline:2px solid #ffdf9e; outline-offset:-3px; }
 

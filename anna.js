@@ -438,25 +438,21 @@ function startGalaxy(cv, getW, tip) {
       labels.push({ g, i, x: p.x, y: p.y + r * (i % 6 === 1 ? 1.25 : 1) + 8, off, on });
       Galaxy.hits.push({ id: g.id, x: p.x, y: p.y, r: Math.max(26, r + 14) });
     });
-    // name plates last, so they stay readable; only for the planet under the pointer or with keyboard focus
-    ctx.font = '600 12.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    labels.filter(l => l.g.id === act).forEach(l => {
-      const text = l.g.name, w = ctx.measureText(text).width + 24, x = Math.max(4, Math.min(cv.clientWidth - w - 4, l.x - w / 2));
-      ctx.fillStyle = 'rgba(8,8,26,.82)'; ctx.strokeStyle = l.on ? '#ffdf9e' : 'rgba(201,164,106,.45)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x + 6, l.y); ctx.lineTo(x + w - 6, l.y); ctx.lineTo(x + w, l.y + 10); ctx.lineTo(x + w - 6, l.y + 20); ctx.lineTo(x + 6, l.y + 20); ctx.lineTo(x, l.y + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = l.off ? '#9aa0bd' : '#f6efe0'; ctx.fillText(text, x + 12, l.y + 10.5);
-    });
     // a request travelling from the sun to the agent it was given to
     if (lit) { const b = bodies.find(x => x.g && x.g.id === lit), f = (Date.now() - AnnaUI.litAt) / 1200; if (b && f < 1) { const x = sun.x + (b.p.x - sun.x) * f, y = sun.y + (b.p.y - sun.y) * f;
       ctx.strokeStyle = 'rgba(255,230,160,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sun.x, sun.y); ctx.lineTo(x, y); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); } }
-    // the small card for the planet under the pointer or with keyboard focus
+    // one framed name plate under the planet (or sun) being pointed at, with its description inside
     if (tip) {
-      const h = act && act !== AnnaUI.sel && !Galaxy.drag && Galaxy.hits.find(x => x.id === act), g = h && a.agents.find(x => x.id === act);
-      tip.hidden = !g;
-      if (g) {
-        if (tip.dataset.id !== g.id + g.name + g.role) { tip.dataset.id = g.id + g.name + g.role; fill(tip, el('b', { 'data-user': '1' }, g.name), el('span', {}, g.role)); }
-        tip.style.left = Math.max(8, Math.min(W - tip.offsetWidth - 8, h.x - tip.offsetWidth / 2)) + 'px';
-        tip.style.top = (h.y - h.r - tip.offsetHeight - 14 > 60 ? h.y - h.r - tip.offsetHeight - 14 : h.y + h.r + 38) + 'px';
+      const l = labels.find(x => x.g.id === act);
+      tip.hidden = !l;
+      if (l) {
+        const about = Galaxy.drag && Galaxy.drag.moved ? '' : l.g.role || '';   // just the name while carrying a planet
+        const key = l.g.id + l.g.name + about;
+        if (tip.dataset.id !== key) { tip.dataset.id = key; fill(tip, el('b', { 'data-user': '1' }, l.g.name), about ? el('span', {}, about) : null); }
+        tip.classList.toggle('off', !!l.off);
+        const tw = tip.offsetWidth, th = tip.offsetHeight, above = l.y + th > H - 8 && l.i !== undefined;
+        tip.style.left = Math.max(4, Math.min(W - tw - 4, l.x - tw / 2)) + 'px';
+        tip.style.top = (above ? Galaxy.hits.find(h => h.id === l.g.id).y - Galaxy.hits.find(h => h.id === l.g.id).r - th : l.y) + 'px';
       }
     }
     Galaxy.raf = requestAnimationFrame(frame);
