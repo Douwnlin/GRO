@@ -228,7 +228,7 @@ function startGalaxy(cv, getW, tip) {
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const a = anna(), real = Math.min(0.05, (now - (Galaxy.last || now)) / 1000); Galaxy.last = now;
-    const dt = a.paused ? 0 : real; Galaxy.gt += dt;
+    const dt = a.paused ? 0 : real * 0.4; Galaxy.gt += dt;   // everything moves on this clock, stretched to 40% speed
     const time = Galaxy.gt, tcx = AnnaUI.sel && W > 900 ? (W - 320) / 2 : W / 2; // keep the system clear of the open panel
     Galaxy.cx = (Galaxy.cx || tcx) + (tcx - (Galaxy.cx || tcx)) * Math.min(1, real * 6);
     const ease = Math.min(1, real * 2.5); Galaxy.look.x += (Galaxy.look.tx - Galaxy.look.x) * ease; Galaxy.look.y += (Galaxy.look.ty - Galaxy.look.y) * ease;
