@@ -46,3 +46,7 @@ passphrase can read or replace the copy. There is no rate limit built in: use a 
 ## Food photos (Cloudflare only)
 
 The Worker can read food photos and recipes with Workers AI for people who have a sync account on it. Redeploy to add it (`npx wrangler deploy` in this folder). It stops after 100 requests a day. The Docker/Node server does not do this.
+
+## Automatic deploys
+
+With Workers Builds connected (root directory `sync-server`, deploy command `npx wrangler deploy`), every push to `main` redeploys `gro-sync`.
