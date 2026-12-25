@@ -112,6 +112,7 @@
   function screen(title, lines, fields, button, extra, onSubmit) {
     const root = document.createElement('div'); root.id = 'vault';
     const f = document.createElement('form'); f.className = 'vbox'; f.autocomplete = 'off';
+    const logo = document.createElement('img'); logo.src = 'icon-192.png'; logo.alt = ''; logo.className = 'vlogo'; f.appendChild(logo);
     const h = document.createElement('h1'); h.textContent = title; f.appendChild(h);
     lines.forEach(t => { const p = document.createElement('p'); p.textContent = t; f.appendChild(p); });
     const inputs = fields.map(([ph, ac]) => { const i = document.createElement('input'); i.type = 'password'; i.placeholder = ph; i.autocomplete = ac; i.setAttribute('data-user', ''); f.appendChild(i); return i; });
