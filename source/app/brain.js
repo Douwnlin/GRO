@@ -10,8 +10,8 @@ const Brain = (() => {
   const llm = () => anna().llm;
   const opts = () => {
     const a = anna();
-    a.brain = Object.assign({ style: '', length: 'normal', think: false, learn: true }, a.brain);
-    a.brain.see = Object.assign(Object.fromEntries(AREAS.map(x => [x[0], x[2]])), a.brain.see);
+    a.brain = keepObj(a.brain, { style: '', length: 'normal', think: false, learn: true });
+    a.brain.see = keepObj(a.brain.see, Object.fromEntries(AREAS.map(x => [x[0], x[2]])));
     return a.brain;
   };
   const memory = () => (anna().memory = Array.isArray(anna().memory) ? anna().memory : []);
@@ -177,12 +177,12 @@ const Brain = (() => {
 
   // ---- the settings shown inside Anna settings ----
   function settings(redraw) {
-    const l = llm(), o = opts();
+    const l = llm(), o = opts(), keyNote = el('small', { class: 'hint' }, l.key ? 'Saved.' : '');
     return [
       el('div', { class: 'grid2' },
         el('label', {}, 'Model', sel(MODELS, l.model || MODELS[0][0], { onchange: e => { l.model = e.target.value; save(); } })),
         el('label', {}, 'Answer length', sel([['short', 'Short'], ['normal', 'Normal'], ['detailed', 'Detailed']], o.length, { onchange: e => { o.length = e.target.value; save(); } }))),
-      el('label', {}, 'API key', el('input', { type: 'password', value: l.key || '', autocomplete: 'new-password', spellcheck: false, onchange: e => { l.key = e.target.value.trim(); save(); } })),
+      el('label', {}, 'API key', el('input', { type: 'password', value: l.key || '', autocomplete: 'new-password', spellcheck: false, oninput: e => { llm().key = e.target.value.trim(); save(); keyNote.textContent = llm().key ? 'Saved.' : ''; } })), keyNote,
       el('label', {}, 'How Anna should behave', el('textarea', { rows: 3, maxlength: 2000, value: o.style, placeholder: 'For example: be direct, push me on my goals', onchange: e => { o.style = e.target.value.trim(); save(); } })),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.think, onchange: e => { o.think = e.target.checked; save(); } }), 'Think longer (slower, costs more)'),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.learn, onchange: e => { o.learn = e.target.checked; save(); } }), 'Learn goals and preferences from our chats'),

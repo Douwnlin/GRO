@@ -10,13 +10,15 @@ const DEFAULT_AGENTS = () => [
 ];
 const AnnaUI = { ask: '', sel: '', open: false, draft: '', lit: '', litAt: 0, listening: false, rec: null };
 
+// fills in missing settings without swapping the object out
+function keepObj(o, defaults) { o = o || {}; for (const k in defaults) if (o[k] === undefined) o[k] = defaults[k]; return o; }
 function anna() {
   S.anna = S.anna || {};
   const a = S.anna;
   a.name = a.name || 'Anna'; a.autonomy = a.autonomy || 'ask';
   a.agents = a.agents && a.agents.length ? a.agents : DEFAULT_AGENTS();
-  a.llm = Object.assign({ provider: 'none', model: '' }, a.llm);
-  a.voice = Object.assign({ link: '', lang: 'en-US', autoSend: false }, a.voice);
+  a.llm = keepObj(a.llm, { provider: 'none', model: '' });
+  a.voice = keepObj(a.voice, { link: '', lang: 'en-US', autoSend: false });
   a.log = a.log || [];
   a.agents.forEach((g, i) => { const d = AGENT_DEFAULTS[g.id] || {}; if (!g.priority) g.priority = d.priority || 3; if (!g.color) g.color = d.color || ['#e2d04a', '#4ae2e2', '#e24ab5', '#9ae24a'][i % 4]; if (!g.pace) g.pace = 1; });
   return a;
