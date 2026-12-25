@@ -737,3 +737,4 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .chatlog .act, .chatlog .kept { flex-wrap:wrap; }
 @media (max-width:640px) { .sans .ahead { gap:4px; } .chatlog .msg { max-width:100%; } .chatlog .act span, .chatlog .kept span { flex:1 1 100%; order:2; } .chatlog .act button, .chatlog .kept button { order:3; } }
 @media (max-width:640px) { .sans.chat .ahead { padding-left:10px; gap:2px; } .sans.chat .ahead button.small { flex:0 1 auto; min-width:0; white-space:normal; line-height:1.2; overflow-wrap:anywhere; } .sans.chat .ahead button:not(.small) { flex:none; padding:4px 6px; } }
+.chatlog .act.skip, .chatlog .act.undone { opacity:.6; } .chatlog .act i { font-style:normal; color:#a9a5c6; }

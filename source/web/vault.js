@@ -9,7 +9,7 @@
   let sfx = '', userName = '';
   const k = base => base + sfx;
   const ITER = 600000;
-  const SCRIPTS = ['parse', 'calc', 'planner', 'store', 'tasks', 'today', 'notes', 'money', 'food', 'track', 'gmail', 'mail', 'anna-art', 'brain', 'anna', 'look', 'lang', 'settings', 'app', 'backup', 'sync', 'pwa'];
+  const SCRIPTS = ['parse', 'calc', 'planner', 'store', 'tasks', 'today', 'notes', 'money', 'food', 'track', 'gmail', 'mail', 'anna-art', 'brain', 'hands', 'anna', 'look', 'lang', 'settings', 'app', 'backup', 'sync', 'pwa'];
   const LS = window.localStorage, gi = Storage.prototype.getItem, si = Storage.prototype.setItem, ri = Storage.prototype.removeItem;
   const raw = { get: k => gi.call(LS, k), set: (k, v) => si.call(LS, k, v), del: k => ri.call(LS, k) };
   const HASHES = /*INTEGRITY*/{}/*END*/; // SHA-256 of every app file, filled in when the package is built

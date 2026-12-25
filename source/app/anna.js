@@ -677,7 +677,7 @@ function annaSettings() {
       fill(box, el('h2', {}, 'Anna settings'),
         el('h4', {}, 'General'),
         el('label', {}, 'Name', el('input', { value: a.name, onchange: e => { a.name = e.target.value.trim() || 'Anna'; commit(); draw(); } })),
-        el('label', {}, 'When Anna wants to act', sel([['ask', 'Ask me first (recommended)'], ['suggest', 'Only suggest, never act']], a.autonomy, { onchange: e => { a.autonomy = e.target.value; save(); } })),
+        el('label', {}, 'When Anna wants to act', sel([['ask', 'Ask me first (recommended)'], ['auto', 'Make changes, ask before deleting'], ['suggest', 'Only suggest, never act']], a.autonomy, { onchange: e => { a.autonomy = e.target.value; save(); } })),
         el('h4', {}, 'Language model'),
         el('div', { class: a.llm.provider === 'deepseek' ? '' : 'grid2' },
           el('label', {}, 'Provider', sel([['none', 'Not connected'], ['deepseek', 'DeepSeek'], ['anthropic', 'Anthropic Claude'], ['openai', 'OpenAI'], ['local', 'Local model'], ['other', 'Other']], a.llm.provider, { onchange: e => { a.llm.provider = e.target.value; delete a.llm.key; a.llm.model = ''; save(); draw(); } })),
