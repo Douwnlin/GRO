@@ -64,9 +64,9 @@ function toggleListening(input) {
 }
 
 // ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
-const RINGS = [0, 112, 168, 232, 290, 378];   // half-width of each orbit, unevenly spaced
-// each orbit is its own ellipse (sun off centre): stretch e, direction w, tilt inc, and the line it tilts about n
-const ORBITS = [null, { e: 0.1, w: 0.6, inc: 0.07, n: 1.2 }, { e: 0.18, w: 2.4, inc: -0.17, n: 0.2 }, { e: 0.07, w: 4.1, inc: 0.23, n: 2.3 }, { e: 0.12, w: 5.3, inc: -0.13, n: 4.0 }, { e: 0.1, w: 1.7, inc: 0.18, n: 5.2 }];
+const RINGS = [0, 130, 200, 295, 420, 580];   // half-width of each orbit: the gaps widen outwards, as between real planets
+// each orbit is its own ellipse (sun off centre): stretch e, direction w, and a slight tilt inc about the line n
+const ORBITS = [null, { e: 0.06, w: 0.6, inc: 0.03, n: 1.2 }, { e: 0.09, w: 2.4, inc: -0.035, n: 0.2 }, { e: 0.05, w: 4.1, inc: 0.04, n: 2.3 }, { e: 0.08, w: 5.3, inc: -0.03, n: 4.0 }, { e: 0.06, w: 1.7, inc: 0.035, n: 5.2 }];
 function ringPoint(i, th) {
   const o = ORBITS[i], a = RINGS[i], px = a * (Math.cos(th) - o.e), pz = a * Math.sqrt(1 - o.e * o.e) * Math.sin(th);
   const x = px * Math.cos(o.w) - pz * Math.sin(o.w), z = px * Math.sin(o.w) + pz * Math.cos(o.w);
@@ -81,7 +81,7 @@ function orbitPoint(d, th) {
 }
 const AGENT_DEFAULTS = { tasks: { priority: 1, color: '#4a90e2' }, calendar: { priority: 2, color: '#e2a04a' }, mail: { priority: 3, color: '#e24a6f' },
   notes: { priority: 4, color: '#8ae24a' }, money: { priority: 4, color: '#4ae2b5' }, mediator: { priority: 5, color: '#a04ae2' } };
-const Galaxy = { look: { x: 0, y: 0, tx: 0, ty: 0 }, yaw: 0.6, pitch: 0.34, roll: -0.2, zoom: 1, planets: {}, tex: {}, art: null, sky: null, raf: 0, drag: null, hits: [], gt: 0, last: 0, hover: '', focus: '' };
+const Galaxy = { clock: [0, 0.4, 2.8, 5.0, 1.5, 3.7], look: { x: 0, y: 0, tx: 0, ty: 0 }, yaw: 0.6, pitch: 0.55, roll: -0.2, zoom: 1, planets: {}, tex: {}, art: null, sky: null, raf: 0, drag: null, hits: [], gt: 0, last: 0, hover: '', focus: '' };
 
 function seedRand(seed) { let s = (seed % 2147483646) + 1; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 const hashOf = t => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7);
@@ -176,7 +176,7 @@ function paintSpace() {
 // the camera turns: far things slide a little, near things a lot, and the sky wraps all the way round
 function drawSpace(ctx, W, H, time) {
   const sp = Galaxy.space || (Galaxy.space = paintSpace()), art = Galaxy.art, look = Galaxy.look;
-  const turn = Galaxy.yaw + look.x * 0.16, tip = Galaxy.pitch - 0.34 + look.y * 0.1, z = Math.pow(Galaxy.zoom, 0.08);
+  const turn = Galaxy.yaw + look.x * 0.16, tip = Galaxy.pitch - 0.55 + look.y * 0.1, z = Math.pow(Galaxy.zoom, 0.08);
   const wrap = (v, n) => ((v % n) + n) % n, strip = (off, w, draw) => { for (let x = wrap(off, w) - w * 2; x < W * 1.15; x += w) if (x + w > -W * 0.15) draw(x); };
   ctx.fillStyle = '#0b0f22'; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
@@ -227,8 +227,8 @@ const agentStat = id => ({ tasks: agentCount(id) + ' open tasks', calendar: agen
 function project(x, y, z, W, H) {
   const cy = Math.cos(Galaxy.yaw), sy = Math.sin(Galaxy.yaw), cp = Math.cos(Galaxy.pitch), sp = Math.sin(Galaxy.pitch), cr = Math.cos(Galaxy.roll), sr = Math.sin(Galaxy.roll);
   const x1 = x * cy - z * sy, z1 = x * sy + z * cy, y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
-  const fit = Math.max(0.46, Math.min(1.6, Math.min(W / 940, H / 540))), D = 640;
-  const k = (D / (D - z2)) * Galaxy.zoom * fit, sx = x1 * k, sy2 = -y1 * k;
+  const fit = Math.max(0.28, Math.min(1.6, Math.min(W / 1300, H / 740))), D = 1900;
+  const far = (D / (D - z2)) * Galaxy.zoom, k = far * Math.max(0.55, fit * 1.05), sx = x1 * far * fit, sy2 = -y1 * far * fit;
   return { x: (Galaxy.cx || W / 2) + sx * cr - sy2 * sr, y: H / 2 + sx * sr + sy2 * cr, k, z: z2, v: [x1, y1, z2] };
 }
 
@@ -255,17 +255,23 @@ function startGalaxy(cv, getW, tip) {
       path(i); ctx.strokeStyle = lit ? 'rgba(255,214,140,.7)' : 'rgba(170,185,235,.2)'; ctx.lineWidth = lit ? 1.5 : 1; ctx.stroke();
     }
     const belt = seedRand(404); ctx.fillStyle = '#cdbb9c';
-    for (let d = 0; d < 420; d++) { const th = belt() * 7 + time * 0.018, q = orbitPoint(262 + (belt() - 0.5) * 30, th), p = project(q[0], q[1] + (belt() - 0.5) * 8, q[2], W, H); ctx.globalAlpha = 0.14 + belt() * 0.35; const sz = (0.35 + belt() * 0.85) * p.k; ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, 7); ctx.fill(); }
+    for (let d = 0; d < 420; d++) { const th = belt() * 7 + time * 0.018, q = orbitPoint(357 + (belt() - 0.5) * 34, th), p = project(q[0], q[1] + (belt() - 0.5) * 8, q[2], W, H); ctx.globalAlpha = 0.14 + belt() * 0.35; const sz = (0.35 + belt() * 0.85) * p.k; ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
     // bodies, drawn from back to front
     const bodies = [{ sun: true, z: sun.z }];
+    const orbitOf = g => Math.max(1, Math.min(5, g.priority || 3));
+    for (let n = 1; n <= 5; n++) {   // one clock per orbit
+      const on = a.agents.filter(g => orbitOf(g) === n), speed = on.length ? on.reduce((t, g) => t + (g.pace || 1) * (g.enabled ? 1 : 0.3), 0) / on.length : 1;
+      Galaxy.clock[n] += dt * 0.11 * speed * Math.pow(RINGS[1] / RINGS[n], 0.9);
+    }
     a.agents.forEach((g, i) => {
-      const pl = Galaxy.planets[g.id] || (Galaxy.planets[g.id] = { angle: i * 2.39996 + 0.5, dist: RINGS[g.priority || 3], spin: i * 61 });   // golden-angle offsets keep them apart
-      const target = RINGS[Math.max(1, Math.min(5, g.priority || 3))];
-      if (!pl.dragging) { pl.dist += (target - pl.dist) * Math.min(1, real * 3); pl.angle += dt / (1 - 1.6 * ORBITS[Math.max(1, Math.min(5, g.priority || 3))].e * Math.cos(pl.angle)) * 0.11 * (g.pace || 1) * (g.enabled ? 1 : 0.3) * Math.pow(132 / Math.max(90, pl.dist), 1.2); }
+      const n = orbitOf(g), mates = a.agents.filter(x => orbitOf(x) === n), mean = Galaxy.clock[n] + mates.indexOf(g) / mates.length * Math.PI * 2;
+      const want = mean + 2 * ORBITS[n].e * Math.sin(mean);   // a little quicker when closer to the sun
+      const pl = Galaxy.planets[g.id] || (Galaxy.planets[g.id] = { angle: want, dist: RINGS[n], spin: i * 61 });
+      if (!pl.dragging) { pl.dist += (RINGS[n] - pl.dist) * Math.min(1, real * 3); pl.angle += Math.atan2(Math.sin(want - pl.angle), Math.cos(want - pl.angle)) * Math.min(1, real * 3); }
       pl.spin += dt * (7 + (i % 3) * 3);
       const p = project(...orbitPoint(pl.dist, pl.angle), W, H);
-      bodies.push({ g, i, pl, p, z: p.z, r: [18, 25, 45, 15, 11, 33][i % 6] + Math.min(6, Math.sqrt(agentCount(g.id)) * 1.2) });
+      bodies.push({ g, i, pl, p, z: p.z, r: [15, 20, 35, 12, 9, 26][i % 6] + Math.min(4, Math.sqrt(agentCount(g.id))) });
     });
     bodies.sort((x, y) => x.z - y.z); Galaxy.hits = [];
     const lit = AnnaUI.litAt && Date.now() - AnnaUI.litAt < 1800 ? AnnaUI.lit : '', labels = [];
@@ -336,16 +342,16 @@ function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
     if (!d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) > 4) d.moved = true; if (!d.moved) return;
     if (d.id && d.id !== 'sun') { // drag a planet in or out to change its orbit (priority)
       const pl = Galaxy.planets[d.id]; pl.dragging = true; const W = cv.clientWidth, H = cv.clientHeight; let best = 1e9, br = pl.dist;
-      for (let r = 60; r <= 440; r += 4) { const q = project(...orbitPoint(r, pl.angle), W, H), dd = Math.hypot(q.x - p.x, q.y - p.y); if (dd < best) { best = dd; br = r; } }
+      for (let r = 80; r <= 640; r += 5) { const q = project(...orbitPoint(r, pl.angle), W, H), dd = Math.hypot(q.x - p.x, q.y - p.y); if (dd < best) { best = dd; br = r; } }
       pl.dist = br;
-    } else if (!d.id || d.id === 'sun') { Galaxy.yaw = d.yaw + (p.x - d.sx) * 0.006; Galaxy.pitch = Math.max(0.05, Math.min(1.45, d.pitch + (p.y - d.sy) * 0.005)); } };
+    } else if (!d.id || d.id === 'sun') { Galaxy.yaw = d.yaw + (p.x - d.sx) * 0.006; Galaxy.pitch = Math.max(0.35, Math.min(1.45, d.pitch + (p.y - d.sy) * 0.005)); } };
   cv.onpointerleave = () => { Galaxy.hover = ''; Galaxy.look.tx = Galaxy.look.ty = 0; };
   cv.onpointerup = e => { const d = Galaxy.drag; Galaxy.drag = null; cv.classList.remove('grab'); if (!d) return;
     if (d.id && d.id !== 'sun') { const pl = Galaxy.planets[d.id]; pl.dragging = false;
       if (d.moved) { const g = anna().agents.find(x => x.id === d.id); let bi = 1; for (let i = 2; i <= 5; i++) if (Math.abs(RINGS[i] - pl.dist) < Math.abs(RINGS[bi] - pl.dist)) bi = i; g.priority = bi; save(); onMoved(d.id); } else onSelect(d.id); }
     else if (!d.moved && d.id === 'sun') onSun(); else if (!d.moved && !d.id) onBlank(); };
   cv.onwheel = e => { e.preventDefault(); Galaxy.zoom = Math.max(0.45, Math.min(2.6, Galaxy.zoom * Math.exp(-e.deltaY * 0.0012))); };
-  cv.onkeydown = e => { const k = { ArrowLeft: () => Galaxy.yaw -= 0.1, ArrowRight: () => Galaxy.yaw += 0.1, ArrowUp: () => Galaxy.pitch = Math.max(0.05, Galaxy.pitch - 0.08), ArrowDown: () => Galaxy.pitch = Math.min(1.45, Galaxy.pitch + 0.08),
+  cv.onkeydown = e => { const k = { ArrowLeft: () => Galaxy.yaw -= 0.1, ArrowRight: () => Galaxy.yaw += 0.1, ArrowUp: () => Galaxy.pitch = Math.max(0.35, Galaxy.pitch - 0.08), ArrowDown: () => Galaxy.pitch = Math.min(1.45, Galaxy.pitch + 0.08),
     '+': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '=': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '-': () => Galaxy.zoom = Math.max(0.45, Galaxy.zoom / 1.1) }[e.key]; if (k) { e.preventDefault(); k(); } };
 }
 Views.anna = {
