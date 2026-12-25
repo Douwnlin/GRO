@@ -675,7 +675,9 @@ const PACK_ROWS_3 = [
   ["Average", "Durchschnitt", "Media", "Moyenne", "Media", "Média", "Среднее", "平均"],
   ["Diary", "Tagebuch", "Diario", "Journal", "Diario", "Diário", "Дневник", "日记"],
   ["Progress", "Fortschritt", "Progreso", "Progrès", "Progressi", "Progresso", "Прогресс", "进展"],
-  ["Habits", "Gewohnheiten", "Hábitos", "Habitudes", "Abitudini", "Hábitos", "Привычки", "习惯"]
+  ["Habits", "Gewohnheiten", "Hábitos", "Habitudes", "Abitudini", "Hábitos", "Привычки", "习惯"],
+  ["Fitness", "Fitness", "Forma física", "Forme", "Fitness", "Fitness", "Фитнес", "健身"],
+  ["Self-mastery", "Selbstbeherrschung", "Autodominio", "Maîtrise de soi", "Autocontrollo", "Autodomínio", "Самоконтроль", "自律"]
 ];
 PACK_ROWS_3.forEach(r => ['de', 'es', 'fr', 'it', 'pt', 'ru', 'zh'].forEach((c, i) => { PACKS[c][r[0]] = r[i + 1]; }));
 // --- end PACK_ROWS_3 ---

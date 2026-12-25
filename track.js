@@ -1,5 +1,5 @@
 // Track page: "time since" timers (no graphs), routine counters (e.g. meditation 3/7 per week) and measurements (weight, calories) that open into graphs.
-const TrackUI = { open: {}, range: {}, tab: 'diary', date: '' };
+const TrackUI = { open: {}, range: {}, tab: 'fitness', fit: 'diary', date: '' };
 const TK = () => { const t = S.track = S.track || {}; t.timers = t.timers || []; t.routines = t.routines || []; t.metrics = t.metrics || []; return t; };
 const DAYMS = 864e5;
 const tkDate = ts => new Date(ts).toLocaleString(LC(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -162,7 +162,7 @@ function timerCard(t) {
 function routineCard(r) {
   const now = Date.now(), from = periodStart(now, r.period), to = periodNext(from, r.period), n = countIn(r, from, to), open = TrackUI.open[r.id];
   const dots = r.target <= 14 ? el('div', { class: 'tk-dots' }, Array.from({ length: r.target }, (_, i) => el('span', { class: i < n ? 'on' : '' }))) : el('div', { class: 'tk-bar' }, el('span', { style: `width:${Math.min(100, n / r.target * 100)}%` }));
-  const card = el('div', { class: 'card tk-card' + (open ? ' wide' : '') },
+  const card = el('div', { class: 'card tk-card tk-routine' + (open ? ' wide' : ''), onclick: e => { if (e.target.closest('button, .chart')) return; TrackUI.open[r.id] = !open; App.render(); } },
     el('div', { class: 'tk-head' }, el('b', { 'data-user': '' }, r.name), el('span', { class: 'grow' }), el('button', { class: 'ghost', onclick: () => routineDialog(r) }, 'Edit')),
     el('div', { class: 'tk-row' },
       el('div', {}, el('div', { class: 'tk-big' + (n >= r.target ? ' done' : ''), 'data-user': '' }, `${n} / ${r.target}`), el('div', { class: 'hint' }, PERIOD_LABEL[r.period])),
@@ -358,20 +358,22 @@ function caloriesCard() {
     lineChart(pts, goals().kcal, 'kcal'));
 }
 
-const TABS = [['diary', 'Diary'], ['progress', 'Progress'], ['habits', 'Habits']];
+// Three subpages: Fitness (diary and progress), Self-mastery (time-since stopwatches), Routines (counters with graphs).
+const TABS = [['fitness', 'Fitness'], ['mastery', 'Self-mastery'], ['routines', 'Routines']];
+const FIT = [['diary', 'Diary'], ['progress', 'Progress']];
 Views.track = {
   render(root) {
-    const T = TK(), tab = TrackUI.tab || 'diary';
+    const T = TK(), tab = TrackUI.tab, fit = TrackUI.fit;
+    const tabs = (list, on, pick, cls) => el('div', { class: 'seg ' + cls }, list.map(([id, label]) => el('button', { class: on === id ? 'on' : '', onclick: () => { pick(id); App.render(); } }, label)));
     const section = (title, list, build, empty, onAdd) => el('section', { class: 'tk-sec' },
       el('div', { class: 'tk-head tk-sechead' }, el('h4', {}, title), el('span', { class: 'grow' }), el('button', { class: 'ghost withplus', onclick: onAdd }, plus(), el('span', {}, 'Add'))),
       list.length ? el('div', { class: 'tk-grid' }, list.map(build)) : el('p', { class: 'hint' }, empty));
-    const body = tab === 'diary' ? diaryView()
-      : tab === 'progress' ? [el('div', { class: 'tk-grid' }, caloriesCard()), section('Measurements', T.metrics, metricCard, 'Nothing yet. Log things like weight or calories and open them as a graph.', () => metricDialog())]
-        : [section('Routines', T.routines, routineCard, 'Nothing yet. Add a routine, like meditation 7 times a week, and tap + each time.', () => routineDialog()),
-          section('Time since', T.timers, timerCard, 'Nothing yet. Add one to count the time since something, like quitting smoking.', () => timerDialog())];
+    const body = tab === 'mastery' ? section('Time since', T.timers, timerCard, 'Nothing yet. Add one to count the time since something, like quitting smoking.', () => timerDialog())
+      : tab === 'routines' ? section('Routines', T.routines, routineCard, 'Nothing yet. Add a routine, like meditation 7 times a week, and tap + each time.', () => routineDialog())
+        : [el('div', { class: 'tk-fitbar' }, tabs(FIT, fit, id => { TrackUI.fit = id; }, 'tk-fit')),
+          fit === 'diary' ? diaryView() : [el('div', { class: 'tk-grid' }, caloriesCard()), section('Measurements', T.metrics, metricCard, 'Nothing yet. Log things like weight or calories and open them as a graph.', () => metricDialog())]];
     fill(root, el('div', { class: 'track' },
-      el('div', { class: 'tk-top' }, el('h1', {}, 'Track'), el('span', { class: 'grow' }),
-        el('div', { class: 'seg tk-tabs' }, TABS.map(([id, label]) => el('button', { class: tab === id ? 'on' : '', onclick: () => { TrackUI.tab = id; App.render(); } }, label)))),
+      el('div', { class: 'tk-top' }, el('h1', {}, 'Track'), el('span', { class: 'grow' }), tabs(TABS, tab, id => { TrackUI.tab = id; }, 'tk-tabs')),
       body));
   }
 };

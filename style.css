@@ -458,3 +458,5 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .fd-macros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } .fd-macros label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; } .fd-macros input { width:100%; box-sizing:border-box; color:var(--ink); }
 .dlg-body > label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; }
 @media (max-width:860px) { .fd-layout { grid-template-columns:minmax(0,1fr); } .fd-side { display:contents; } .fd-summary { order:0; } .fd-main { order:1; } .fd-water { order:2; } }
+.tk-fitbar { display:flex; justify-content:center; margin-bottom:14px; } .tk-fit button { border:0; border-radius:0; padding:5px 18px; } .tk-fit button.on { background:var(--soft); font-weight:600; }
+.tk-routine { cursor:pointer; } .tk-routine:hover { border-color:color-mix(in srgb, var(--accent) 45%, var(--line)); }
