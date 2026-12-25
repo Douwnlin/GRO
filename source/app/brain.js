@@ -137,7 +137,7 @@ const Brain = (() => {
     let raw = '', error = '', outside = false, acts = [], note = '', why = '', plain = false;
     const began = Date.now();
     // a very short follow-up ("and Sunday?") needs the question before it
-    const asked = () => (text.split(/\s+/).length < 4 ? history.filter(m => m.role === 'user').slice(-1).map(m => m.content + ' ').join('') : '') + text;
+    const asked = () => (text.split(/\s+/).length < 5 && (/^(and|what about|how about|also|und)\b/i.test(text) || !NEEDS_WEB.test(text)) ? history.filter(m => m.role === 'user').slice(-1).map(m => m.content + ' ').join('') : '') + text;
     const failed = e => /sign-in/.test(e.message) ? 'Web search needs a sign-in: run ollama signin.' : /402/.test(e.message) ? 'Web search has no credit left on your Ollama account.' : 'Web search failed.';
     ctl = new AbortController(); const mine = ctl; let idle;
     const wait = () => { clearTimeout(idle); idle = setTimeout(() => mine.abort(), local() ? 300000 : 90000); };
