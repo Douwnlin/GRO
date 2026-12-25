@@ -1,4 +1,4 @@
-// Mail page: folders, and private records (date, time, place, note) behind a 6-digit code. SAMPLE MODE: the messages live in this app only; no real email account is connected yet.
+// Mail page: folders, and private records (date, time, place, note) behind a 6-digit code. Real mail comes from gmail.js; without it the page shows sample messages.
 const MailUI = { folder: 'inbox', dir: '', sel: null, q: '' };
 const FOLDERS = [['inbox', 'Inbox', '📥'], ['starred', 'Starred', '★'], ['snoozed', 'Snoozed', '⏰'], ['sent', 'Sent', '➤'], ['archive', 'Archive', '🗄'], ['trash', 'Trash', '🗑']];
 
@@ -147,6 +147,7 @@ function seedMail() {
   ];
 }
 if (S.mail === null) { S.mail = seedMail(); save(); }
+if (S.gmailOn && S.mail.some(m => m.sample)) { S.mail = S.mail.filter(m => !m.sample || m.rec); save(); }
 
 const unreadCount = () => S.mail.filter(m => m.folder === 'inbox' && !m.read).length;
 function wakeSnoozed() { S.mail.forEach(m => { if (m.folder === 'snoozed' && new Date(m.snoozeUntil) <= new Date()) { m.folder = 'inbox'; m.read = false; } }); }
@@ -189,19 +190,27 @@ function mailToTask(m, due) {
   save(); App.renderNav(); toast('Task added' + (due ? ' for ' + dueInfo(due).label.toLowerCase() : ' to Inbox'));
 }
 function mailToNote(m) {
-  S.notes.push({ id: uid(), title: m.subject, body: m.body, items: null, color: '', pinned: false, archived: false, trashed: false, created: Date.now() });
+  S.notes.push({ id: uid(), title: m.subject, body: Gmail.bodyOf(m), items: null, color: '', pinned: false, archived: false, trashed: false, created: Date.now() });
   save(); toast('Saved as a note');
 }
 function composeMail(prefill = {}) {
+  const live = Gmail.linked() && Gmail.supported(), replyTo = prefill.replyTo;
   modal(close => {
     const to = el('input', { placeholder: 'To', value: prefill.to || '' });
     const subject = el('input', { placeholder: 'Subject', value: prefill.subject || '' });
     const body = el('textarea', { rows: 10, placeholder: 'Write your message…', value: prefill.body || '' });
     return el('div', { class: 'dlg-body' }, el('h2', {}, 'New message'), to, subject, body,
-      el('p', { class: 'hint' }, 'Sample mode: sending only saves the message in Sent inside this app.'),
+      el('p', { class: 'hint' }, live ? 'Sends from your Gmail account.' : Gmail.linked() ? 'Send from the web or phone app.' : 'Sample mode: sending only saves the message in Sent inside this app.'),
       el('div', { class: 'dlg-actions' }, el('span', { class: 'grow' }), el('button', { onclick: close }, 'Discard'),
-        el('button', { class: 'primary', onclick: () => {
+        el('button', { class: 'primary', onclick: e => {
           if (!to.value.trim()) return toast('Add a recipient first.');
+          if (!live && Gmail.linked()) return toast('Send from the web or phone app.');
+          if (live) {
+            const msg = { to: to.value.trim(), subject: subject.value.trim() || '(no subject)', body: body.value, replyTo: replyTo && { mid: replyTo.mid, tid: replyTo.tid } };
+            if (!Gmail.token()) { Gmail.keepDraft(msg); toast('Reconnecting to Gmail. Your message is kept.'); return Gmail.connect(); }
+            const b = e.target; b.disabled = true;
+            return void Gmail.send(msg).then(() => { close(); toast('Sent'); }, x => { b.disabled = false; if (x.message === 'expired') Gmail.keepDraft(msg); toast(x.message === 'expired' ? 'Reconnect Gmail, then send again.' : 'Not sent: ' + x.message); });
+          }
           S.mail.push({ id: uid(), from: 'Me', addr: 'me@example.com', to: to.value.trim(), subject: subject.value.trim() || '(no subject)', body: body.value, date: new Date().toISOString(), folder: 'sent', starred: false, read: true });
           save(); close(); MailUI.folder = 'sent'; MailUI.q = ''; commit(); toast('Saved to Sent (sample mode)');
         } }, 'Send')));
@@ -212,8 +221,18 @@ function dayLabel(iso) {
   const n = Math.round((new Date(today() + 'T00:00') - new Date(Parse.ymd(new Date(iso)) + 'T00:00')) / 864e5);
   return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? 'This week' : 'Earlier';
 }
+function gmailBar() {
+  if (!Gmail.supported()) return null;
+  const g = Gmail.status();
+  if (!Gmail.linked()) return el('div', { class: 'gbar' }, el('span', { class: 'grow' }, 'Show your real mail here.'), el('button', { class: 'primary', onclick: () => { if (S.gmailClient) Gmail.connect(); else { SetUI.sub = 'connectors'; location.hash = '#settings'; } } }, 'Connect Gmail'));
+  const live = !!Gmail.token();
+  return el('div', { class: 'gbar' },
+    el('span', { class: 'grow' }, g.err ? el('span', { class: 'err' }, g.err) : !live ? el('span', {}, 'Gmail needs a new sign-in.') : g.busy ? el('span', {}, 'Loading mail…') : el('span', { 'data-user': '1' }, g.address || 'Gmail')),
+    el('button', { class: live ? 'ghost' : 'primary', onclick: () => live ? Gmail.refresh() : Gmail.connect() }, live ? 'Refresh' : 'Reconnect'));
+}
 function drawMail() {
   const root = $('.mail'); if (!root) return;
+  Gmail.changed();
   App.renderNav();
   const list = mailList(), m = S.mail.find(x => x.id === MailUI.sel), records = MailUI.folder === 'records' && !MailUI.q;
   root.classList.toggle('records', records);
@@ -237,11 +256,12 @@ function drawMail() {
   const dir = MailUI.folder === 'filed' && !MailUI.q ? dirById(MailUI.dir) : null;
   fill($('#mlist'),
     dir ? el('div', { class: 'mdir-title' }, folderIcon(dir), el('b', { class: 'grow', 'data-user': '1' }, dir.name), el('button', { class: 'ghost', onclick: () => folderDialog(dir) }, 'Edit')) : null,
-    S.mail.some(x => x.sample) ? el('div', { class: 'sample' }, el('span', { class: 'grow' }, 'Sample mail. No account connected.'),
+    gmailBar(),
+    S.mail.some(x => x.sample) && !Gmail.linked() ? el('div', { class: 'sample' }, el('span', { class: 'grow' }, 'Sample mail. No account connected.'),
       el('button', { class: 'ghost', onclick: () => { S.mail = S.mail.filter(x => !x.sample); MailUI.sel = null; save(); drawMail(); } }, 'Clear samples')) : null,
     ...list.flatMap(x => {
       const label = dayLabel(x.date), head = label !== group ? el('div', { class: 'mday' }, group = label) : null;
-      return [head, el('div', { class: 'mrow2' + (x.read ? '' : ' unread') + (x.id === MailUI.sel ? ' on' : ''), draggable: true, ondragstart: e => e.dataTransfer.setData('text/plain', x.id), onclick: () => { MailUI.sel = x.id; x.read = true; save(); drawMail(); } },
+      return [head, el('div', { class: 'mrow2' + (x.read ? '' : ' unread') + (x.id === MailUI.sel ? ' on' : ''), draggable: true, ondragstart: e => e.dataTransfer.setData('text/plain', x.id), onclick: () => { MailUI.sel = x.id; x.read = true; save(); drawMail(); Gmail.load(x); } },
         el('div', { class: 'mbody' }, el('div', { class: 'mtop' }, el('span', { class: 'from', 'data-user': '1' }, x.folder === 'sent' ? x.to : x.from), el('small', {}, x.rec ? '🔒 ' : '', mailTime(x.date))),
           el('div', { class: 'msub', 'data-user': '1' }, x.subject), X('mail', 'snippets', true) ? el('div', { class: 'msnip', 'data-user': '1' }, x.body.replace(/\s+/g, ' ').slice(0, 90)) : null),
         el('button', { class: 'star' + (x.starred ? ' on' : ''), title: 'Star', onclick: e => { e.stopPropagation(); x.starred = !x.starred; save(); drawMail(); } }, x.starred ? '★' : '☆'))];
@@ -251,7 +271,7 @@ function drawMail() {
     ...(m.folder === 'filed' || m.folder === 'archive' ? [['Inbox', () => mailDo(m, x => { x.folder = 'inbox'; }, 'Moved to folder')]] : []), ['New folder…', () => folderDialog()]]);
   fill($('#mpane'), ...(m ? [
     el('div', { class: 'mtools' },
-      el('button', { class: 'primary', onclick: () => composeMail({ to: m.addr, subject: 'Re: ' + m.subject.replace(/^Re: /, ''), body: '\n\n> ' + m.body.split('\n').join('\n> ') }) }, 'Reply'),
+      el('button', { class: 'primary', onclick: () => composeMail({ to: m.addr, subject: 'Re: ' + m.subject.replace(/^Re: /, ''), body: '\n\n> ' + Gmail.bodyOf(m).split('\n').join('\n> '), replyTo: m }) }, 'Reply'),
       move,
       el('button', { title: 'Archive (e)', onclick: () => mailDo(m, x => { x.folder = 'archive'; }, 'Archived') }, 'Archive'),
       el('button', { title: 'Delete (#)', onclick: () => mailDo(m, x => { x.folder = 'trash'; }, 'Moved to trash') }, 'Delete'),
@@ -263,7 +283,7 @@ function drawMail() {
       el('button', { onclick: () => mailToNote(m) }, '→ Note')),
     el('h2', { class: 'msubject', 'data-user': '1' }, m.subject),
     el('div', { class: 'mhead' }, el('b', {}, m.from), ` <${m.addr}> to ${m.to}`, el('small', {}, new Date(m.date).toLocaleString(LC(), { dateStyle: 'medium', timeStyle: 'short' }))),
-    el('div', { class: 'mtext', 'data-user': '1' }, m.body),
+    el('div', { class: 'mtext', 'data-user': '1' }, Gmail.bodyOf(m)),
     recordCard(m)
   ] : [el('p', { class: 'empty' }, 'Select a message to read it.')]));
 }
@@ -274,6 +294,7 @@ Views.mail = {
       el('div', { class: 'mlist-col' }, el('input', { class: 'search', id: 'msearch', placeholder: 'Search mail (try is:unread, from:anna)', value: MailUI.q, oninput: e => { MailUI.q = e.target.value; drawMail(); } }), el('div', { id: 'mlist' })),
       el('div', { id: 'mpane' })));
     drawMail();
+    Gmail.opened();
   }
 };
 
@@ -281,7 +302,7 @@ document.addEventListener('keydown', e => {
   if (App.view !== 'mail' || dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
   const list = mailList(), i = list.findIndex(x => x.id === MailUI.sel), m = list[i];
-  const go = j => { const x = list[Math.max(0, Math.min(list.length - 1, j))]; if (x) { MailUI.sel = x.id; x.read = true; save(); drawMail(); } };
+  const go = j => { const x = list[Math.max(0, Math.min(list.length - 1, j))]; if (x) { MailUI.sel = x.id; x.read = true; save(); drawMail(); Gmail.load(x); } };
   if (e.key === 'j') go(i + 1); else if (e.key === 'k') go(i < 0 ? 0 : i - 1);
   else if (e.key === 'c') { e.preventDefault(); composeMail(); }
   else if (e.key === '/') { e.preventDefault(); $('#msearch').focus(); }

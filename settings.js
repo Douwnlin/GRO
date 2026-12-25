@@ -83,9 +83,24 @@ function connectorForm(c) {
     el('div', { class: 'srow wide' }, el('button', { class: 'primary', type: 'submit' }, c ? 'Save' : 'Add connector'),
       el('button', { type: 'button', onclick: () => { SetUI.editId = null; App.render(); } }, 'Cancel')));
 }
+function gmailCard() {
+  if (!Gmail.supported()) return card('Gmail', el('p', { class: 'hint' }, 'Gmail works in the web and phone app.'));
+  const id = el('input', { value: S.gmailClient || '', placeholder: '…apps.googleusercontent.com', autocomplete: 'off', spellcheck: false, 'data-user': '', onchange: e => { S.gmailClient = e.target.value.trim(); save(); } });
+  const g = Gmail.status(), live = !!Gmail.token();
+  return card('Gmail',
+    el('div', { class: 'gmail-form' },
+      el('label', {}, el('span', {}, 'Google client ID'), id),
+      el('label', {}, el('span', {}, 'Address to enter at Google'), el('input', { value: Gmail.redirectUri(), readonly: true, 'data-user': '', onclick: e => e.target.select() })),
+      g.err ? el('p', { class: 'hint err' }, g.err) : null,
+      el('div', { class: 'srow' },
+        el('button', { class: 'primary', type: 'button', onclick: () => { S.gmailClient = id.value.trim(); Gmail.connect(); } }, live ? 'Sign in again' : 'Connect Gmail'),
+        Gmail.linked() ? el('button', { class: 'ghost danger', type: 'button', onclick: () => Gmail.disconnect() }, 'Disconnect') : null),
+      el('p', { class: 'hint' }, 'Sign-in lasts about an hour, then tap Reconnect. Previews are encrypted with your other data.')));
+}
 function connectorsPanel() {
   const list = connList();
   return el('div', { class: 'sblock' },
+    gmailCard(),
     list.length ? el('div', { class: 'conns' }, list.map(c => SetUI.editId === c.id ? el('div', { class: 'conn editing' }, connectorForm(c)) :
       el('div', { class: 'conn' + (c.enabled ? '' : ' offc') },
         el('div', { class: 'cmain' }, el('b', { 'data-user': '1' }, c.name), el('span', { class: 'ctag' }, (CONN_TYPES.find(t => t[0] === c.type) || CONN_TYPES[0])[1]), el('span', { class: 'ctag' }, 'Not connected'),
