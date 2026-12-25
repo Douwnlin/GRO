@@ -1,6 +1,127 @@
-// Mail page: Gmail-style, with extras. SAMPLE MODE: the messages live in this app only; no real email account is connected yet.
-const MailUI = { folder: 'inbox', sel: null, q: '' };
-const FOLDERS = [['inbox', 'Inbox'], ['starred', 'Starred'], ['snoozed', 'Snoozed'], ['sent', 'Sent'], ['archive', 'Archive'], ['trash', 'Trash']];
+// Mail page: folders, and private records (date, time, place, note) behind a 6-digit code. SAMPLE MODE: the messages live in this app only; no real email account is connected yet.
+const MailUI = { folder: 'inbox', dir: '', sel: null, q: '' };
+const FOLDERS = [['inbox', 'Inbox', '📥'], ['starred', 'Starred', '★'], ['snoozed', 'Snoozed', '⏰'], ['sent', 'Sent', '➤'], ['archive', 'Archive', '🗄'], ['trash', 'Trash', '🗑']];
+
+// ---- folders (a small file system; a filed message has folder 'filed' and dir = folder id) ----
+const mailDirs = () => (S.mailDirs = S.mailDirs || []);
+const dirById = id => mailDirs().find(d => d.id === id);
+function dirTree(parent = '', depth = 0) {
+  return mailDirs().filter(d => (dirById(d.parent) ? d.parent : '') === parent).sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap(d => [[d, depth], ...(depth < 6 ? dirTree(d.id, depth + 1) : [])]);
+}
+function showMail(folder, dir = '') { Object.assign(MailUI, { folder, dir, q: '', sel: null }); Views.mail.render($('.mail').parentNode); }
+function fileMail(m, id) { mailDo(m, x => { x.folder = 'filed'; x.dir = id; }, 'Moved to folder'); }
+function folderDialog(d) {
+  modal(close => {
+    const name = el('input', { placeholder: 'Folder name', maxlength: 40, value: d ? d.name : '' });
+    const inside = d ? null : sel([['', 'Top level'], ...dirTree().map(([x, n]) => [x.id, '— '.repeat(n) + x.name])], MailUI.folder === 'filed' ? MailUI.dir : '', {});
+    if (inside) $$('option', inside).slice(1).forEach(o => o.setAttribute('data-user', '1'));
+    const ok = e => {
+      e.preventDefault();
+      const v = name.value.trim(); if (!v) return name.focus();
+      if (d) d.name = v; else { d = { id: uid(), name: v, parent: inside.value }; mailDirs().push(d); }
+      save(); close(); showMail('filed', d.id);
+    };
+    setTimeout(() => name.focus(), 30);
+    return el('form', { class: 'dlg-body', onsubmit: ok }, el('h2', {}, d ? 'Rename folder' : 'New folder'), name,
+      inside ? el('label', { class: 'mfield' }, el('span', {}, 'Inside'), inside) : null,
+      el('div', { class: 'dlg-actions' },
+        d ? el('button', { type: 'button', class: 'ghost danger', onclick: () => {
+          mailDirs().filter(x => x.parent === d.id).forEach(x => { x.parent = d.parent; });
+          S.mail.filter(m => m.dir === d.id).forEach(m => { m.dir = ''; if (m.folder === 'filed') m.folder = 'archive'; });
+          S.mailDirs = mailDirs().filter(x => x !== d); save(); close(); showMail('inbox'); toast('Folder removed. Its mail is in Archive.');
+        } }, 'Remove folder') : null,
+        el('span', { class: 'grow' }), el('button', { type: 'button', onclick: close }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Save')));
+  });
+}
+
+// ---- private records: encrypted with a key made from the 6-digit code; the key is only kept in memory ----
+const Vlt = { key: null, data: {}, timer: 0, fails: 0, wait: 0 };
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function pinKey(pin, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function sealRec(obj, key = Vlt.key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)))) };
+}
+const openRec = async (box, key = Vlt.key) => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct))));
+function lockRecords(redraw = true) { if (!Vlt.key) return; Vlt.key = null; Vlt.data = {}; clearTimeout(Vlt.timer); if (redraw && App.view === 'mail') drawMail(); }
+function touchLock() { clearTimeout(Vlt.timer); Vlt.timer = setTimeout(lockRecords, 5 * 60e3); }
+async function readRecords() {
+  const data = {};
+  for (const m of S.mail) if (m.rec) { try { data[m.id] = await openRec(m.rec); } catch (e) {} }
+  Vlt.data = data;
+}
+function pinDialog(mode) {   // 'new' sets the code, 'open' unlocks, 'change' re-encrypts with a new one
+  modal(close => {
+    const input = ph => el('input', { type: 'password', inputMode: 'numeric', maxLength: 6, autocomplete: 'off', class: 'pin', placeholder: ph });
+    const a = input(mode === 'change' ? 'New 6-digit code' : '6-digit code'), b = mode === 'open' ? null : input('Repeat the code');
+    const err = el('p', { class: 'hint err' });
+    const go = async e => {
+      e.preventDefault(); err.textContent = '';
+      if (!/^\d{6}$/.test(a.value)) return (err.textContent = 'The code is 6 digits.');
+      if (b && a.value !== b.value) return (err.textContent = 'The two codes are different.');
+      if (Date.now() < Vlt.wait) return (err.textContent = 'Too many tries. Wait a moment.');
+      if (mode === 'open') {
+        const key = await pinKey(a.value, unb64(S.mailLock.salt));
+        try { await openRec(S.mailLock, key); } catch (x) { if (++Vlt.fails >= 5) { Vlt.wait = Date.now() + 30e3 * (Vlt.fails - 4); } a.value = ''; return (err.textContent = 'Wrong code.'); }
+        Vlt.fails = 0; Vlt.key = key; await readRecords();
+      } else {
+        const salt = crypto.getRandomValues(new Uint8Array(16)), key = await pinKey(a.value, salt);
+        for (const m of S.mail) if (m.rec) { if (Vlt.data[m.id]) m.rec = await sealRec(Vlt.data[m.id], key); else delete m.rec; }
+        S.mailLock = { salt: b64(salt), ...(await sealRec('gro', key)) }; Vlt.key = key; save();
+      }
+      touchLock(); close(); drawMail();
+    };
+    setTimeout(() => a.focus(), 30);
+    return el('form', { class: 'dlg-body pin-form', onsubmit: go },
+      el('h2', {}, mode === 'new' ? 'Set a code' : mode === 'change' ? 'Change code' : 'Unlock records'),
+      mode === 'new' ? el('p', { class: 'hint' }, 'Records are encrypted with this code. A forgotten code cannot be recovered.') : null,
+      a, b, err,
+      el('div', { class: 'dlg-actions' },
+        mode === 'open' ? el('button', { type: 'button', class: 'ghost danger', onclick: e => {
+          if (e.target.dataset.sure !== '1') { e.target.dataset.sure = '1'; e.target.textContent = 'Press again to delete all records'; return; }
+          S.mail.forEach(m => delete m.rec); delete S.mailLock; save(); close(); drawMail();
+        } }, 'Forgot code') : null,
+        el('span', { class: 'grow' }), el('button', { type: 'button', onclick: close }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, mode === 'open' ? 'Unlock' : 'Save')));
+  });
+}
+const askPin = () => pinDialog(S.mailLock ? 'open' : 'new');
+function recordCard(m) {
+  if (!Vlt.key) return el('section', { class: 'mrec locked' }, el('span', {}, '🔒'), el('div', { class: 'grow' }, el('b', {}, 'Record'), el('small', {}, m.rec ? 'Saved and locked' : 'Date, time, place and note')),
+    el('button', { onclick: askPin }, 'Unlock'));
+  touchLock();
+  const d = new Date(m.date), r = Vlt.data[m.id] || { date: Parse.ymd(d), time: hhmm(d.getHours() * 60 + d.getMinutes()), place: '', note: '' };
+  const date = el('input', { type: 'date', value: r.date }), time = el('input', { type: 'time', value: r.time });
+  const place = el('input', { placeholder: 'Place or address', value: r.place, maxLength: 200 }), note = el('textarea', { rows: 2, placeholder: 'Note', value: r.note });
+  const here = !window.groDesktop && navigator.geolocation ? el('button', { type: 'button', onclick: () => navigator.geolocation.getCurrentPosition(
+    p => { place.value = p.coords.latitude.toFixed(5) + ', ' + p.coords.longitude.toFixed(5); }, () => toast('Location is not available.'), { timeout: 10000 }) }, '📍 Here') : null;
+  return el('form', { class: 'mrec', onsubmit: async e => {
+    e.preventDefault();
+    const rec = { date: date.value, time: time.value, place: place.value.trim(), note: note.value.trim() };
+    m.rec = await sealRec(rec); Vlt.data[m.id] = rec; save(); drawMail(); toast('Record saved');
+  } },
+    el('div', { class: 'mrec-head' }, el('b', { class: 'grow' }, 'Record'), el('button', { type: 'button', class: 'ghost', onclick: () => lockRecords() }, 'Lock')),
+    el('div', { class: 'mrec-grid' }, el('label', {}, el('span', {}, 'Date'), date), el('label', {}, el('span', {}, 'Time'), time),
+      el('label', { class: 'wide' }, el('span', {}, 'Location'), el('div', { class: 'mrec-place' }, place, here)), el('label', { class: 'wide' }, el('span', {}, 'Note'), note)),
+    el('div', { class: 'dlg-actions' }, m.rec ? el('button', { type: 'button', class: 'ghost danger', onclick: () => { delete m.rec; delete Vlt.data[m.id]; save(); drawMail(); } }, 'Delete record') : null,
+      el('span', { class: 'grow' }), el('button', { class: 'primary', type: 'submit' }, 'Save record')));
+}
+function recordsView() {
+  if (!Vlt.key) return el('div', { class: 'recs empty-lock' }, el('div', { class: 'big' }, '🔒'), el('p', {}, 'Your records are locked.'), el('button', { class: 'primary', onclick: askPin }, S.mailLock ? 'Unlock' : 'Set a code'));
+  touchLock();
+  const rows = S.mail.filter(m => Vlt.data[m.id]).map(m => [m, Vlt.data[m.id]]).sort((a, b) => (b[1].date + b[1].time).localeCompare(a[1].date + a[1].time));
+  return el('div', { class: 'recs' },
+    el('div', { class: 'recs-head' }, el('h2', { class: 'grow' }, 'Records'), el('button', { class: 'ghost', onclick: () => pinDialog('change') }, 'Change code'), el('button', { onclick: () => lockRecords() }, 'Lock')),
+    rows.length ? rows.map(([m, r]) => el('button', { class: 'rec-row', onclick: () => { showMail(m.folder, m.folder === 'filed' ? m.dir : ''); MailUI.sel = m.id; drawMail(); } },
+      el('div', { class: 'rec-when', 'data-user': '1' }, el('b', {}, r.date ? new Date(r.date + 'T00:00').toLocaleDateString(LC(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'), el('small', {}, r.time || '—')),
+      el('div', { class: 'grow', 'data-user': '1' }, el('b', {}, m.subject), el('small', {}, [r.place && '📍 ' + r.place, r.note].filter(Boolean).join(' · ')))))
+      : el('p', { class: 'empty' }, 'No records yet. Open a message and add one below it.'));
+}
+window.addEventListener('hashchange', () => { if (location.hash !== '#mail') lockRecords(false); });
 
 function seedMail() {
   const h = 3600e3, now = Date.now();
@@ -33,13 +154,14 @@ function mailList() {
     q.split(/\s+/).forEach(w => { if (w === 'is:unread') unread = true; else if (w === 'is:starred') starred = true; else if (w.startsWith('from:')) from = w.slice(5).toLowerCase(); else words.push(w.toLowerCase()); });
     list = S.mail.filter(m => m.folder !== 'trash' && (!unread || !m.read) && (!starred || m.starred) && (!from || (m.from + ' ' + m.addr).toLowerCase().includes(from))
       && words.every(w => (m.subject + ' ' + m.body + ' ' + m.from).toLowerCase().includes(w)));
-  } else if (MailUI.folder === 'starred') list = S.mail.filter(m => m.starred && m.folder !== 'trash');
+  } else if (MailUI.folder === 'filed') list = S.mail.filter(m => m.folder === 'filed' && m.dir === MailUI.dir);
+  else if (MailUI.folder === 'starred') list = S.mail.filter(m => m.starred && m.folder !== 'trash');
   else list = S.mail.filter(m => m.folder === MailUI.folder);
   return list.sort((a, b) => new Date(b.date) - new Date(a.date));
 }
 
 function mailDo(m, fn, msg) {
-  const list = mailList(), idx = list.indexOf(m), before = { folder: m.folder, starred: m.starred, read: m.read, snoozeUntil: m.snoozeUntil };
+  const list = mailList(), idx = list.indexOf(m), before = { folder: m.folder, dir: m.dir, starred: m.starred, read: m.read, snoozeUntil: m.snoozeUntil };
   fn(m);
   save();
   const after = mailList();
@@ -76,24 +198,51 @@ function composeMail(prefill = {}) {
   });
 }
 
+function dayLabel(iso) {
+  const n = Math.round((new Date(today() + 'T00:00') - new Date(Parse.ymd(new Date(iso)) + 'T00:00')) / 864e5);
+  return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? 'This week' : 'Earlier';
+}
 function drawMail() {
   const root = $('.mail'); if (!root) return;
   App.renderNav();
-  const list = mailList(), m = S.mail.find(x => x.id === MailUI.sel);
+  const list = mailList(), m = S.mail.find(x => x.id === MailUI.sel), records = MailUI.folder === 'records' && !MailUI.q;
+  root.classList.toggle('records', records);
+  const on = (f, d = '') => !MailUI.q && MailUI.folder === f && MailUI.dir === d;
+  const drop = (node, fn) => Object.assign(node, {
+    ondragover: e => { e.preventDefault(); node.classList.add('over'); }, ondragleave: () => node.classList.remove('over'),
+    ondrop: e => { e.preventDefault(); node.classList.remove('over'); const x = S.mail.find(y => y.id === e.dataTransfer.getData('text/plain')); if (x) fn(x); } });
+  const box = ([id, label, icon]) => {
+    const b = el('button', { class: 'snav' + (on(id) ? ' on' : ''), onclick: () => showMail(id) }, el('span', { class: 'sic' }, icon), el('span', { class: 'grow' }, label), id === 'inbox' && unreadCount() ? el('small', {}, String(unreadCount())) : null);
+    return ['inbox', 'archive', 'trash'].includes(id) ? drop(b, x => mailDo(x, y => { y.folder = id; }, 'Moved to folder')) : b;
+  };
   fill($('#msides'), el('button', { class: 'primary wide', onclick: () => composeMail() }, '✎ Compose'),
-    FOLDERS.map(([id, label]) => el('button', { class: 'snav' + (!MailUI.q && MailUI.folder === id ? ' on' : ''), onclick: () => { MailUI.folder = id; MailUI.q = ''; MailUI.sel = null; Views.mail.render($('.mail').parentNode); } },
-      el('span', { class: 'grow' }, label), id === 'inbox' && unreadCount() ? el('small', {}, String(unreadCount())) : null)));
-  fill($('#mlist'), 
-    S.mail.some(x => x.sample) ? el('div', { class: 'sample' }, 'Sample inbox. No real email account is connected yet. ',
+    FOLDERS.map(box),
+    el('div', { class: 'mside-head' }, el('span', { class: 'grow' }, 'Folders'), el('button', { class: 'ghost', title: 'New folder', onclick: () => folderDialog() }, plus())),
+    dirTree().map(([d, depth]) => drop(el('button', { class: 'snav mdir' + (on('filed', d.id) ? ' on' : ''), style: `padding-left:${10 + depth * 16}px`, onclick: () => showMail('filed', d.id) },
+      el('span', { class: 'sic' }, '📁'), el('span', { class: 'grow', 'data-user': '1' }, d.name), el('small', {}, String(S.mail.filter(x => x.folder === 'filed' && x.dir === d.id).length || ''))), x => fileMail(x, d.id))),
+    !mailDirs().length ? el('p', { class: 'hint mside-hint' }, 'No folders yet.') : null,
+    el('button', { class: 'snav mrecs' + (on('records') ? ' on' : ''), onclick: () => showMail('records') }, el('span', { class: 'sic' }, Vlt.key ? '🔓' : '🔒'), el('span', { class: 'grow' }, 'Records')));
+  if (records) return fill($('#mpane'), recordsView());
+  let group = '';
+  const dir = MailUI.folder === 'filed' && !MailUI.q ? dirById(MailUI.dir) : null;
+  fill($('#mlist'),
+    dir ? el('div', { class: 'mdir-title' }, el('b', { class: 'grow', 'data-user': '1' }, dir.name), el('button', { class: 'ghost', onclick: () => folderDialog(dir) }, 'Edit')) : null,
+    S.mail.some(x => x.sample) ? el('div', { class: 'sample' }, el('span', { class: 'grow' }, 'Sample mail. No account connected.'),
       el('button', { class: 'ghost', onclick: () => { S.mail = S.mail.filter(x => !x.sample); MailUI.sel = null; save(); drawMail(); } }, 'Clear samples')) : null,
-    ...list.map(x => el('div', { class: 'mrow2' + (x.read ? '' : ' unread') + (x.id === MailUI.sel ? ' on' : ''), onclick: () => { MailUI.sel = x.id; x.read = true; save(); drawMail(); } },
-      el('div', { class: 'avatar' }, (x.folder === 'sent' ? x.to : x.from)[0].toUpperCase()),
-      el('div', { class: 'mbody' }, el('div', { class: 'mtop' }, el('span', { class: 'from' }, x.folder === 'sent' ? 'To: ' + x.to : x.from), el('small', {}, mailTime(x.date))),
-        el('div', { class: 'msub' }, x.subject), X('mail', 'snippets', true) ? el('div', { class: 'msnip' }, x.body.replace(/\s+/g, ' ').slice(0, 90)) : null),
-      el('button', { class: 'star' + (x.starred ? ' on' : ''), title: 'Star', onclick: e => { e.stopPropagation(); x.starred = !x.starred; save(); drawMail(); } }, x.starred ? '★' : '☆'))),
+    ...list.flatMap(x => {
+      const label = dayLabel(x.date), head = label !== group ? el('div', { class: 'mday' }, group = label) : null;
+      return [head, el('div', { class: 'mrow2' + (x.read ? '' : ' unread') + (x.id === MailUI.sel ? ' on' : ''), draggable: true, ondragstart: e => e.dataTransfer.setData('text/plain', x.id), onclick: () => { MailUI.sel = x.id; x.read = true; save(); drawMail(); } },
+        el('div', { class: 'mbody' }, el('div', { class: 'mtop' }, el('span', { class: 'from', 'data-user': '1' }, x.folder === 'sent' ? x.to : x.from), el('small', {}, x.rec ? '🔒 ' : '', mailTime(x.date))),
+          el('div', { class: 'msub', 'data-user': '1' }, x.subject), X('mail', 'snippets', true) ? el('div', { class: 'msnip', 'data-user': '1' }, x.body.replace(/\s+/g, ' ').slice(0, 90)) : null),
+        el('button', { class: 'star' + (x.starred ? ' on' : ''), title: 'Star', onclick: e => { e.stopPropagation(); x.starred = !x.starred; save(); drawMail(); } }, x.starred ? '★' : '☆'))];
+    }),
     !list.length ? el('p', { class: 'empty' }, MailUI.q ? 'No results.' : 'Nothing here.') : null);
+  const move = m && menu('📁 Move', [...dirTree().map(([d, n]) => ['— '.repeat(n) + d.name, () => fileMail(m, d.id)]),
+    ...(m.folder === 'filed' || m.folder === 'archive' ? [['Inbox', () => mailDo(m, x => { x.folder = 'inbox'; }, 'Moved to folder')]] : []), ['New folder…', () => folderDialog()]]);
   fill($('#mpane'), ...(m ? [
     el('div', { class: 'mtools' },
+      el('button', { class: 'primary', onclick: () => composeMail({ to: m.addr, subject: 'Re: ' + m.subject.replace(/^Re: /, ''), body: '\n\n> ' + m.body.split('\n').join('\n> ') }) }, 'Reply'),
+      move,
       el('button', { title: 'Archive (e)', onclick: () => mailDo(m, x => { x.folder = 'archive'; }, 'Archived') }, 'Archive'),
       el('button', { title: 'Delete (#)', onclick: () => mailDo(m, x => { x.folder = 'trash'; }, 'Moved to trash') }, 'Delete'),
       el('button', { title: 'Mark unread (u)', onclick: () => mailDo(m, x => { x.read = false; }) }, 'Unread'),
@@ -101,11 +250,11 @@ function drawMail() {
         ['Next Monday 08:00', () => mailDo(m, x => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(8, 0, 0, 0); x.folder = 'snoozed'; x.snoozeUntil = d.toISOString(); }, 'Snoozed until Monday')]]),
       el('span', { class: 'sep' }),
       menu('→ Task', [['For today', () => mailToTask(m, today())], ['For tomorrow', () => mailToTask(m, Parse.ymd(Parse.addDays(new Date(), 1)))], ['No date', () => mailToTask(m, '')]]),
-      el('button', { onclick: () => mailToNote(m) }, '→ Note'),
-      el('button', { onclick: () => composeMail({ to: m.addr, subject: 'Re: ' + m.subject.replace(/^Re: /, ''), body: '\n\n> ' + m.body.split('\n').join('\n> ') }) }, 'Reply')),
-    el('h2', { class: 'msubject' }, m.subject),
+      el('button', { onclick: () => mailToNote(m) }, '→ Note')),
+    el('h2', { class: 'msubject', 'data-user': '1' }, m.subject),
     el('div', { class: 'mhead' }, el('b', {}, m.from), ` <${m.addr}> to ${m.to}`, el('small', {}, new Date(m.date).toLocaleString(LC(), { dateStyle: 'medium', timeStyle: 'short' }))),
-    el('div', { class: 'mtext' }, m.body)
+    el('div', { class: 'mtext', 'data-user': '1' }, m.body),
+    recordCard(m)
   ] : [el('p', { class: 'empty' }, 'Select a message to read it.')]));
 }
 
