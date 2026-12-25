@@ -103,7 +103,10 @@ function modal(build, onClose) {
   const d = $('#dlg'), scrim = $('#scrim');
   const close = () => { if (d.open) d.close(); };
   d.replaceChildren(build(close));
-  d.onclose = () => { scrim.hidden = true; d.replaceChildren(); if (onClose) onClose(); };
+  if (d.cleanup) d.cleanup();   // a dialog opened from another one
+  d.cleanup = onClose || null;
+  // The close event of an earlier dialog can arrive after this one is already open: ignore it then.
+  d.onclose = () => { if (d.open) return; scrim.hidden = true; d.replaceChildren(); const c = d.cleanup; d.cleanup = null; if (c) c(); };
   scrim.onclick = close; scrim.hidden = false;
   d.show();
 }

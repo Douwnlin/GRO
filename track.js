@@ -58,7 +58,7 @@ function frame(W, H, P, ticks, yOf, label) {
   return g;
 }
 function lineChart(pts, goal, unit) {
-  const W = 640, H = 240, P = { l: 44, r: 14, t: 12, b: 26 };
+  const W = innerWidth < 700 ? 340 : 660, H = innerWidth < 700 ? 200 : 240, P = { l: 40, r: 14, t: 14, b: 26 };
   if (!pts.length) return el('p', { class: 'hint' }, 'No entries in this range yet.');
   const vals = pts.map(p => p.v).concat(goal != null ? [goal] : []);
   const ticks = niceTicks(Math.min(...vals), Math.max(...vals)), lo = ticks[0], hi = ticks[ticks.length - 1];
@@ -67,14 +67,14 @@ function lineChart(pts, goal, unit) {
   const y = v => P.t + (1 - (v - lo) / (hi - lo || 1)) * (H - P.t - P.b);
   const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': 'Graph over time' });
   svg.append(frame(W, H, P, ticks, y));
-  [0, 1, 2, 3].forEach(i => { const t = t0 + span * i / 3; const tx = sv('text', { x: x(t), y: H - 6, class: 'ch-txt', 'text-anchor': i === 0 ? 'start' : i === 3 ? 'end' : 'middle' }); tx.textContent = tkShort(t); svg.append(tx); });
+  (pts.length < 2 ? [1.5] : [0, 1, 2, 3]).forEach(i => { const t = t0 + span * i / 3; const tx = sv('text', { x: x(t), y: H - 6, class: 'ch-txt', 'text-anchor': i === 0 ? 'start' : i === 3 ? 'end' : 'middle' }); tx.textContent = tkShort(t); svg.append(tx); });
   if (goal != null) { svg.append(sv('line', { x1: P.l, x2: W - P.r, y1: y(goal), y2: y(goal), class: 'ch-goal' })); const t = sv('text', { x: W - P.r, y: y(goal) - 4, class: 'ch-txt', 'text-anchor': 'end' }); t.textContent = 'Goal ' + goal; svg.append(t); }
   if (pts.length > 1) svg.append(sv('path', { d: pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(' '), class: 'ch-line' }));
   pts.forEach(p => { const c = sv('circle', { cx: x(p.t), cy: y(p.v), r: pts.length > 60 ? 2 : 3.5, class: 'ch-dot' }); const ti = sv('title', {}); ti.textContent = `${tkShort(p.t)}: ${p.v}${unit ? ' ' + unit : ''}`; c.append(ti); svg.append(c); });
   return svg;
 }
 function barChart(bars, target, labelOf) {
-  const W = 640, H = 200, P = { l: 30, r: 10, t: 12, b: 26 };
+  const W = innerWidth < 700 ? 340 : 660, H = 200, P = { l: 30, r: 10, t: 12, b: 26 };
   const top = Math.max(target, ...bars.map(b => b.n), 1), ticks = niceTicks(0, top, 4), hi = ticks[ticks.length - 1];
   const y = v => P.t + (1 - v / hi) * (H - P.t - P.b), bw = (W - P.l - P.r) / bars.length;
   const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': 'Routine history' });
@@ -82,7 +82,7 @@ function barChart(bars, target, labelOf) {
   bars.forEach((b, i) => {
     const r = sv('rect', { x: P.l + i * bw + bw * .15, width: bw * .7, y: y(b.n), height: Math.max(0, y(0) - y(b.n)), rx: 3, class: 'ch-bar' + (b.n >= target ? ' hit' : '') });
     const ti = sv('title', {}); ti.textContent = `${labelOf(b.t)}: ${b.n} of ${target}`; r.append(ti); svg.append(r);
-    if (i % Math.ceil(bars.length / 6) === 0 || i === bars.length - 1) { const t = sv('text', { x: P.l + i * bw + bw / 2, y: H - 6, class: 'ch-txt', 'text-anchor': 'middle' }); t.textContent = tkShort(b.t); svg.append(t); }
+    if ((bars.length - 1 - i) % Math.ceil(bars.length / (W < 400 ? 4 : 6)) === 0) { const t = sv('text', { x: P.l + i * bw + bw / 2, y: H - 6, class: 'ch-txt', 'text-anchor': 'middle' }); t.textContent = tkShort(b.t); svg.append(t); }
   });
   svg.append(sv('line', { x1: P.l, x2: W - P.r, y1: y(target), y2: y(target), class: 'ch-goal' }));
   return svg;
@@ -146,31 +146,30 @@ function metricDialog(item) {
   });
 }
 // ---- cards ----
+const editBtn = fn => el('button', { class: 'ghost tk-edit', onclick: fn }, 'Edit');
+const stat = (label, value) => el('div', {}, el('span', {}, label), el('b', { 'data-user': '' }, value));
 function timerCard(t) {
-  const best = bestOf(t), resets = (t.history || []).length;
   return el('div', { class: 'card tk-card' },
-    el('div', { class: 'tk-head' }, el('b', { 'data-user': '' }, t.name), el('span', { class: 'grow' }), el('button', { class: 'ghost', onclick: () => timerDialog(t) }, 'Edit')),
-    el('div', { class: 'tk-big', 'data-start': t.start, 'data-user': '' }, fmtElapsed(Date.now() - t.start)),
+    el('div', { class: 'tk-head' }, el('b', { 'data-user': '' }, t.name), el('span', { class: 'grow' }), editBtn(() => timerDialog(t))),
+    el('div', { class: 'tk-big tk-clock', 'data-start': t.start, 'data-user': '' }, fmtElapsed(Date.now() - t.start)),
     el('div', { class: 'hint' }, 'Since ', el('span', { 'data-user': '' }, tkDate(t.start))),
-    el('div', { class: 'hint' }, 'Best ', el('span', { 'data-user': '' }, fmtElapsed(best)), ' · Resets ', String(resets)),
-    el('div', { class: 'srow' }, el('button', { onclick: () => {
+    el('div', { class: 'tk-stats' }, stat('Best', fmtElapsed(bestOf(t))), stat('Resets', String((t.history || []).length))),
+    el('button', { class: 'tk-reset', onclick: () => {
       const prev = { start: t.start, hist: t.history.slice() };
       t.history.push({ start: t.start, end: Date.now() }); t.start = Date.now(); commit();
       toast('Timer reset.', 'Undo', () => { t.start = prev.start; t.history = prev.hist; commit(); });
-    } }, 'Reset now')));
+    } }, 'Reset now'));
 }
 function routineCard(r) {
   const now = Date.now(), from = periodStart(now, r.period), to = periodNext(from, r.period), n = countIn(r, from, to), open = TrackUI.open[r.id];
   const dots = r.target <= 14 ? el('div', { class: 'tk-dots' }, Array.from({ length: r.target }, (_, i) => el('span', { class: i < n ? 'on' : '' }))) : el('div', { class: 'tk-bar' }, el('span', { style: `width:${Math.min(100, n / r.target * 100)}%` }));
-  const card = el('div', { class: 'card tk-card tk-routine' + (open ? ' wide' : ''), onclick: e => { if (e.target.closest('button, .chart')) return; TrackUI.open[r.id] = !open; App.render(); } },
-    el('div', { class: 'tk-head' }, el('b', { 'data-user': '' }, r.name), el('span', { class: 'grow' }), el('button', { class: 'ghost', onclick: () => routineDialog(r) }, 'Edit')),
-    el('div', { class: 'tk-row' },
-      el('div', {}, el('div', { class: 'tk-big' + (n >= r.target ? ' done' : ''), 'data-user': '' }, `${n} / ${r.target}`), el('div', { class: 'hint' }, PERIOD_LABEL[r.period])),
-      el('span', { class: 'grow' }),
-      el('button', { class: 'ghost', title: 'Remove the last tick', 'aria-label': 'Remove the last tick', disabled: !n, onclick: () => { const last = Math.max(...r.logs.filter(t => t >= from && t < to)); r.logs.splice(r.logs.indexOf(last), 1); commit(); } }, '−'),
+  const card = el('div', { class: 'card tk-card tk-routine' + (open ? ' open' : ''), onclick: e => { if (e.target.closest('button, .chart')) return; TrackUI.open[r.id] = !open; App.render(); } },
+    el('div', { class: 'tk-row tk-rline' },
+      el('div', { class: 'tk-rname' }, el('b', { 'data-user': '' }, r.name), el('span', { class: 'hint' }, el('b', { class: 'tk-count' + (n >= r.target ? ' done' : ''), 'data-user': '' }, `${n} / ${r.target}`), ' ', el('span', {}, PERIOD_LABEL[r.period]))),
+      el('button', { class: 'tk-minus', title: 'Remove the last tick', 'aria-label': 'Remove the last tick', disabled: !n, onclick: () => { const last = Math.max(...r.logs.filter(t => t >= from && t < to)); r.logs.splice(r.logs.indexOf(last), 1); commit(); } }, '−'),
       el('button', { class: 'primary tk-plus', title: 'Add one', 'aria-label': 'Add one to ' + r.name, onclick: () => { r.logs.push(Date.now()); commit(); } }, plus())),
     dots,
-    el('div', { class: 'srow' }, el('button', { class: 'ghost', onclick: () => { TrackUI.open[r.id] = !open; App.render(); } }, open ? 'Hide graph' : 'Show graph')));
+    el('div', { class: 'tk-foot' }, el('button', { class: 'ghost tk-more', 'aria-expanded': String(!!open), onclick: () => { TrackUI.open[r.id] = !open; App.render(); } }, open ? 'Hide graph' : 'Show graph'), el('span', { class: 'grow' }), editBtn(() => routineDialog(r))));
   if (open) {
     const bars = []; let s = from;
     for (let i = 0; i < 12; i++) { bars.unshift({ t: s, n: countIn(r, s, periodNext(s, r.period)) }); s = periodBack(s, r.period); }
@@ -183,17 +182,15 @@ function metricCard(m) {
   const open = TrackUI.open[m.id] !== false, days = daily(m), last = days[days.length - 1], prev = days[days.length - 2];
   const delta = last && prev ? num(last.v - prev.v) : null;
   const v = el('input', { type: 'number', step: 'any', placeholder: m.agg === 'sum' ? 'Add amount' : 'Value', 'aria-label': 'Value for ' + m.name, style: 'width:110px', class: 'tk-val' });
-  const when = el('input', { type: 'datetime-local', value: toLocalInput(Date.now()), hidden: !open });
-  const add = () => { if (v.value === '' || isNaN(+v.value)) return; const ts = new Date(when.value).getTime(); m.entries.push({ t: open && !isNaN(ts) ? Math.min(ts, Date.now()) : Date.now(), v: +v.value }); commit(); };
+  const when = el('input', { type: 'datetime-local', value: toLocalInput(Date.now()), 'aria-label': 'Date' });
+  const add = () => { if (v.value === '' || isNaN(+v.value)) return; const ts = new Date(when.value).getTime(); m.entries.push({ t: !isNaN(ts) ? Math.min(ts, Date.now()) : Date.now(), v: +v.value }); commit(); };
   v.onkeydown = e => { if (e.key === 'Enter') add(); };
   const todayTotal = m.agg === 'sum' && last && last.t === periodStart(Date.now(), 'day') ? last.v : null;
-  const card = el('div', { class: 'card tk-card' + (open ? ' wide' : '') },
-    el('div', { class: 'tk-head' }, el('b', { 'data-user': '' }, m.name), el('span', { class: 'grow' }), el('button', { class: 'ghost', onclick: () => metricDialog(m) }, 'Edit')),
-    el('div', { class: 'tk-row' },
-      el('div', {}, el('div', { class: 'tk-big', 'data-user': '' }, last ? `${last.v} ${m.unit}`.trim() : '—'),
-        el('div', { class: 'hint' }, last ? [m.agg === 'sum' ? (todayTotal != null ? 'Today' : 'Last logged ' + tkShort(last.t)) : 'Latest ' + tkShort(last.t), delta != null && delta !== 0 ? ` · ${delta > 0 ? '+' : ''}${delta} vs ${tkShort(prev.t)}` : '', m.goal != null ? ` · Goal ${m.goal}` : ''] : 'No entries yet')),
-      el('span', { class: 'grow' }), v, el('button', { class: 'primary', onclick: add }, 'Log')),
-    el('div', { class: 'srow' }, el('button', { class: 'ghost', onclick: () => { TrackUI.open[m.id] = !open; App.render(); } }, open ? 'Hide graph' : 'Show graph'), open ? el('label', { class: 'hint' }, 'Date ', when) : null));
+  const card = el('div', { class: 'card tk-card' },
+    el('div', { class: 'tk-head' }, el('b', { 'data-user': '' }, m.name), el('span', { class: 'grow' }), editBtn(() => metricDialog(m))),
+    el('div', {}, el('div', { class: 'tk-big', 'data-user': '' }, last ? `${last.v} ${m.unit}`.trim() : '—'),
+      el('div', { class: 'hint' }, last ? [m.agg === 'sum' ? (todayTotal != null ? 'Today' : 'Last logged ' + tkShort(last.t)) : 'Latest ' + tkShort(last.t), delta != null && delta !== 0 ? ` · ${delta > 0 ? '+' : ''}${delta} vs ${tkShort(prev.t)}` : '', m.goal != null ? ` · Goal ${m.goal}` : ''] : 'No entries yet')),
+    el('div', { class: 'tk-logrow' }, v, when, el('button', { class: 'primary', onclick: add }, 'Log')));
   if (open) {
     const rg = TrackUI.range[m.id] || '30', since = rg === 'all' ? 0 : Date.now() - (+rg) * DAYMS, pts = days.filter(p => p.t >= since - DAYMS);
     const vals = pts.map(p => p.v), avg = vals.length ? num(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
@@ -205,6 +202,7 @@ function metricCard(m) {
         el('div', {}, el('span', { class: 'hint' }, tkDate(e.t)), el('b', { 'data-user': '' }, ` ${e.v} ${m.unit}`.trimEnd()), el('span', { class: 'grow' }),
           el('button', { class: 'ghost', 'aria-label': 'Delete entry', onclick: () => { m.entries.splice(m.entries.indexOf(e), 1); commit(); } }, '✕'))))) : null);
   }
+  card.append(el('div', { class: 'tk-foot' }, el('button', { class: 'ghost tk-more', onclick: () => { TrackUI.open[m.id] = !open; App.render(); } }, open ? 'Hide graph' : 'Show graph')));
   return card;
 }
 
@@ -356,7 +354,7 @@ function caloriesCard() {
   const diary = TK().diary || {}, rg = TrackUI.range.kcal || '30', since = rg === 'all' ? 0 : Date.now() - (+rg) * DAYMS;
   const pts = Object.keys(diary).filter(d => (diary[d].food || []).length).sort().map(d => ({ t: new Date(d + 'T00:00').getTime(), v: Math.round(total(diary[d].food, 'kcal')) })).filter(p => p.t >= since - DAYMS);
   const avg = pts.length ? show(pts.reduce((a, p) => a + p.v, 0) / pts.length) : null;
-  return el('div', { class: 'card tk-card wide' },
+  return el('div', { class: 'card tk-card' },
     el('div', { class: 'tk-head' }, el('b', {}, 'Calories eaten'), el('span', { class: 'grow' }), avg ? el('span', { class: 'hint' }, el('span', {}, 'Average'), ' ', el('b', { 'data-user': '' }, avg)) : null),
     el('div', { class: 'seg tk-range' }, RANGES.map(([id, l]) => el('button', { class: rg === id ? 'on' : '', onclick: () => { TrackUI.range.kcal = id; App.render(); } }, l))),
     lineChart(pts, goals().kcal, 'kcal'));
@@ -364,18 +362,20 @@ function caloriesCard() {
 
 // Three subpages: Fitness (diary and progress), Streaks (time-since stopwatches), Routines (counters with graphs).
 const TABS = [['fitness', 'Fitness'], ['mastery', 'Streaks'], ['routines', 'Routines']];
-const FIT = [['diary', 'Diary'], ['progress', 'Progress']];
+const FIT = [['diary', 'Diary'], ['dishes', 'Dishes'], ['progress', 'Progress']];
+const sectionHead = (title, label, onAdd) => el('div', { class: 'tk-head tk-sechead' }, el('h4', {}, title), el('span', { class: 'grow' }), el('button', { class: 'withplus', onclick: onAdd }, plus(), el('span', {}, label)));
+const emptyNote = text => el('p', { class: 'tk-empty' }, text);
 Views.track = {
   render(root) {
     const T = TK(), tab = TrackUI.tab, fit = TrackUI.fit;
     const tabs = (list, on, pick, cls) => el('div', { class: 'seg ' + cls }, list.map(([id, label]) => el('button', { class: on === id ? 'on' : '', onclick: () => { pick(id); App.render(); } }, label)));
-    const section = (title, list, build, empty, onAdd) => el('section', { class: 'tk-sec' },
-      el('div', { class: 'tk-head tk-sechead' }, el('h4', {}, title), el('span', { class: 'grow' }), el('button', { class: 'ghost withplus', onclick: onAdd }, plus(), el('span', {}, 'Add'))),
-      list.length ? el('div', { class: 'tk-grid' }, list.map(build)) : el('p', { class: 'hint' }, empty));
-    const body = tab === 'mastery' ? section('Time since', T.timers, timerCard, 'Nothing yet. Add one to count the time since something, like quitting smoking.', () => timerDialog())
-      : tab === 'routines' ? section('Routines', T.routines, routineCard, 'Nothing yet. Add a routine, like meditation 7 times a week, and tap + each time.', () => routineDialog())
+    const section = (title, list, build, empty, label, onAdd, cls) => el('section', { class: 'tk-sec ' + (cls || '') },
+      sectionHead(title, label, onAdd), list.length ? el('div', { class: cls ? 'tk-list' : 'tk-grid' }, list.map(build)) : emptyNote(empty));
+    const body = tab === 'mastery' ? section('Time since', T.timers, timerCard, 'Nothing yet. Add one to count the time since something, like quitting smoking.', 'New timer', () => timerDialog())
+      : tab === 'routines' ? section('Routines', T.routines, routineCard, 'Nothing yet. Add a routine, like meditation 7 times a week, and tap + each time.', 'New routine', () => routineDialog(), 'tk-narrow')
         : [el('div', { class: 'tk-fitbar' }, tabs(FIT, fit, id => { TrackUI.fit = id; }, 'tk-fit')),
-          fit === 'diary' ? diaryView() : [el('div', { class: 'tk-grid' }, caloriesCard()), section('Measurements', T.metrics, metricCard, 'Nothing yet. Log things like weight or calories and open them as a graph.', () => metricDialog())]];
+          fit === 'diary' ? diaryView() : fit === 'dishes' ? dishesView()
+            : el('div', { class: 'tk-narrow' }, caloriesCard(), section('Measurements', T.metrics, metricCard, 'Nothing yet. Log things like weight or waist and watch the graph.', 'New measurement', () => metricDialog(), 'tk-narrow'))];
     fill(root, el('div', { class: 'track' },
       el('div', { class: 'tk-top' }, el('h1', {}, 'Track'), el('span', { class: 'grow' }), tabs(TABS, tab, id => { TrackUI.tab = id; }, 'tk-tabs')),
       body));

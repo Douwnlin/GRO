@@ -1,4 +1,4 @@
-// Food photos, read by Cloudflare's Workers AI. Only for someone who already has a sync account here.
+// Food photos and recipes, read by Cloudflare's Workers AI. Only for someone who already has a sync account here.
 // The picture is passed to the model and not stored.
 import { liveAuth, reply } from './core.js';
 
@@ -16,9 +16,10 @@ export async function vision(request, store, ai, count) {
   if (!(await liveAuth(token, store))) return reply({ error: 'unauthorized' }, 401);
   if (!ai) return reply({ error: 'no ai' }, 501);
   let b; try { b = await request.json(); } catch (e) { return reply({ error: 'bad request' }, 400); }
-  if (!b || typeof b.image !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(b.image) || b.image.length > MAX_IMAGE || typeof b.prompt !== 'string' || b.prompt.length > 2000) return reply({ error: 'bad request' }, 400);
+  if (!b || (b.image !== undefined && (typeof b.image !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(b.image) || b.image.length > MAX_IMAGE)) || typeof b.prompt !== 'string' || !b.prompt || b.prompt.length > 8000) return reply({ error: 'bad request' }, 400);
   if (!(await count())) return reply({ error: 'daily limit' }, 429);
-  const input = { messages: [{ role: 'user', content: [{ type: 'text', text: b.prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b.image } }] }], max_tokens: 3000, temperature: 0.2 };
+  const content = b.image ? [{ type: 'text', text: b.prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b.image } }] : b.prompt;
+  const input = { messages: [{ role: 'user', content }], max_tokens: 4000, temperature: 0.2 };
   for (const model of MODELS) {
     try { const text = textOf(await ai.run(model, input)); if (text) return reply({ text }); }
     catch (e) { console.log('vision', model, String((e && e.message) || e)); }

@@ -45,4 +45,4 @@ passphrase can read or replace the copy. There is no rate limit built in: use a 
 
 ## Food photos (Cloudflare only)
 
-The Worker can read food photos with Workers AI for people who have a sync account on it. Redeploy to add it (`npx wrangler deploy` in this folder). It stops after 100 photos a day. The Docker/Node server does not do this.
+The Worker can read food photos and recipes with Workers AI for people who have a sync account on it. Redeploy to add it (`npx wrangler deploy` in this folder). It stops after 100 requests a day. The Docker/Node server does not do this.

@@ -94,7 +94,7 @@
     } finally { clearTimeout(to); }
   }
   const fail = e => { st.err = e && e.name === 'AbortError' ? 'The server did not answer.' : (e && e.message === 'Failed to fetch' ? 'Cannot reach the server. Are you online?' : (e && e.message) || 'Sync failed.'); };
-  const isEmpty = () => !['tasks', 'notes', 'projects', 'blocks', 'labels', 'connectors'].some(k => (S[k] || []).length) && !((S.money || {}).items || []).length && !['timers', 'routines', 'metrics'].some(k => ((S.track || {})[k] || []).length) && !Object.keys((S.track || {}).diary || {}).length && !(S.track || {}).goals;
+  const isEmpty = () => !['tasks', 'notes', 'projects', 'blocks', 'labels', 'connectors'].some(k => (S[k] || []).length) && !((S.money || {}).items || []).length && !['timers', 'routines', 'metrics', 'dishes'].some(k => ((S.track || {})[k] || []).length) && !Object.keys((S.track || {}).diary || {}).length && !(S.track || {}).goals;
   // Do not redraw under the person's hands: wait while a dialog is open, a text is being typed or something is dragged.
   const busyHands = () => {
     const a = document.activeElement;
