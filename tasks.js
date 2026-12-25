@@ -8,7 +8,10 @@ const REPEATS = [['', 'Does not repeat'], ['day', 'Every day'], ['weekday', 'Eve
 
 const kids = t => S.tasks.filter(x => x.parent === t.id);
 const projOf = name => S.projects.find(p => p.name === name);
-const repeatText = r => !r ? '' : r.unit === 'weekday' ? 'every weekday' : r.wd ? 'every ' + r.wd.map(d => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d]).join(', ') : r.n > 1 ? `every ${r.n} ${r.unit}s` : 'every ' + r.unit;
+const wdShort = d => new Date(2024, 0, 7 + d).toLocaleDateString(LC(), { weekday: 'short' });   // 0 = Sunday
+const wdLong = d => new Date(2024, 0, 7 + d).toLocaleDateString(LC(), { weekday: 'long' });
+const wdInitial = d => [...wdShort(d).replace(/^周/, '')][0].toUpperCase();
+const repeatText = r => !r ? '' : r.unit === 'weekday' ? 'every weekday' : r.wd ? 'every ' + r.wd.map(wdShort).join(', ') : r.n > 1 ? `every ${r.n} ${r.unit}s` : 'every ' + r.unit;
 const dueText = t => { const di = dueInfo(t.due); return di ? di.label + (t.time ? ' ' + t.time : '') : ''; };
 const byOrder = (a, b) => a.priority - b.priority || (a.time || '99').localeCompare(b.time || '99') || a.created - b.created;
 const dayHead = d => { const dt = new Date(d + 'T00:00'), di = dueInfo(d);
@@ -353,8 +356,8 @@ function openTask(id) {
           field('Duration (minutes)', el('input', { type: 'number', min: 5, step: 5, value: t.mins || 30, onchange: e => patch({ mins: Math.max(5, +e.target.value || 30) }) })),
           field('Repeat', el('div', {},
             sel(REPEATS, t.repeat ? t.repeat.unit : '', { onchange: e => patch(e.target.value ? { repeat: { unit: e.target.value, n: 1 }, due: t.due || today() } : { repeat: null }) }),
-            t.repeat && t.repeat.unit === 'week' ? el('div', { class: 'rep-days' }, [1, 2, 3, 4, 5, 6, 0].map(wd => el('button', { type: 'button', title: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][wd],
-              class: (t.repeat.wd || []).includes(wd) ? 'on' : '', onclick: () => { const cur = t.repeat.wd || [], nx = cur.includes(wd) ? cur.filter(x => x !== wd) : [...cur, wd].sort(); patch({ repeat: nx.length ? { unit: 'week', n: 1, wd: nx } : { unit: 'week', n: 1 } }); } }, 'SMTWTFS'[wd]))) : null,
+            t.repeat && t.repeat.unit === 'week' ? el('div', { class: 'rep-days' }, [1, 2, 3, 4, 5, 6, 0].map(wd => el('button', { type: 'button', title: wdLong(wd),
+              class: (t.repeat.wd || []).includes(wd) ? 'on' : '', onclick: () => { const cur = t.repeat.wd || [], nx = cur.includes(wd) ? cur.filter(x => x !== wd) : [...cur, wd].sort(); patch({ repeat: nx.length ? { unit: 'week', n: 1, wd: nx } : { unit: 'week', n: 1 } }); } }, wdInitial(wd)))) : null,
             t.repeat ? el('small', { class: 'hint' }, 'Repeats ' + repeatText(t.repeat) + '. Shows on the Calendar on each of those days.') : null)),
           field('Time', el('input', { type: 'time', value: t.time || '', onchange: e => patch({ time: e.target.value, due: t.due || (e.target.value ? today() : '') }) })),
           t.time ? el('small', { class: 'hint' }, 'On the Calendar: ' + t.time + '–' + hhmm(Math.min(1440, toMin(t.time) + (t.mins || 30)))) : el('small', { class: 'hint' }, 'No time set: the Calendar plans this task into a free slot, using this duration.'),

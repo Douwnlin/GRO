@@ -334,26 +334,372 @@ const PACK_ROWS_RZ = [
 ];
 PACK_ROWS.forEach(r => ['de', 'es', 'fr', 'it', 'pt'].forEach((c, i) => { PACKS[c][r[0]] = r[i + 1]; }));
 PACK_ROWS_RZ.forEach(r => { PACKS.ru[r[0]] = r[1]; PACKS.zh[r[0]] = r[2]; });
+// --- PACK_ROWS_3 (generated): English | de | es | fr | it | pt | ru | zh ---
+const PACK_ROWS_3 = [
+  ["Click to open. Drag out to pop into a window.", "Klicken zum Öffnen. Herausziehen für ein eigenes Fenster.", "Haz clic para abrir. Arrastra fuera para abrir una ventana.", "Cliquer pour ouvrir. Glisser dehors pour ouvrir une fenêtre.", "Clicca per aprire. Trascina fuori per aprire una finestra.", "Clique para abrir. Arraste para fora para abrir uma janela.", "Нажмите, чтобы открыть. Перетащите наружу, чтобы открыть в окне.", "点击打开。拖出可在单独窗口中打开。"],
+  ["{0} is in its own window. Click to bring it forward, drag to move it.", "{0} ist in einem eigenen Fenster. Klicken zum Hervorholen, ziehen zum Verschieben.", "{0} está en su propia ventana. Haz clic para traerla al frente, arrastra para moverla.", "{0} est dans sa propre fenêtre. Cliquer pour l’amener devant, glisser pour la déplacer.", "{0} è in una finestra separata. Clicca per portarla in primo piano, trascina per spostarla.", "{0} está na sua própria janela. Clique para a trazer para a frente, arraste para a mover.", "{0} открыта в отдельном окне. Нажмите, чтобы вынести вперёд, перетащите, чтобы переместить.", "{0}在单独的窗口中。点击置前，拖动可移动。"],
+  ["Return {0} to GRO", "{0} zurück zu GRO holen", "Devolver {0} a GRO", "Remettre {0} dans GRO", "Riporta {0} in GRO", "Devolver {0} ao GRO", "Вернуть «{0}» в GRO", "将{0}放回 GRO"],
+  ["Return to GRO", "Zurück zu GRO", "Volver a GRO", "Retour dans GRO", "Torna in GRO", "Voltar ao GRO", "Вернуть в GRO", "放回 GRO"],
+  ["Could not open a separate window here, so it floats inside GRO instead.", "Hier konnte kein eigenes Fenster geöffnet werden, deshalb schwebt es innerhalb von GRO.", "No se pudo abrir una ventana aparte aquí, así que flota dentro de GRO.", "Impossible d’ouvrir une fenêtre séparée ici : elle flotte donc dans GRO.", "Impossibile aprire una finestra separata qui, quindi resta fluttuante dentro GRO.", "Não foi possível abrir uma janela separada aqui, por isso flutua dentro do GRO.", "Не удалось открыть отдельное окно, поэтому оно плавает внутри GRO.", "无法在此打开单独窗口，因此改为在 GRO 内浮动显示。"],
+  ["GRO {0} is ready. Restart GRO in Settings > Updates to use it.", "GRO {0} ist bereit. Starte GRO unter Einstellungen > Updates neu, um es zu nutzen.", "GRO {0} está listo. Reinicia GRO en Ajustes > Actualizaciones para usarlo.", "GRO {0} est prêt. Redémarrez GRO dans Paramètres > Mises à jour pour l’utiliser.", "GRO {0} è pronto. Riavvia GRO in Impostazioni > Aggiornamenti per usarlo.", "O GRO {0} está pronto. Reinicie o GRO em Definições > Atualizações para o usar.", "GRO {0} готов. Перезапустите GRO в Настройки > Обновления, чтобы использовать его.", "GRO {0} 已就绪。请在“设置 > 更新”中重启 GRO 以使用。"],
+  ["Voice input (push to talk)", "Spracheingabe (zum Sprechen gedrückt halten)", "Entrada de voz (mantén pulsado para hablar)", "Saisie vocale (maintenir pour parler)", "Input vocale (tieni premuto per parlare)", "Entrada de voz (mantenha premido para falar)", "Голосовой ввод (удерживайте, чтобы говорить)", "语音输入（按住说话）"],
+  ["Galaxy of agents. Arrow keys rotate, plus and minus zoom.", "Galaxie der Agenten. Pfeiltasten drehen, Plus und Minus zoomen.", "Galaxia de agentes. Las flechas giran, más y menos hacen zoom.", "Galaxie d’agents. Les flèches font tourner, plus et moins zooment.", "Galassia di agenti. Le frecce ruotano, più e meno ingrandiscono.", "Galáxia de agentes. As setas rodam, mais e menos ampliam.", "Галактика агентов. Стрелки вращают, плюс и минус масштабируют.", "代理星系。方向键旋转，加减号缩放。"],
+  ["Language mediator", "Sprachvermittler", "Mediador de idioma", "Médiateur de langue", "Mediatore linguistico", "Mediador de idioma", "Языковой посредник", "语言调解员"],
+  ["Move the busiest agents closer to the sun", "Die aktivsten Agenten näher an die Sonne rücken", "Acercar al sol los agentes más activos", "Rapprocher du soleil les agents les plus actifs", "Avvicina al sole gli agenti più attivi", "Aproximar do sol os agentes mais ativos", "Приблизить самых занятых агентов к солнцу", "让最活跃的代理靠近太阳"],
+  ["Busiest agents moved closer to {0}.", "Die aktivsten Agenten wurden näher an {0} gerückt.", "Los agentes más activos se acercaron a {0}.", "Les agents les plus actifs ont été rapprochés de {0}.", "Gli agenti più attivi sono stati avvicinati a {0}.", "Os agentes mais ativos foram aproximados de {0}.", "Самые занятые агенты приближены к {0}.", "最活跃的代理已靠近 {0}。"],
+  ["{#0} open tasks", "{#0} offene Aufgaben", "{#0} tareas abiertas", "{#0} tâches ouvertes", "{#0} attività aperte", "{#0} tarefas abertas", "Открытых задач: {#0}", "{#0} 个未完成任务"],
+  ["{#0} timed today", "{#0} mit Uhrzeit heute", "{#0} con hora hoy", "{#0} avec heure aujourd’hui", "{#0} con orario oggi", "{#0} com hora hoje", "С временем на сегодня: {#0}", "今天有时间的 {#0} 个"],
+  ["{#0} unread", "{#0} ungelesen", "{#0} sin leer", "{#0} non lus", "{#0} da leggere", "{#0} por ler", "Непрочитанных: {#0}", "{#0} 封未读"],
+  ["{#0} notes", "{#0} Notizen", "{#0} notas", "{#0} notes", "{#0} note", "{#0} notas", "Заметок: {#0}", "{#0} 条笔记"],
+  ["{#0} items", "{#0} Einträge", "{#0} elementos", "{#0} éléments", "{#0} voci", "{#0} itens", "Записей: {#0}", "{#0} 项"],
+  ["{#0} item", "{#0} Eintrag", "{#0} elemento", "{#0} élément", "{#0} voce", "{#0} item", "{#0} запись", "{#0} 项"],
+  ["{#0} requests routed", "{#0} Anfragen weitergeleitet", "{#0} solicitudes enviadas", "{#0} demandes acheminées", "{#0} richieste inoltrate", "{#0} pedidos encaminhados", "Передано запросов: {#0}", "已转发 {#0} 个请求"],
+  ["No data yet", "Noch keine Daten", "Aún no hay datos", "Pas encore de données", "Ancora nessun dato", "Ainda sem dados", "Данных пока нет", "暂无数据"],
+  ["1 = closest to the sun: asked first and given work first.", "1 = am nächsten an der Sonne: wird zuerst gefragt und bekommt zuerst Arbeit.", "1 = más cerca del sol: se le consulta y se le da trabajo primero.", "1 = au plus près du soleil : sollicité et servi en premier.", "1 = più vicino al sole: interpellato e incaricato per primo.", "1 = mais perto do sol: é consultado e recebe trabalho primeiro.", "1 = ближе всего к солнцу: спрашивается и получает работу первым.", "1 = 离太阳最近：最先被询问并最先获得工作。"],
+  ["Slow = thorough, fast = quick answers. Shown as orbit speed.", "Langsam = gründlich, schnell = rasche Antworten. Wird als Umlaufgeschwindigkeit gezeigt.", "Lento = minucioso, rápido = respuestas rápidas. Se muestra como velocidad de órbita.", "Lent = approfondi, rapide = réponses rapides. Affiché comme vitesse d’orbite.", "Lento = accurato, veloce = risposte rapide. Mostrato come velocità orbitale.", "Lento = minucioso, rápido = respostas rápidas. Mostrado como velocidade orbital.", "Медленно = тщательно, быстро = быстрые ответы. Показано как скорость орбиты.", "慢 = 细致，快 = 回答迅速。以轨道速度显示。"],
+  ["Colour", "Farbe", "Color", "Couleur", "Colore", "Cor", "Цвет", "颜色"],
+  ["Drag to rotate · scroll to zoom · drag a planet in or out to change its priority · click the sun for settings", "Ziehen zum Drehen · Scrollen zum Zoomen · Planet nach innen oder außen ziehen, um die Priorität zu ändern · Sonne anklicken für Einstellungen", "Arrastra para girar · desplaza para hacer zoom · arrastra un planeta hacia dentro o fuera para cambiar su prioridad · haz clic en el sol para los ajustes", "Glisser pour tourner · défiler pour zoomer · glisser une planète vers l’intérieur ou l’extérieur pour changer sa priorité · cliquer sur le soleil pour les paramètres", "Trascina per ruotare · scorri per ingrandire · trascina un pianeta verso dentro o fuori per cambiarne la priorità · clicca sul sole per le impostazioni", "Arraste para rodar · desloque para ampliar · arraste um planeta para dentro ou para fora para mudar a prioridade · clique no sol para as definições", "Перетаскивайте для вращения · прокрутка для масштаба · тяните планету ближе или дальше, чтобы изменить приоритет · нажмите на солнце для настроек", "拖动旋转 · 滚动缩放 · 向内或向外拖动行星以更改优先级 · 点击太阳打开设置"],
+  ["Not connected", "Nicht verbunden", "No conectado", "Non connecté", "Non connesso", "Não ligado", "Не подключено", "未连接"],
+  ["Local model", "Lokales Modell", "Modelo local", "Modèle local", "Modello locale", "Modelo local", "Локальная модель", "本地模型"],
+  ["Nothing is sent to a model yet. API keys will be added here when the connection is built, not before.", "Es wird noch nichts an ein Modell gesendet. API-Schlüssel kommen erst hierher, wenn die Verbindung gebaut ist.", "Todavía no se envía nada a ningún modelo. Las claves API se añadirán aquí cuando exista la conexión, no antes.", "Rien n’est encore envoyé à un modèle. Les clés API seront ajoutées ici quand la connexion sera créée, pas avant.", "Per ora non viene inviato nulla a un modello. Le chiavi API verranno aggiunte qui quando la connessione sarà pronta, non prima.", "Ainda não é enviado nada a nenhum modelo. As chaves de API serão adicionadas aqui quando a ligação estiver criada, não antes.", "Пока ничего не отправляется в модель. Ключи API появятся здесь, когда будет создано подключение, не раньше.", "目前不会向任何模型发送数据。连接建好后才会在此添加 API 密钥。"],
+  ["Voice (ElevenLabs)", "Stimme (ElevenLabs)", "Voz (ElevenLabs)", "Voix (ElevenLabs)", "Voce (ElevenLabs)", "Voz (ElevenLabs)", "Голос (ElevenLabs)", "语音 (ElevenLabs)"],
+  ["Optional. Opens in a new tab from the link button.", "Optional. Öffnet sich über die Link-Schaltfläche in einem neuen Tab.", "Opcional. Se abre en una pestaña nueva desde el botón de enlace.", "Facultatif. S’ouvre dans un nouvel onglet depuis le bouton de lien.", "Facoltativo. Si apre in una nuova scheda dal pulsante del link.", "Opcional. Abre num novo separador a partir do botão de ligação.", "Необязательно. Открывается в новой вкладке по кнопке со ссылкой.", "可选。通过链接按钮在新标签页中打开。"],
+  ["English (US)", "Englisch (USA)", "Inglés (EE. UU.)", "Anglais (États-Unis)", "Inglese (USA)", "Inglês (EUA)", "Английский (США)", "英语（美国）"],
+  ["English (UK)", "Englisch (UK)", "Inglés (Reino Unido)", "Anglais (Royaume-Uni)", "Inglese (Regno Unito)", "Inglês (Reino Unido)", "Английский (Великобритания)", "英语（英国）"],
+  ["Add agent", "Agent hinzufügen", "Añadir agente", "Ajouter un agent", "Aggiungi agente", "Adicionar agente", "Добавить агента", "添加代理"],
+  ["Describe what this agent does.", "Beschreibe, was dieser Agent tut.", "Describe qué hace este agente.", "Décrivez ce que fait cet agent.", "Descrivi cosa fa questo agente.", "Descreva o que este agente faz.", "Опишите, что делает этот агент.", "描述此代理的作用。"],
+  ["How this agent should behave (used when an LLM is connected)", "Wie sich dieser Agent verhalten soll (wird genutzt, sobald ein LLM verbunden ist)", "Cómo debe comportarse este agente (se usa cuando hay un LLM conectado)", "Comment cet agent doit se comporter (utilisé quand un LLM est connecté)", "Come deve comportarsi questo agente (usato quando è collegato un LLM)", "Como este agente deve comportar-se (usado quando um LLM está ligado)", "Как должен вести себя этот агент (используется при подключённой LLM)", "此代理应如何表现（连接 LLM 后使用）"],
+  ["Tell {0} what you need, e.g. \"Call the bank tomorrow at 10 for 20m\"", "Sag {0}, was du brauchst, z. B. „Morgen um 10 die Bank anrufen, 20 Min.“", "Dile a {0} lo que necesitas, p. ej. «Llamar al banco mañana a las 10 durante 20 min»", "Dites à {0} ce qu’il vous faut, p. ex. « Appeler la banque demain à 10 h pendant 20 min »", "Di’ a {0} cosa ti serve, ad es. «Chiamare la banca domani alle 10 per 20 min»", "Diga a {0} o que precisa, p. ex. «Ligar ao banco amanhã às 10 durante 20 min»", "Скажите {0}, что нужно, например: «Позвонить в банк завтра в 10 на 20 мин»", "告诉 {0} 你需要什么，例如“明天 10 点给银行打电话，20 分钟”"],
+  ["Task added: {0}", "Aufgabe hinzugefügt: {0}", "Tarea añadida: {0}", "Tâche ajoutée : {0}", "Attività aggiunta: {0}", "Tarefa adicionada: {0}", "Задача добавлена: {0}", "已添加任务：{0}"],
+  ["The {0} agent is not connected yet, so nothing was done.", "Der Agent „{0}“ ist noch nicht verbunden, daher wurde nichts getan.", "El agente {0} aún no está conectado, así que no se hizo nada.", "L’agent {0} n’est pas encore connecté, rien n’a donc été fait.", "L’agente {0} non è ancora connesso, quindi non è stato fatto nulla.", "O agente {0} ainda não está ligado, por isso nada foi feito.", "Агент «{0}» ещё не подключён, поэтому ничего не сделано.", "代理“{0}”尚未连接，因此未执行任何操作。"],
+  ["No agent is switched on for this.", "Dafür ist kein Agent eingeschaltet.", "No hay ningún agente activado para esto.", "Aucun agent n’est activé pour cela.", "Nessun agente è attivo per questo.", "Nenhum agente está ativado para isto.", "Для этого не включён ни один агент.", "没有为此启用任何代理。"],
+  ["agent", "Agent", "agente", "agent", "agente", "agente", "агент", "代理"],
+  ["Microphone permission was refused.", "Der Zugriff auf das Mikrofon wurde abgelehnt.", "Se rechazó el permiso del micrófono.", "L’accès au microphone a été refusé.", "Il permesso per il microfono è stato negato.", "A permissão do microfone foi recusada.", "Доступ к микрофону отклонён.", "麦克风权限被拒绝。"],
+  ["Voice input stopped: {0}", "Spracheingabe gestoppt: {0}", "La entrada de voz se detuvo: {0}", "Saisie vocale interrompue : {0}", "Input vocale interrotto: {0}", "Entrada de voz interrompida: {0}", "Голосовой ввод остановлен: {0}", "语音输入已停止：{0}"],
+  ["Note added", "Notiz hinzugefügt", "Nota añadida", "Note ajoutée", "Nota aggiunta", "Nota adicionada", "Заметка добавлена", "已添加笔记"],
+  ["Link looks valid.", "Der Link sieht gültig aus.", "El enlace parece válido.", "Le lien semble valide.", "Il link sembra valido.", "A ligação parece válida.", "Ссылка выглядит корректной.", "链接看起来有效。"],
+  ["Only https links on elevenlabs.io or elevenlabs.ai are accepted.", "Es werden nur https-Links auf elevenlabs.io oder elevenlabs.ai akzeptiert.", "Solo se aceptan enlaces https de elevenlabs.io o elevenlabs.ai.", "Seuls les liens https sur elevenlabs.io ou elevenlabs.ai sont acceptés.", "Sono accettati solo link https su elevenlabs.io o elevenlabs.ai.", "Apenas são aceites ligações https em elevenlabs.io ou elevenlabs.ai.", "Принимаются только https-ссылки на elevenlabs.io или elevenlabs.ai.", "仅接受 elevenlabs.io 或 elevenlabs.ai 上的 https 链接。"],
+  ["Voice dictation is not available in this browser. Typing and your ElevenLabs link still work.", "Diktieren per Sprache ist in diesem Browser nicht verfügbar. Tippen und dein ElevenLabs-Link funktionieren weiterhin.", "El dictado por voz no está disponible en este navegador. Escribir y tu enlace de ElevenLabs siguen funcionando.", "La dictée vocale n’est pas disponible dans ce navigateur. La saisie au clavier et votre lien ElevenLabs fonctionnent toujours.", "La dettatura vocale non è disponibile in questo browser. La digitazione e il tuo link ElevenLabs funzionano ancora.", "O ditado por voz não está disponível neste navegador. Escrever e a sua ligação ElevenLabs continuam a funcionar.", "Голосовой ввод недоступен в этом браузере. Набор текста и ваша ссылка ElevenLabs по-прежнему работают.", "此浏览器不支持语音听写。仍可键入文字并使用你的 ElevenLabs 链接。"],
+  ["Previous day", "Vorheriger Tag", "Día anterior", "Jour précédent", "Giorno precedente", "Dia anterior", "Предыдущий день", "前一天"],
+  ["Next day", "Nächster Tag", "Día siguiente", "Jour suivant", "Giorno successivo", "Dia seguinte", "Следующий день", "后一天"],
+  ["Previous week", "Vorherige Woche", "Semana anterior", "Semaine précédente", "Settimana precedente", "Semana anterior", "Предыдущая неделя", "上一周"],
+  ["Previous month", "Vorheriger Monat", "Mes anterior", "Mois précédent", "Mese precedente", "Mês anterior", "Предыдущий месяц", "上个月"],
+  ["Next month", "Nächster Monat", "Mes siguiente", "Mois suivant", "Mese successivo", "Mês seguinte", "Следующий месяц", "下个月"],
+  ["Previous year", "Vorheriges Jahr", "Año anterior", "Année précédente", "Anno precedente", "Ano anterior", "Предыдущий год", "上一年"],
+  ["Next year", "Nächstes Jahr", "Año siguiente", "Année suivante", "Anno successivo", "Ano seguinte", "Следующий год", "下一年"],
+  ["Calendar view", "Kalenderansicht", "Vista del calendario", "Vue du calendrier", "Vista del calendario", "Vista do calendário", "Вид календаря", "日历视图"],
+  ["Tasks with a time show here automatically. Planning is only for today.", "Aufgaben mit Uhrzeit erscheinen hier automatisch. Geplant wird nur für heute.", "Las tareas con hora aparecen aquí automáticamente. La planificación es solo para hoy.", "Les tâches avec une heure apparaissent ici automatiquement. La planification ne concerne qu’aujourd’hui.", "Le attività con orario compaiono qui automaticamente. La pianificazione vale solo per oggi.", "As tarefas com hora aparecem aqui automaticamente. O planeamento é só para hoje.", "Задачи со временем появляются здесь автоматически. Планирование — только на сегодня.", "带时间的任务会自动显示在这里。规划仅适用于今天。"],
+  ["Proposed plan (nothing has changed yet)", "Vorgeschlagener Plan (noch nichts geändert)", "Plan propuesto (aún no ha cambiado nada)", "Plan proposé (rien n’a encore changé)", "Piano proposto (non è ancora cambiato nulla)", "Plano proposto (ainda nada mudou)", "Предлагаемый план (пока ничего не изменено)", "建议的计划（尚未更改任何内容）"],
+  ["Accept", "Übernehmen", "Aceptar", "Accepter", "Accetta", "Aceitar", "Принять", "接受"],
+  ["Keep current plan", "Aktuellen Plan behalten", "Mantener el plan actual", "Garder le plan actuel", "Mantieni il piano attuale", "Manter o plano atual", "Оставить текущий план", "保留当前计划"],
+  ["No changes needed", "Keine Änderungen nötig", "No hacen falta cambios", "Aucun changement nécessaire", "Nessuna modifica necessaria", "Não são necessárias alterações", "Изменения не нужны", "无需更改"],
+  ["Deleted task", "Gelöschte Aufgabe", "Tarea eliminada", "Tâche supprimée", "Attività eliminata", "Tarefa eliminada", "Удалённая задача", "已删除的任务"],
+  ["Add \"{0}\" at {1}", "„{0}“ um {1} hinzufügen", "Añadir «{0}» a las {1}", "Ajouter « {0} » à {1}", "Aggiungi «{0}» alle {1}", "Adicionar «{0}» às {1}", "Добавить «{0}» на {1}", "在 {1} 添加“{0}”"],
+  ["Move \"{0}\": {1} → {2}", "„{0}“ verschieben: {1} → {2}", "Mover «{0}»: {1} → {2}", "Déplacer « {0} » : {1} → {2}", "Sposta «{0}»: {1} → {2}", "Mover «{0}»: {1} → {2}", "Перенести «{0}»: {1} → {2}", "移动“{0}”：{1} → {2}"],
+  ["Take \"{0}\" off today", "„{0}“ von heute entfernen", "Quitar «{0}» de hoy", "Retirer « {0} » d’aujourd’hui", "Togli «{0}» da oggi", "Retirar «{0}» de hoje", "Убрать «{0}» с сегодняшнего дня", "将“{0}”从今天移除"],
+  ["\"{0}\" is done, so its time is freed", "„{0}“ ist erledigt, die Zeit wird frei", "«{0}» está hecha, así que su tiempo queda libre", "« {0} » est terminée, son créneau est libéré", "«{0}» è completata, quindi il suo tempo si libera", "«{0}» está concluída, por isso o seu tempo fica livre", "«{0}» выполнена, её время освобождается", "“{0}”已完成，其时间被释放"],
+  ["No room today for \"{0}\"", "Heute ist kein Platz für „{0}“", "Hoy no hay hueco para «{0}»", "Pas de place aujourd’hui pour « {0} »", "Oggi non c’è spazio per «{0}»", "Hoje não há espaço para «{0}»", "Сегодня нет места для «{0}»", "今天没有空档安排“{0}”"],
+  ["Time is up but not ticked off: {0}. Tick it if done, or re-plan.", "Die Zeit ist um, aber nicht abgehakt: {0}. Hake es ab, wenn es erledigt ist, oder plane neu.", "Se acabó el tiempo pero no está marcada: {0}. Márcala si está hecha o replanifica.", "Le temps est écoulé mais ce n’est pas coché : {0}. Cochez si c’est fait, ou replanifiez.", "Il tempo è scaduto ma non è spuntata: {0}. Spuntala se fatta, oppure ripianifica.", "O tempo acabou mas não está assinalada: {0}. Assinale se estiver feita ou replaneie.", "Время вышло, но не отмечено: {0}. Отметьте, если выполнено, или перепланируйте.", "时间已到但未勾选：{0}。完成请勾选，或重新规划。"],
+  ["+{#0} more", "+{#0} weitere", "+{#0} más", "+{#0} de plus", "+{#0} altri", "+{#0} mais", "Ещё +{#0}", "另外 +{#0}"],
+  ["Sample inbox. No real email account is connected yet.", "Beispiel-Posteingang. Es ist noch kein echtes E-Mail-Konto verbunden.", "Bandeja de ejemplo. Aún no hay ninguna cuenta de correo real conectada.", "Boîte de réception d’exemple. Aucun vrai compte e-mail n’est encore connecté.", "Posta in arrivo di esempio. Nessun vero account email è ancora collegato.", "Caixa de entrada de exemplo. Ainda não há nenhuma conta de email real ligada.", "Пример входящих. Настоящая почтовая учётная запись ещё не подключена.", "示例收件箱。尚未连接真实的邮箱账户。"],
+  ["Sample mode: sending only saves the message in Sent inside this app.", "Beispielmodus: Beim Senden wird die Nachricht nur in „Gesendet“ in dieser App gespeichert.", "Modo de ejemplo: al enviar, el mensaje solo se guarda en Enviados dentro de esta app.", "Mode exemple : l’envoi enregistre seulement le message dans Envoyés, dans cette appli.", "Modalità di esempio: l’invio salva il messaggio solo in Inviata, dentro questa app.", "Modo de exemplo: ao enviar, a mensagem só é guardada em Enviados dentro desta app.", "Демо-режим: при отправке сообщение лишь сохраняется в «Отправленных» внутри этого приложения.", "示例模式：发送仅会把邮件保存到本应用的“已发送”中。"],
+  ["Star", "Markieren", "Destacar", "Marquer", "Aggiungi stella", "Marcar", "В избранное", "加星标"],
+  ["Add a recipient first.", "Füge zuerst einen Empfänger hinzu.", "Añade primero un destinatario.", "Ajoutez d’abord un destinataire.", "Aggiungi prima un destinatario.", "Adicione primeiro um destinatário.", "Сначала добавьте получателя.", "请先添加收件人。"],
+  ["Archive (e)", "Archivieren (e)", "Archivar (e)", "Archiver (e)", "Archivia (e)", "Arquivar (e)", "В архив (e)", "归档 (e)"],
+  ["Delete (#)", "Löschen (#)", "Eliminar (#)", "Supprimer (#)", "Elimina (#)", "Eliminar (#)", "Удалить (#)", "删除 (#)"],
+  ["Mark unread (u)", "Als ungelesen markieren (u)", "Marcar como no leído (u)", "Marquer comme non lu (u)", "Segna come non letto (u)", "Marcar como não lido (u)", "Отметить непрочитанным (u)", "标为未读 (u)"],
+  ["Moved to trash", "In den Papierkorb verschoben", "Movido a la papelera", "Déplacé dans la corbeille", "Spostato nel cestino", "Movido para o lixo", "Перемещено в корзину", "已移到垃圾箱"],
+  ["Task added", "Aufgabe hinzugefügt", "Tarea añadida", "Tâche ajoutée", "Attività aggiunta", "Tarefa adicionada", "Задача добавлена", "已添加任务"],
+  ["Saved as a note", "Als Notiz gespeichert", "Guardado como nota", "Enregistré comme note", "Salvato come nota", "Guardado como nota", "Сохранено как заметка", "已保存为笔记"],
+  ["Saved to Sent (sample mode)", "In „Gesendet“ gespeichert (Beispielmodus)", "Guardado en Enviados (modo de ejemplo)", "Enregistré dans Envoyés (mode exemple)", "Salvato in Inviata (modalità di esempio)", "Guardado em Enviados (modo de exemplo)", "Сохранено в «Отправленных» (демо-режим)", "已保存到“已发送”（示例模式）"],
+  ["Snoozed until Monday", "Zurückgestellt bis Montag", "Pospuesto hasta el lunes", "Reporté jusqu’à lundi", "Posticipato a lunedì", "Adiado até segunda-feira", "Отложено до понедельника", "已推迟到周一"],
+  ["Snoozed until tomorrow", "Zurückgestellt bis morgen", "Pospuesto hasta mañana", "Reporté jusqu’à demain", "Posticipato a domani", "Adiado até amanhã", "Отложено до завтра", "已推迟到明天"],
+  ["Write your message…", "Schreibe deine Nachricht …", "Escribe tu mensaje…", "Écrivez votre message…", "Scrivi il tuo messaggio…", "Escreva a sua mensagem…", "Напишите сообщение…", "写下你的邮件…"],
+  ["For today", "Für heute", "Para hoy", "Pour aujourd’hui", "Per oggi", "Para hoje", "На сегодня", "今天"],
+  ["For tomorrow", "Für morgen", "Para mañana", "Pour demain", "Per domani", "Para amanhã", "На завтра", "明天"],
+  ["Tomorrow 08:00", "Morgen 08:00", "Mañana 08:00", "Demain 08:00", "Domani 08:00", "Amanhã 08:00", "Завтра 08:00", "明天 08:00"],
+  ["Next Monday 08:00", "Nächsten Montag 08:00", "Próximo lunes 08:00", "Lundi prochain 08:00", "Lunedì prossimo 08:00", "Próxima segunda-feira 08:00", "Следующий понедельник 08:00", "下周一 08:00"],
+  ["Trash: deleted notes from the last 30 days", "Papierkorb: gelöschte Notizen der letzten 30 Tage", "Papelera: notas eliminadas en los últimos 30 días", "Corbeille : notes supprimées ces 30 derniers jours", "Cestino: note eliminate negli ultimi 30 giorni", "Lixo: notas eliminadas nos últimos 30 dias", "Корзина: заметки, удалённые за последние 30 дней", "废纸篓：最近 30 天删除的笔记"],
+  ["red", "Rot", "Rojo", "Rouge", "Rosso", "Vermelho", "Красный", "红色"],
+  ["orange", "Orange", "Naranja", "Orange", "Arancione", "Laranja", "Оранжевый", "橙色"],
+  ["yellow", "Gelb", "Amarillo", "Jaune", "Giallo", "Amarelo", "Жёлтый", "黄色"],
+  ["green", "Grün", "Verde", "Vert", "Verde", "Verde", "Зелёный", "绿色"],
+  ["teal", "Türkis", "Turquesa", "Turquoise", "Turchese", "Turquesa", "Бирюзовый", "青色"],
+  ["blue", "Blau", "Azul", "Bleu", "Blu", "Azul", "Синий", "蓝色"],
+  ["purple", "Lila", "Morado", "Violet", "Viola", "Roxo", "Фиолетовый", "紫色"],
+  ["Plain text", "Reiner Text", "Texto sin formato", "Texte brut", "Testo semplice", "Texto simples", "Обычный текст", "纯文本"],
+  ["Move to trash", "In den Papierkorb", "Mover a la papelera", "Mettre à la corbeille", "Sposta nel cestino", "Mover para o lixo", "В корзину", "移到废纸篓"],
+  ["Back to notes", "Zurück zu den Notizen", "Volver a las notas", "Retour aux notes", "Torna alle note", "Voltar às notas", "Назад к заметкам", "返回笔记"],
+  ["{#0} completed", "{#0} erledigt", "{#0} completadas", "{#0} terminées", "{#0} completate", "{#0} concluídas", "Выполнено: {#0}", "已完成 {#0} 项"],
+  ["{#0} tasks", "{#0} Aufgaben", "{#0} tareas", "{#0} tâches", "{#0} attività", "{#0} tarefas", "Задач: {#0}", "{#0} 个任务"],
+  ["{#0} task completed", "{#0} Aufgabe erledigt", "{#0} tarea completada", "{#0} tâche terminée", "{#0} attività completata", "{#0} tarefa concluída", "Выполнена {#0} задача", "已完成 {#0} 个任务"],
+  ["{#0} tasks completed", "{#0} Aufgaben erledigt", "{#0} tareas completadas", "{#0} tâches terminées", "{#0} attività completate", "{#0} tarefas concluídas", "Выполнено задач: {#0}", "已完成 {#0} 个任务"],
+  ["Complete", "Erledigen", "Completar", "Terminer", "Completa", "Concluir", "Выполнить", "完成"],
+  ["Mark as not done", "Als nicht erledigt markieren", "Marcar como no hecha", "Marquer comme non terminée", "Segna come non completata", "Marcar como não concluída", "Отметить невыполненной", "标为未完成"],
+  ["Does not repeat", "Wiederholt sich nicht", "No se repite", "Ne se répète pas", "Non si ripete", "Não se repete", "Не повторяется", "不重复"],
+  ["Every day", "Jeden Tag", "Cada día", "Tous les jours", "Ogni giorno", "Todos os dias", "Каждый день", "每天"],
+  ["Every weekday", "Jeden Werktag", "Cada día laborable", "Chaque jour ouvré", "Ogni giorno feriale", "Todos os dias úteis", "Каждый будний день", "每个工作日"],
+  ["Every week", "Jede Woche", "Cada semana", "Chaque semaine", "Ogni settimana", "Todas as semanas", "Каждую неделю", "每周"],
+  ["Every month", "Jeden Monat", "Cada mes", "Chaque mois", "Ogni mese", "Todos os meses", "Каждый месяц", "每月"],
+  ["Every year", "Jedes Jahr", "Cada año", "Chaque année", "Ogni anno", "Todos os anos", "Каждый год", "每年"],
+  ["every day", "jeden Tag", "cada día", "tous les jours", "ogni giorno", "todos os dias", "каждый день", "每天"],
+  ["every weekday", "jeden Werktag", "cada día laborable", "chaque jour ouvré", "ogni giorno feriale", "todos os dias úteis", "каждый будний день", "每个工作日"],
+  ["every week", "jede Woche", "cada semana", "chaque semaine", "ogni settimana", "todas as semanas", "каждую неделю", "每周"],
+  ["every month", "jeden Monat", "cada mes", "chaque mois", "ogni mese", "todos os meses", "каждый месяц", "每月"],
+  ["every year", "jedes Jahr", "cada año", "chaque année", "ogni anno", "todos os anos", "каждый год", "每年"],
+  ["every {#0} days", "alle {#0} Tage", "cada {#0} días", "tous les {#0} jours", "ogni {#0} giorni", "a cada {#0} dias", "каждые {#0} дн.", "每 {#0} 天"],
+  ["every {#0} weeks", "alle {#0} Wochen", "cada {#0} semanas", "toutes les {#0} semaines", "ogni {#0} settimane", "a cada {#0} semanas", "каждые {#0} нед.", "每 {#0} 周"],
+  ["every {#0} months", "alle {#0} Monate", "cada {#0} meses", "tous les {#0} mois", "ogni {#0} mesi", "a cada {#0} meses", "каждые {#0} мес.", "每 {#0} 个月"],
+  ["every {#0} years", "alle {#0} Jahre", "cada {#0} años", "tous les {#0} ans", "ogni {#0} anni", "a cada {#0} anos", "каждые {#0} г.", "每 {#0} 年"],
+  ["every {0}", "jeden {0}", "cada {0}", "chaque {0}", "ogni {0}", "cada {0}", "каждый {0}", "每{0}"],
+  ["Repeats {0}. Shows on the Calendar on each of those days.", "Wiederholt sich {0}. Erscheint an jedem dieser Tage im Kalender.", "Se repite {0}. Aparece en el calendario cada uno de esos días.", "Se répète {0}. Apparaît dans le calendrier chacun de ces jours.", "Si ripete {0}. Compare nel calendario in ognuno di quei giorni.", "Repete-se {0}. Aparece no calendário em cada um desses dias.", "Повторяется: {0}. Показывается в календаре в каждый из этих дней.", "重复：{0}。在这些日子里都会显示在日历上。"],
+  ["On the Calendar: {0}", "Im Kalender: {0}", "En el calendario: {0}", "Dans le calendrier : {0}", "Nel calendario: {0}", "No calendário: {0}", "В календаре: {0}", "日历上：{0}"],
+  ["No time set: the Calendar plans this task into a free slot, using this duration.", "Keine Uhrzeit festgelegt: Der Kalender plant diese Aufgabe mit dieser Dauer in einen freien Zeitraum.", "Sin hora: el calendario coloca esta tarea en un hueco libre usando esta duración.", "Aucune heure définie : le calendrier place cette tâche dans un créneau libre, avec cette durée.", "Nessun orario: il calendario inserisce questa attività in uno spazio libero, con questa durata.", "Sem hora definida: o calendário coloca esta tarefa num intervalo livre, com esta duração.", "Время не задано: календарь поставит задачу в свободный слот с этой длительностью.", "未设置时间：日历会按此时长把任务安排到空闲时段。"],
+  ["Priority {#0}", "Priorität {#0}", "Prioridad {#0}", "Priorité {#0}", "Priorità {#0}", "Prioridade {#0}", "Приоритет {#0}", "优先级 {#0}"],
+  ["Sub-tasks", "Unteraufgaben", "Subtareas", "Sous-tâches", "Sottoattività", "Subtarefas", "Подзадачи", "子任务"],
+  ["Comments", "Kommentare", "Comentarios", "Commentaires", "Commenti", "Comentários", "Комментарии", "评论"],
+  ["Duration (minutes)", "Dauer (Minuten)", "Duración (minutos)", "Durée (minutes)", "Durata (minuti)", "Duração (minutos)", "Длительность (минуты)", "时长（分钟）"],
+  ["Next: {0}", "Nächstes: {0}", "Siguiente: {0}", "Prochaine : {0}", "Prossima: {0}", "Próxima: {0}", "Следующая: {0}", "下一次：{0}"],
+  ["Added \"{0}\"", "„{0}“ hinzugefügt", "Se añadió «{0}»", "« {0} » ajouté", "«{0}» aggiunta", "«{0}» adicionada", "Добавлено: «{0}»", "已添加“{0}”"],
+  ["Rescheduled to today", "Auf heute verschoben", "Reprogramado para hoy", "Reporté à aujourd’hui", "Riprogrammato per oggi", "Reagendado para hoje", "Перенесено на сегодня", "已改期到今天"],
+  ["Earlier", "Früher", "Antes", "Plus tôt", "Prima", "Anteriores", "Ранее", "更早"],
+  ["Next 7 days", "Nächste 7 Tage", "Próximos 7 días", "7 prochains jours", "Prossimi 7 giorni", "Próximos 7 dias", "Следующие 7 дней", "未来 7 天"],
+  ["No date", "Kein Datum", "Sin fecha", "Sans date", "Senza data", "Sem data", "Без даты", "无日期"],
+  ["List", "Liste", "Lista", "Liste", "Elenco", "Lista", "Список", "列表"],
+  ["Board", "Board", "Tablero", "Tableau", "Bacheca", "Quadro", "Доска", "看板"],
+  ["Expand", "Ausklappen", "Expandir", "Développer", "Espandi", "Expandir", "Развернуть", "展开"],
+  ["Collapse", "Einklappen", "Contraer", "Réduire", "Comprimi", "Recolher", "Свернуть", "收起"],
+  ["Add to favorites", "Zu Favoriten hinzufügen", "Añadir a favoritos", "Ajouter aux favoris", "Aggiungi ai preferiti", "Adicionar aos favoritos", "Добавить в избранное", "加入收藏"],
+  ["Remove from favorites", "Aus Favoriten entfernen", "Quitar de favoritos", "Retirer des favoris", "Rimuovi dai preferiti", "Remover dos favoritos", "Убрать из избранного", "从收藏中移除"],
+  ["Delete label", "Label löschen", "Eliminar etiqueta", "Supprimer l’étiquette", "Elimina etichetta", "Eliminar etiqueta", "Удалить метку", "删除标签"],
+  ["Delete project", "Projekt löschen", "Eliminar proyecto", "Supprimer le projet", "Elimina progetto", "Eliminar projeto", "Удалить проект", "删除项目"],
+  ["Delete section", "Abschnitt löschen", "Eliminar sección", "Supprimer la section", "Elimina sezione", "Eliminar secção", "Удалить раздел", "删除分区"],
+  ["Label colour", "Labelfarbe", "Color de la etiqueta", "Couleur de l’étiquette", "Colore dell’etichetta", "Cor da etiqueta", "Цвет метки", "标签颜色"],
+  ["Label name", "Labelname", "Nombre de la etiqueta", "Nom de l’étiquette", "Nome dell’etichetta", "Nome da etiqueta", "Название метки", "标签名称"],
+  ["Name this section", "Diesem Abschnitt einen Namen geben", "Pon nombre a esta sección", "Nommer cette section", "Dai un nome a questa sezione", "Dê um nome a esta secção", "Назовите этот раздел", "为此分区命名"],
+  ["Project name", "Projektname", "Nombre del proyecto", "Nom du projet", "Nome del progetto", "Nome do projeto", "Название проекта", "项目名称"],
+  ["Project removed. Its tasks are kept, without a project.", "Projekt entfernt. Seine Aufgaben bleiben ohne Projekt erhalten.", "Proyecto eliminado. Sus tareas se conservan, sin proyecto.", "Projet supprimé. Ses tâches sont conservées, sans projet.", "Progetto rimosso. Le sue attività restano, senza progetto.", "Projeto removido. As suas tarefas são mantidas, sem projeto.", "Проект удалён. Его задачи сохранены, без проекта.", "项目已删除。其任务予以保留，但不再属于任何项目。"],
+  ["Type a label, press Enter", "Label eingeben, Enter drücken", "Escribe una etiqueta y pulsa Intro", "Saisissez une étiquette, appuyez sur Entrée", "Scrivi un’etichetta e premi Invio", "Escreva uma etiqueta e prima Enter", "Введите метку и нажмите Enter", "输入标签，按回车"],
+  ["Track", "Tracker", "Seguimiento", "Suivi", "Monitoraggio", "Monitorização", "Трекер", "追踪"],
+  ["Time since", "Zeit seit", "Tiempo desde", "Temps écoulé depuis", "Tempo da", "Tempo desde", "Время с момента", "已过去时间"],
+  ["Routines", "Routinen", "Rutinas", "Routines", "Routine", "Rotinas", "Привычки", "日常习惯"],
+  ["Measurements", "Messwerte", "Mediciones", "Mesures", "Misurazioni", "Medições", "Измерения", "测量"],
+  ["Nothing yet. Add one to count the time since something, like quitting smoking.", "Noch nichts. Füge etwas hinzu, um die Zeit seit einem Ereignis zu zählen, z. B. seit dem Rauchstopp.", "Aún nada. Añade uno para contar el tiempo desde algo, como dejar de fumar.", "Rien pour l’instant. Ajoutez-en un pour compter le temps depuis un événement, par exemple l’arrêt du tabac.", "Ancora niente. Aggiungine uno per contare il tempo da qualcosa, come aver smesso di fumare.", "Ainda nada. Adicione um para contar o tempo desde algo, como deixar de fumar.", "Пока пусто. Добавьте, чтобы отсчитывать время с какого-то момента, например с отказа от курения.", "还没有内容。添加一个来计算距离某件事的时间，例如戒烟。"],
+  ["Nothing yet. Add a routine, like meditation 7 times a week, and tap + each time.", "Noch nichts. Füge eine Routine hinzu, z. B. 7-mal pro Woche meditieren, und tippe jedes Mal auf +.", "Aún nada. Añade una rutina, como meditar 7 veces por semana, y toca + cada vez.", "Rien pour l’instant. Ajoutez une routine, par exemple méditer 7 fois par semaine, et touchez + à chaque fois.", "Ancora niente. Aggiungi una routine, come meditare 7 volte a settimana, e tocca + ogni volta.", "Ainda nada. Adicione uma rotina, como meditar 7 vezes por semana, e toque em + de cada vez.", "Пока пусто. Добавьте привычку, например медитацию 7 раз в неделю, и нажимайте + каждый раз.", "还没有内容。添加一个习惯，例如每周冥想 7 次，每次点 +。"],
+  ["Nothing yet. Log things like weight or calories and open them as a graph.", "Noch nichts. Erfasse z. B. Gewicht oder Kalorien und öffne sie als Diagramm.", "Aún nada. Registra cosas como el peso o las calorías y ábrelas como gráfico.", "Rien pour l’instant. Enregistrez par exemple le poids ou les calories et ouvrez-les sous forme de graphique.", "Ancora niente. Registra cose come peso o calorie e aprile come grafico.", "Ainda nada. Registe coisas como peso ou calorias e abra-as como gráfico.", "Пока пусто. Записывайте, например, вес или калории и открывайте их в виде графика.", "还没有内容。记录体重或卡路里等数据，并以图表查看。"],
+  ["What do you want to track?", "Was möchtest du verfolgen?", "¿Qué quieres seguir?", "Que voulez-vous suivre ?", "Cosa vuoi monitorare?", "O que quer acompanhar?", "Что вы хотите отслеживать?", "你想追踪什么？"],
+  ["How long since something, e.g. quitting smoking", "Wie lange etwas her ist, z. B. der Rauchstopp", "Cuánto tiempo hace de algo, p. ej. dejar de fumar", "Depuis combien de temps, p. ex. l’arrêt du tabac", "Da quanto tempo è successo qualcosa, ad es. smettere di fumare", "Há quanto tempo algo aconteceu, p. ex. deixar de fumar", "Сколько прошло с момента, например с отказа от курения", "距离某件事过去了多久，例如戒烟"],
+  ["Routine", "Routine", "Rutina", "Routine", "Routine", "Rotina", "Привычка", "习惯"],
+  ["Count habits, e.g. meditation 0/7 per week", "Gewohnheiten zählen, z. B. Meditation 0/7 pro Woche", "Cuenta hábitos, p. ej. meditación 0/7 por semana", "Comptez des habitudes, p. ex. méditation 0/7 par semaine", "Conta le abitudini, ad es. meditazione 0/7 a settimana", "Conte hábitos, p. ex. meditação 0/7 por semana", "Считайте привычки, например медитация 0/7 в неделю", "统计习惯，例如每周冥想 0/7 次"],
+  ["Measurement", "Messwert", "Medición", "Mesure", "Misurazione", "Medição", "Измерение", "测量"],
+  ["Log numbers over time, e.g. weight or calories", "Zahlen über die Zeit erfassen, z. B. Gewicht oder Kalorien", "Registra números a lo largo del tiempo, p. ej. peso o calorías", "Enregistrez des chiffres dans le temps, p. ex. poids ou calories", "Registra numeri nel tempo, ad es. peso o calorie", "Registe números ao longo do tempo, p. ex. peso ou calorias", "Записывайте числа во времени, например вес или калории", "随时间记录数值，例如体重或卡路里"],
+  ["New timer", "Neuer Timer", "Nuevo temporizador", "Nouveau minuteur", "Nuovo timer", "Novo temporizador", "Новый таймер", "新建计时器"],
+  ["Edit timer", "Timer bearbeiten", "Editar temporizador", "Modifier le minuteur", "Modifica timer", "Editar temporizador", "Изменить таймер", "编辑计时器"],
+  ["New routine", "Neue Routine", "Nueva rutina", "Nouvelle routine", "Nuova routine", "Nova rotina", "Новая привычка", "新建习惯"],
+  ["Edit routine", "Routine bearbeiten", "Editar rutina", "Modifier la routine", "Modifica routine", "Editar rotina", "Изменить привычку", "编辑习惯"],
+  ["New measurement", "Neuer Messwert", "Nueva medición", "Nouvelle mesure", "Nuova misurazione", "Nova medição", "Новое измерение", "新建测量"],
+  ["Edit measurement", "Messwert bearbeiten", "Editar medición", "Modifier la mesure", "Modifica misurazione", "Editar medição", "Изменить измерение", "编辑测量"],
+  ["Start date and time", "Startdatum und -uhrzeit", "Fecha y hora de inicio", "Date et heure de début", "Data e ora di inizio", "Data e hora de início", "Дата и время начала", "开始日期和时间"],
+  ["Since", "Seit", "Desde", "Depuis", "Dal", "Desde", "С", "自"],
+  ["Best", "Bestwert", "Mejor", "Record", "Record", "Melhor", "Рекорд", "最佳"],
+  ["· Resets", "· Zurücksetzungen", "· Reinicios", "· Réinitialisations", "· Azzeramenti", "· Reinícios", "· Сбросов", "· 重置次数"],
+  ["Reset now", "Jetzt zurücksetzen", "Reiniciar ahora", "Réinitialiser maintenant", "Azzera ora", "Repor agora", "Сбросить сейчас", "立即重置"],
+  ["Timer reset.", "Timer zurückgesetzt.", "Temporizador reiniciado.", "Minuteur réinitialisé.", "Timer azzerato.", "Temporizador reposto.", "Таймер сброшен.", "计时器已重置。"],
+  ["this week", "diese Woche", "esta semana", "cette semaine", "questa settimana", "esta semana", "на этой неделе", "本周"],
+  ["this month", "diesen Monat", "este mes", "ce mois-ci", "questo mese", "este mês", "в этом месяце", "本月"],
+  ["per day", "pro Tag", "por día", "par jour", "al giorno", "por dia", "в день", "每天"],
+  ["per week", "pro Woche", "por semana", "par semaine", "a settimana", "por semana", "в неделю", "每周"],
+  ["per month", "pro Monat", "por mes", "par mois", "al mese", "por mês", "в месяц", "每月"],
+  ["Goal", "Ziel", "Objetivo", "Objectif", "Obiettivo", "Objetivo", "Цель", "目标"],
+  ["Goal {0}", "Ziel {0}", "Objetivo {0}", "Objectif {0}", "Obiettivo {0}", "Objetivo {0}", "Цель {0}", "目标 {0}"],
+  ["Goal line", "Ziellinie", "Línea de objetivo", "Ligne d’objectif", "Linea obiettivo", "Linha de objetivo", "Линия цели", "目标线"],
+  ["How often", "Wie oft", "Con qué frecuencia", "Fréquence", "Con che frequenza", "Com que frequência", "Как часто", "频率"],
+  ["Remove the last tick", "Letzten Strich entfernen", "Quitar la última marca", "Retirer la dernière coche", "Rimuovi l’ultimo segno", "Remover a última marca", "Убрать последнюю отметку", "撤销上一次打卡"],
+  ["Add one", "Eins hinzufügen", "Añadir uno", "En ajouter un", "Aggiungine uno", "Adicionar um", "Добавить один", "加一次"],
+  ["Add one to {0}", "Eins zu {0} hinzufügen", "Añadir uno a {0}", "Ajouter un à {0}", "Aggiungine uno a {0}", "Adicionar um a {0}", "Добавить один к «{0}»", "为 {0} 加一次"],
+  ["Show graph", "Diagramm anzeigen", "Mostrar gráfico", "Afficher le graphique", "Mostra grafico", "Mostrar gráfico", "Показать график", "显示图表"],
+  ["Hide graph", "Diagramm ausblenden", "Ocultar gráfico", "Masquer le graphique", "Nascondi grafico", "Ocultar gráfico", "Скрыть график", "隐藏图表"],
+  ["Graph over time", "Diagramm im Zeitverlauf", "Gráfico en el tiempo", "Graphique dans le temps", "Grafico nel tempo", "Gráfico ao longo do tempo", "График по времени", "随时间变化的图表"],
+  ["Routine history", "Routine-Verlauf", "Historial de la rutina", "Historique de la routine", "Storico della routine", "Histórico da rotina", "История привычки", "习惯历史"],
+  ["Last 12 days. A green bar means the goal was reached.", "Letzte 12 Tage. Ein grüner Balken bedeutet: Ziel erreicht.", "Últimos 12 días. Una barra verde significa que se alcanzó el objetivo.", "12 derniers jours. Une barre verte signifie que l’objectif est atteint.", "Ultimi 12 giorni. Una barra verde significa obiettivo raggiunto.", "Últimos 12 dias. Uma barra verde significa que o objetivo foi atingido.", "Последние 12 дней. Зелёный столбец — цель достигнута.", "最近 12 天。绿色柱表示达成目标。"],
+  ["Last 12 weeks. A green bar means the goal was reached.", "Letzte 12 Wochen. Ein grüner Balken bedeutet: Ziel erreicht.", "Últimas 12 semanas. Una barra verde significa que se alcanzó el objetivo.", "12 dernières semaines. Une barre verte signifie que l’objectif est atteint.", "Ultime 12 settimane. Una barra verde significa obiettivo raggiunto.", "Últimas 12 semanas. Uma barra verde significa que o objetivo foi atingido.", "Последние 12 недель. Зелёный столбец — цель достигнута.", "最近 12 周。绿色柱表示达成目标。"],
+  ["Last 12 months. A green bar means the goal was reached.", "Letzte 12 Monate. Ein grüner Balken bedeutet: Ziel erreicht.", "Últimos 12 meses. Una barra verde significa que se alcanzó el objetivo.", "12 derniers mois. Une barre verte signifie que l’objectif est atteint.", "Ultimi 12 mesi. Una barra verde significa obiettivo raggiunto.", "Últimos 12 meses. Uma barra verde significa que o objetivo foi atingido.", "Последние 12 месяцев. Зелёный столбец — цель достигнута.", "最近 12 个月。绿色柱表示达成目标。"],
+  ["{0}: {#1} of {#2}", "{0}: {#1} von {#2}", "{0}: {#1} de {#2}", "{0} : {#1} sur {#2}", "{0}: {#1} su {#2}", "{0}: {#1} de {#2}", "{0}: {#1} из {#2}", "{0}：{#1} / {#2}"],
+  ["Add amount", "Menge hinzufügen", "Añadir cantidad", "Ajouter une quantité", "Aggiungi quantità", "Adicionar quantidade", "Добавить количество", "添加数量"],
+  ["Value", "Wert", "Valor", "Valeur", "Valore", "Valor", "Значение", "数值"],
+  ["Value for {0}", "Wert für {0}", "Valor de {0}", "Valeur pour {0}", "Valore per {0}", "Valor para {0}", "Значение для «{0}»", "{0} 的数值"],
+  ["Log", "Eintragen", "Registrar", "Enregistrer", "Registra", "Registar", "Записать", "记录"],
+  ["Date", "Datum", "Fecha", "Date", "Data", "Data", "Дата", "日期"],
+  ["Entries", "Einträge", "Entradas", "Entrées", "Voci", "Registos", "Записи", "记录列表"],
+  ["Delete entry", "Eintrag löschen", "Eliminar entrada", "Supprimer l’entrée", "Elimina voce", "Eliminar registo", "Удалить запись", "删除记录"],
+  ["No entries yet", "Noch keine Einträge", "Aún no hay entradas", "Pas encore d’entrées", "Ancora nessuna voce", "Ainda sem registos", "Записей пока нет", "暂无记录"],
+  ["No entries in this range yet.", "In diesem Zeitraum gibt es noch keine Einträge.", "Aún no hay entradas en este rango.", "Pas encore d’entrées sur cette période.", "Ancora nessuna voce in questo intervallo.", "Ainda sem registos neste intervalo.", "За этот период записей пока нет.", "此范围内暂无记录。"],
+  ["Latest {0}", "Zuletzt {0}", "Último {0}", "Dernier : {0}", "Ultimo {0}", "Último {0}", "Последнее: {0}", "最近：{0}"],
+  ["Last logged {0}", "Zuletzt erfasst {0}", "Último registro {0}", "Dernier relevé {0}", "Ultima registrazione {0}", "Último registo {0}", "Последняя запись: {0}", "上次记录：{0}"],
+  ["{0} vs {1}", "{0} gegenüber {1}", "{0} frente a {1}", "{0} par rapport au {1}", "{0} rispetto al {1}", "{0} em relação a {1}", "{0} по сравнению с {1}", "{0}，对比 {1}"],
+  ["Lowest {0}", "Niedrigster {0}", "Mínimo {0}", "Minimum {0}", "Minimo {0}", "Mínimo {0}", "Минимум {0}", "最低 {0}"],
+  ["Highest {0}", "Höchster {0}", "Máximo {0}", "Maximum {0}", "Massimo {0}", "Máximo {0}", "Максимум {0}", "最高 {0}"],
+  ["Average {0}", "Durchschnitt {0}", "Promedio {0}", "Moyenne {0}", "Media {0}", "Média {0}", "Среднее {0}", "平均 {0}"],
+  ["{#0} days", "{#0} Tage", "{#0} días", "{#0} jours", "{#0} giorni", "{#0} dias", "Дней: {#0}", "{#0} 天"],
+  ["{#0} day", "{#0} Tag", "{#0} día", "{#0} jour", "{#0} giorno", "{#0} dia", "{#0} день", "{#0} 天"],
+  ["7 days", "7 Tage", "7 días", "7 jours", "7 giorni", "7 dias", "7 дней", "7 天"],
+  ["30 days", "30 Tage", "30 días", "30 jours", "30 giorni", "30 dias", "30 дней", "30 天"],
+  ["90 days", "90 Tage", "90 días", "90 jours", "90 giorni", "90 dias", "90 дней", "90 天"],
+  ["1 year", "1 Jahr", "1 año", "1 an", "1 anno", "1 ano", "1 год", "1 年"],
+  ["All", "Alle", "Todo", "Tout", "Tutto", "Tudo", "Все", "全部"],
+  ["Unit", "Einheit", "Unidad", "Unité", "Unità", "Unidade", "Единица", "单位"],
+  ["Several entries in one day", "Mehrere Einträge an einem Tag", "Varias entradas en un día", "Plusieurs entrées dans une journée", "Più voci in un giorno", "Vários registos num dia", "Несколько записей за день", "同一天有多条记录时"],
+  ["Latest value of the day (weight)", "Letzter Wert des Tages (Gewicht)", "Último valor del día (peso)", "Dernière valeur du jour (poids)", "Ultimo valore del giorno (peso)", "Último valor do dia (peso)", "Последнее значение за день (вес)", "取当天最后一个值（体重）"],
+  ["Add up during the day (calories)", "Über den Tag addieren (Kalorien)", "Sumar durante el día (calorías)", "Additionner sur la journée (calories)", "Somma durante il giorno (calorie)", "Somar durante o dia (calorias)", "Суммировать за день (калории)", "当天累加（卡路里）"],
+  ["Weight", "Gewicht", "Peso", "Poids", "Peso", "Peso", "Вес", "体重"],
+  ["Calories", "Kalorien", "Calorías", "Calories", "Calorie", "Calorias", "Калории", "卡路里"],
+  ["Steps", "Schritte", "Pasos", "Pas", "Passi", "Passos", "Шаги", "步数"],
+  ["Water", "Wasser", "Agua", "Eau", "Acqua", "Água", "Вода", "饮水"],
+  ["Sleep", "Schlaf", "Sueño", "Sommeil", "Sonno", "Sono", "Сон", "睡眠"],
+  ["Body fat", "Körperfett", "Grasa corporal", "Masse grasse", "Massa grassa", "Gordura corporal", "Жир в организме", "体脂"],
+  ["kg, kcal…", "kg, kcal …", "kg, kcal…", "kg, kcal…", "kg, kcal…", "kg, kcal…", "кг, ккал…", "公斤、千卡…"],
+  ["Money in", "Einnahmen", "Ingresos", "Entrées d’argent", "Entrate", "Entradas", "Доходы", "收入"],
+  ["Money out", "Ausgaben", "Gastos", "Sorties d’argent", "Uscite", "Saídas", "Расходы", "支出"],
+  ["Add your salary or other income.", "Füge dein Gehalt oder andere Einnahmen hinzu.", "Añade tu sueldo u otros ingresos.", "Ajoutez votre salaire ou d’autres revenus.", "Aggiungi il tuo stipendio o altre entrate.", "Adicione o seu salário ou outros rendimentos.", "Добавьте зарплату или другие доходы.", "添加你的工资或其他收入。"],
+  ["Add rent, subscriptions, insurance…", "Füge Miete, Abos, Versicherungen … hinzu.", "Añade alquiler, suscripciones, seguros…", "Ajoutez loyer, abonnements, assurances…", "Aggiungi affitto, abbonamenti, assicurazioni…", "Adicione renda, subscrições, seguros…", "Добавьте аренду, подписки, страховки…", "添加房租、订阅、保险等…"],
+  ["Where it goes (per month)", "Wohin es geht (pro Monat)", "En qué se va (por mes)", "Où ça part (par mois)", "Dove va (al mese)", "Para onde vai (por mês)", "Куда уходит (в месяц)", "花在哪里（每月）"],
+  ["End balance", "Endsaldo", "Saldo final", "Solde final", "Saldo finale", "Saldo final", "Итоговый баланс", "期末余额"],
+  ["rest of month", "Rest des Monats", "resto del mes", "reste du mois", "resto del mese", "resto do mês", "остаток месяца", "本月剩余"],
+  ["Next 30 days", "Nächste 30 Tage", "Próximos 30 días", "30 prochains jours", "Prossimi 30 giorni", "Próximos 30 dias", "Следующие 30 дней", "未来 30 天"],
+  ["Nothing scheduled.", "Nichts geplant.", "Nada programado.", "Rien de prévu.", "Niente in programma.", "Nada agendado.", "Ничего не запланировано.", "没有安排。"],
+  ["Add income", "Einnahme hinzufügen", "Añadir ingreso", "Ajouter un revenu", "Aggiungi entrata", "Adicionar rendimento", "Добавить доход", "添加收入"],
+  ["Add outgoing", "Ausgabe hinzufügen", "Añadir gasto", "Ajouter une dépense", "Aggiungi uscita", "Adicionar despesa", "Добавить расход", "添加支出"],
+  ["Edit income", "Einnahme bearbeiten", "Editar ingreso", "Modifier le revenu", "Modifica entrata", "Editar rendimento", "Изменить доход", "编辑收入"],
+  ["Edit outgoing", "Ausgabe bearbeiten", "Editar gasto", "Modifier la dépense", "Modifica uscita", "Editar despesa", "Изменить расход", "编辑支出"],
+  ["Day of month", "Tag des Monats", "Día del mes", "Jour du mois", "Giorno del mese", "Dia do mês", "День месяца", "每月几号"],
+  ["Repeats", "Wiederholung", "Se repite", "Répétition", "Ripetizione", "Repetição", "Повтор", "重复"],
+  ["monthly", "monatlich", "mensual", "mensuel", "mensile", "mensal", "ежемесячно", "每月"],
+  ["yearly", "jährlich", "anual", "annuel", "annuale", "anual", "ежегодно", "每年"],
+  ["Balance drops below zero in {0}.", "Der Saldo fällt im {0} unter null.", "El saldo baja de cero en {0}.", "Le solde passe sous zéro en {0}.", "Il saldo scende sotto zero a {0}.", "O saldo fica abaixo de zero em {0}.", "Баланс уходит в минус в {0}.", "余额将在 {0} 降到零以下。"],
+  ["Updates", "Updates", "Actualizaciones", "Mises à jour", "Aggiornamenti", "Atualizações", "Обновления", "更新"],
+  ["Check for updates", "Nach Updates suchen", "Buscar actualizaciones", "Rechercher des mises à jour", "Cerca aggiornamenti", "Procurar atualizações", "Проверить обновления", "检查更新"],
+  ["Install update from file…", "Update aus Datei installieren …", "Instalar actualización desde un archivo…", "Installer une mise à jour depuis un fichier…", "Installa aggiornamento da file…", "Instalar atualização a partir de ficheiro…", "Установить обновление из файла…", "从文件安装更新…"],
+  ["Restart GRO now", "GRO jetzt neu starten", "Reiniciar GRO ahora", "Redémarrer GRO maintenant", "Riavvia GRO ora", "Reiniciar o GRO agora", "Перезапустить GRO сейчас", "立即重启 GRO"],
+  ["Save address", "Adresse speichern", "Guardar dirección", "Enregistrer l’adresse", "Salva indirizzo", "Guardar endereço", "Сохранить адрес", "保存地址"],
+  ["Saved.", "Gespeichert.", "Guardado.", "Enregistré.", "Salvato.", "Guardado.", "Сохранено.", "已保存。"],
+  ["The address must start with https://", "Die Adresse muss mit https:// beginnen.", "La dirección debe empezar por https://", "L’adresse doit commencer par https://", "L’indirizzo deve iniziare con https://", "O endereço tem de começar por https://", "Адрес должен начинаться с https://", "地址必须以 https:// 开头。"],
+  ["Update address (optional). GRO checks it when it starts and every 3 hours, and installs new versions by itself.", "Update-Adresse (optional). GRO prüft sie beim Start und alle 3 Stunden und installiert neue Versionen selbstständig.", "Dirección de actualización (opcional). GRO la consulta al iniciar y cada 3 horas, e instala las nuevas versiones por sí solo.", "Adresse de mise à jour (facultatif). GRO la consulte au démarrage et toutes les 3 heures, et installe seul les nouvelles versions.", "Indirizzo degli aggiornamenti (facoltativo). GRO lo controlla all’avvio e ogni 3 ore e installa da solo le nuove versioni.", "Endereço de atualização (opcional). O GRO consulta-o ao iniciar e a cada 3 horas e instala as novas versões sozinho.", "Адрес обновлений (необязательно). GRO проверяет его при запуске и каждые 3 часа и сам устанавливает новые версии.", "更新地址（可选）。GRO 会在启动时和每 3 小时检查一次，并自动安装新版本。"],
+  ["Updates are handled by the Windows app. You are using GRO in a web page, which always shows the newest published version.", "Updates übernimmt die Windows-App. Du nutzt GRO auf einer Webseite, die immer die neueste Version zeigt.", "Las actualizaciones las gestiona la app de Windows. Estás usando GRO en una página web, que siempre muestra la última versión.", "Les mises à jour sont gérées par l’appli Windows. Vous utilisez GRO dans une page web, qui affiche toujours la dernière version.", "Gli aggiornamenti sono gestiti dall’app per Windows. Stai usando GRO in una pagina web, che mostra sempre l’ultima versione.", "As atualizações são tratadas pela app do Windows. Está a usar o GRO numa página web, que mostra sempre a versão mais recente.", "Обновлениями занимается приложение для Windows. Вы используете GRO на веб-странице, где всегда показана последняя версия.", "更新由 Windows 应用负责。你正在网页中使用 GRO，它始终显示最新版本。"],
+  ["Updates keep all your data. With an update address GRO updates itself; otherwise install an update file you got from Claude.", "Updates behalten alle deine Daten. Mit einer Update-Adresse aktualisiert sich GRO selbst; sonst installiere eine Update-Datei von Claude.", "Las actualizaciones conservan todos tus datos. Con una dirección de actualización GRO se actualiza solo; si no, instala un archivo de actualización que te dio Claude.", "Les mises à jour conservent toutes vos données. Avec une adresse de mise à jour, GRO se met à jour seul ; sinon installez un fichier de mise à jour reçu de Claude.", "Gli aggiornamenti mantengono tutti i tuoi dati. Con un indirizzo di aggiornamento GRO si aggiorna da solo; altrimenti installa un file di aggiornamento ricevuto da Claude.", "As atualizações mantêm todos os seus dados. Com um endereço de atualização o GRO atualiza-se sozinho; caso contrário, instale um ficheiro de atualização recebido do Claude.", "Обновления сохраняют все ваши данные. С адресом обновлений GRO обновляется сам; иначе установите файл обновления, полученный от Claude.", "更新会保留你的所有数据。设置更新地址后 GRO 会自动更新；否则请安装从 Claude 获得的更新文件。"],
+  ["Custom colour", "Eigene Farbe", "Color personalizado", "Couleur personnalisée", "Colore personalizzato", "Cor personalizada", "Свой цвет", "自定义颜色"],
+  ["{0}: not downloaded", "{0}: nicht heruntergeladen", "{0}: no descargado", "{0} : non téléchargé", "{0}: non scaricato", "{0}: não transferido", "{0}: не загружен", "{0}：未下载"],
+  ["Security", "Sicherheit", "Seguridad", "Sécurité", "Sicurezza", "Segurança", "Безопасность", "安全"],
+  ["Your data is encrypted on this device with a key made from your passphrase. The passphrase is never saved or sent anywhere, and it cannot be recovered if you forget it.", "Deine Daten sind auf diesem Gerät mit einem Schlüssel aus deiner Passphrase verschlüsselt. Die Passphrase wird nirgends gespeichert oder gesendet und lässt sich bei Verlust nicht wiederherstellen.", "Tus datos están cifrados en este dispositivo con una clave creada a partir de tu frase de contraseña. La frase nunca se guarda ni se envía a ningún sitio y no se puede recuperar si la olvidas.", "Vos données sont chiffrées sur cet appareil avec une clé issue de votre phrase secrète. La phrase secrète n’est jamais enregistrée ni envoyée, et ne peut pas être récupérée si vous l’oubliez.", "I tuoi dati sono cifrati su questo dispositivo con una chiave ricavata dalla tua passphrase. La passphrase non viene mai salvata né inviata e non si può recuperare se la dimentichi.", "Os seus dados estão cifrados neste dispositivo com uma chave criada a partir da sua frase-passe. A frase-passe nunca é guardada nem enviada e não pode ser recuperada se a esquecer.", "Ваши данные зашифрованы на этом устройстве ключом, созданным из вашей парольной фразы. Фраза нигде не сохраняется и не отправляется, и восстановить её нельзя, если вы её забудете.", "你的数据在此设备上用由口令生成的密钥加密。口令不会被保存或发送到任何地方，忘记后无法找回。"],
+  ["Data is encrypted on this device (AES-256-GCM)", "Daten sind auf diesem Gerät verschlüsselt (AES-256-GCM)", "Los datos están cifrados en este dispositivo (AES-256-GCM)", "Les données sont chiffrées sur cet appareil (AES-256-GCM)", "I dati sono cifrati su questo dispositivo (AES-256-GCM)", "Os dados estão cifrados neste dispositivo (AES-256-GCM)", "Данные зашифрованы на этом устройстве (AES-256-GCM)", "数据已在此设备上加密 (AES-256-GCM)"],
+  ["Page is served over a secure connection (https)", "Seite wird über eine sichere Verbindung geladen (https)", "La página se sirve por una conexión segura (https)", "La page est servie via une connexion sécurisée (https)", "La pagina è servita tramite una connessione sicura (https)", "A página é servida por uma ligação segura (https)", "Страница загружена по защищённому соединению (https)", "页面通过安全连接 (https) 提供"],
+  ["Content security policy blocks scripts from other sites", "Die Inhaltssicherheitsrichtlinie blockiert Skripte anderer Seiten", "La política de seguridad de contenido bloquea scripts de otros sitios", "La politique de sécurité du contenu bloque les scripts d’autres sites", "La content security policy blocca gli script di altri siti", "A política de segurança de conteúdo bloqueia scripts de outros sites", "Политика безопасности контента блокирует скрипты с других сайтов", "内容安全策略会阻止来自其他网站的脚本"],
+  ["Page is not embedded in another site (clickjacking guard)", "Seite ist nicht in eine andere Seite eingebettet (Schutz vor Clickjacking)", "La página no está incrustada en otro sitio (protección contra clickjacking)", "La page n’est pas intégrée dans un autre site (protection contre le clickjacking)", "La pagina non è incorporata in un altro sito (protezione dal clickjacking)", "A página não está incorporada noutro site (proteção contra clickjacking)", "Страница не встроена в другой сайт (защита от кликджекинга)", "页面未嵌入其他网站（防点击劫持）"],
+  ["App file integrity not checked in this build", "Dateiintegrität der App wird in dieser Version nicht geprüft", "La integridad de los archivos de la app no se comprueba en esta versión", "L’intégrité des fichiers de l’appli n’est pas vérifiée dans cette version", "L’integrità dei file dell’app non è verificata in questa versione", "A integridade dos ficheiros da app não é verificada nesta versão", "Целостность файлов приложения в этой сборке не проверяется", "此版本不检查应用文件完整性"],
+  ["All {#0} app files match their fingerprints at start", "Alle {#0} App-Dateien stimmen beim Start mit ihren Fingerabdrücken überein", "Los {#0} archivos de la app coinciden con sus huellas al iniciar", "Les {#0} fichiers de l’appli correspondent à leurs empreintes au démarrage", "Tutti i {#0} file dell’app corrispondono alle loro impronte all’avvio", "Os {#0} ficheiros da app coincidem com as suas impressões digitais ao iniciar", "Все {#0} файлов приложения при запуске совпадают со своими отпечатками", "启动时全部 {#0} 个应用文件与其指纹一致"],
+  ["Locks automatically when idle", "Sperrt automatisch bei Inaktivität", "Se bloquea automáticamente al estar inactivo", "Se verrouille automatiquement en cas d’inactivité", "Si blocca automaticamente quando inattivo", "Bloqueia automaticamente quando inativo", "Автоматически блокируется при бездействии", "空闲时自动锁定"],
+  ["{#0} connector(s) do not use https", "{#0} Konnektor(en) nutzen kein https", "{#0} conector(es) no usan https", "{#0} connecteur(s) n’utilisent pas https", "{#0} connettore/i non usano https", "{#0} conector(es) não usam https", "Коннекторов без https: {#0}", "{#0} 个连接器未使用 https"],
+  ["All connectors use https", "Alle Konnektoren nutzen https", "Todos los conectores usan https", "Tous les connecteurs utilisent https", "Tutti i connettori usano https", "Todos os conectores usam https", "Все коннекторы используют https", "所有连接器都使用 https"],
+  ["Lock now (Ctrl+Shift+L)", "Jetzt sperren (Strg+Umschalt+L)", "Bloquear ahora (Ctrl+Mayús+L)", "Verrouiller maintenant (Ctrl+Maj+L)", "Blocca ora (Ctrl+Maiusc+L)", "Bloquear agora (Ctrl+Shift+L)", "Заблокировать сейчас (Ctrl+Shift+L)", "立即锁定 (Ctrl+Shift+L)"],
+  ["Download encrypted backup", "Verschlüsselte Sicherung herunterladen", "Descargar copia de seguridad cifrada", "Télécharger une sauvegarde chiffrée", "Scarica backup cifrato", "Transferir cópia de segurança cifrada", "Скачать зашифрованную копию", "下载加密备份"],
+  ["Lock automatically after being idle for", "Automatisch sperren nach Inaktivität von", "Bloquear automáticamente tras estar inactivo durante", "Verrouiller automatiquement après une inactivité de", "Blocca automaticamente dopo un’inattività di", "Bloquear automaticamente após inatividade de", "Блокировать автоматически после бездействия", "空闲多久后自动锁定"],
+  ["5 minutes", "5 Minuten", "5 minutos", "5 minutes", "5 minuti", "5 minutos", "5 минут", "5 分钟"],
+  ["15 minutes", "15 Minuten", "15 minutos", "15 minutes", "15 minuti", "15 minutos", "15 минут", "15 分钟"],
+  ["1 hour", "1 Stunde", "1 hora", "1 heure", "1 ora", "1 hora", "1 час", "1 小时"],
+  ["Never", "Nie", "Nunca", "Jamais", "Mai", "Nunca", "Никогда", "从不"],
+  ["Lock as soon as I switch to another tab or app", "Sofort sperren, wenn ich zu einem anderen Tab oder einer anderen App wechsle", "Bloquear en cuanto cambie a otra pestaña o app", "Verrouiller dès que je passe à un autre onglet ou une autre appli", "Blocca appena passo a un’altra scheda o app", "Bloquear assim que mudar para outro separador ou app", "Блокировать, как только я перехожу на другую вкладку или в другое приложение", "切换到其他标签页或应用时立即锁定"],
+  ["Change passphrase", "Passphrase ändern", "Cambiar frase de contraseña", "Changer la phrase secrète", "Cambia passphrase", "Alterar frase-passe", "Сменить парольную фразу", "更改口令"],
+  ["Current passphrase", "Aktuelle Passphrase", "Frase de contraseña actual", "Phrase secrète actuelle", "Passphrase attuale", "Frase-passe atual", "Текущая парольная фраза", "当前口令"],
+  ["New passphrase (10+ characters)", "Neue Passphrase (mindestens 10 Zeichen)", "Nueva frase de contraseña (10+ caracteres)", "Nouvelle phrase secrète (10 caractères ou plus)", "Nuova passphrase (almeno 10 caratteri)", "Nova frase-passe (10+ carateres)", "Новая парольная фраза (10+ символов)", "新口令（至少 10 个字符）"],
+  ["Repeat new passphrase", "Neue Passphrase wiederholen", "Repite la nueva frase de contraseña", "Répétez la nouvelle phrase secrète", "Ripeti la nuova passphrase", "Repita a nova frase-passe", "Повторите новую парольную фразу", "再次输入新口令"],
+  ["The new passphrases are different.", "Die neuen Passphrasen stimmen nicht überein.", "Las nuevas frases de contraseña son distintas.", "Les nouvelles phrases secrètes sont différentes.", "Le nuove passphrase sono diverse.", "As novas frases-passe são diferentes.", "Новые парольные фразы не совпадают.", "两次输入的新口令不一致。"],
+  ["Passphrase changed.", "Passphrase geändert.", "Frase de contraseña cambiada.", "Phrase secrète modifiée.", "Passphrase cambiata.", "Frase-passe alterada.", "Парольная фраза изменена.", "口令已更改。"],
+  ["The current passphrase is wrong.", "Die aktuelle Passphrase ist falsch.", "La frase de contraseña actual es incorrecta.", "La phrase secrète actuelle est incorrecte.", "La passphrase attuale è sbagliata.", "A frase-passe atual está errada.", "Текущая парольная фраза неверна.", "当前口令不正确。"],
+  ["Use at least 10 characters.", "Verwende mindestens 10 Zeichen.", "Usa al menos 10 caracteres.", "Utilisez au moins 10 caractères.", "Usa almeno 10 caratteri.", "Use pelo menos 10 carateres.", "Используйте не менее 10 символов.", "请至少使用 10 个字符。"],
+  ["Recent activity on this device (times only, no data)", "Letzte Aktivität auf diesem Gerät (nur Zeiten, keine Daten)", "Actividad reciente en este dispositivo (solo horas, sin datos)", "Activité récente sur cet appareil (heures seulement, pas de données)", "Attività recente su questo dispositivo (solo orari, nessun dato)", "Atividade recente neste dispositivo (apenas horas, sem dados)", "Недавняя активность на этом устройстве (только время, без данных)", "此设备上的近期活动（仅时间，不含数据）"],
+  ["Nothing yet.", "Noch nichts.", "Todavía nada.", "Rien pour l’instant.", "Ancora niente.", "Ainda nada.", "Пока ничего.", "暂无。"],
+  ["Clear activity", "Aktivität löschen", "Borrar actividad", "Effacer l’activité", "Cancella attività", "Limpar atividade", "Очистить журнал", "清除活动"],
+  ["Cleared.", "Gelöscht.", "Borrado.", "Effacé.", "Cancellato.", "Limpo.", "Очищено.", "已清除。"],
+  ["Unlocked", "Entsperrt", "Desbloqueado", "Déverrouillé", "Sbloccato", "Desbloqueado", "Разблокировано", "已解锁"],
+  ["Locked", "Gesperrt", "Bloqueado", "Verrouillé", "Bloccato", "Bloqueado", "Заблокировано", "已锁定"],
+  ["Locked (idle)", "Gesperrt (Inaktivität)", "Bloqueado (inactividad)", "Verrouillé (inactivité)", "Bloccato (inattività)", "Bloqueado (inatividade)", "Заблокировано (бездействие)", "已锁定（空闲）"],
+  ["Locked (left the page)", "Gesperrt (Seite verlassen)", "Bloqueado (se salió de la página)", "Verrouillé (page quittée)", "Bloccato (pagina lasciata)", "Bloqueado (saiu da página)", "Заблокировано (покинули страницу)", "已锁定（离开页面）"],
+  ["Locked (Ctrl+Shift+L)", "Gesperrt (Strg+Umschalt+L)", "Bloqueado (Ctrl+Mayús+L)", "Verrouillé (Ctrl+Maj+L)", "Bloccato (Ctrl+Maiusc+L)", "Bloqueado (Ctrl+Shift+L)", "Заблокировано (Ctrl+Shift+L)", "已锁定 (Ctrl+Shift+L)"],
+  ["Wrong passphrase", "Falsche Passphrase", "Frase de contraseña incorrecta", "Phrase secrète incorrecte", "Passphrase errata", "Frase-passe errada", "Неверная парольная фраза", "口令错误"],
+  ["Backup downloaded", "Sicherung heruntergeladen", "Copia de seguridad descargada", "Sauvegarde téléchargée", "Backup scaricato", "Cópia de segurança transferida", "Копия скачана", "备份已下载"],
+  ["All data erased", "Alle Daten gelöscht", "Todos los datos borrados", "Toutes les données effacées", "Tutti i dati cancellati", "Todos os dados apagados", "Все данные удалены", "所有数据已清除"],
+  ["{#0} wrong passphrase attempt since you last opened GRO. See Settings > Security.", "{#0} falsche Passphrase-Eingabe seit dem letzten Öffnen von GRO. Siehe Einstellungen > Sicherheit.", "{#0} intento con frase de contraseña incorrecta desde la última vez que abriste GRO. Mira Ajustes > Seguridad.", "{#0} tentative avec une mauvaise phrase secrète depuis votre dernière ouverture de GRO. Voir Paramètres > Sécurité.", "{#0} tentativo con passphrase errata dall’ultima apertura di GRO. Vedi Impostazioni > Sicurezza.", "{#0} tentativa com frase-passe errada desde a última vez que abriu o GRO. Veja Definições > Segurança.", "Неверных попыток ввода с момента последнего открытия GRO: {#0}. См. Настройки > Безопасность.", "自上次打开 GRO 以来有 {#0} 次口令错误尝试。请查看“设置 > 安全”。"],
+  ["{#0} wrong passphrase attempts since you last opened GRO. See Settings > Security.", "{#0} falsche Passphrase-Eingaben seit dem letzten Öffnen von GRO. Siehe Einstellungen > Sicherheit.", "{#0} intentos con frase de contraseña incorrecta desde la última vez que abriste GRO. Mira Ajustes > Seguridad.", "{#0} tentatives avec une mauvaise phrase secrète depuis votre dernière ouverture de GRO. Voir Paramètres > Sécurité.", "{#0} tentativi con passphrase errata dall’ultima apertura di GRO. Vedi Impostazioni > Sicurezza.", "{#0} tentativas com frase-passe errada desde a última vez que abriu o GRO. Veja Definições > Segurança.", "Неверных попыток ввода с момента последнего открытия GRO: {#0}. См. Настройки > Безопасность.", "自上次打开 GRO 以来有 {#0} 次口令错误尝试。请查看“设置 > 安全”。"],
+  ["{#0} task", "{#0} Aufgabe", "{#0} tarea", "{#0} tâche", "{#0} attività", "{#0} tarefa", "Задач: {#0}", "{#0} 个任务"],
+  ["e.g. Quit smoking", "z. B. Rauchstopp", "p. ej. Dejar de fumar", "p. ex. Arrêter de fumer", "ad es. Smettere di fumare", "p. ex. Deixar de fumar", "напр. Бросить курить", "例如：戒烟"],
+  ["e.g. Meditation", "z. B. Meditation", "p. ej. Meditación", "p. ex. Méditation", "ad es. Meditazione", "p. ex. Meditação", "напр. Медитация", "例如：冥想"],
+  ["e.g. Weight", "z. B. Gewicht", "p. ej. Peso", "p. ex. Poids", "ad es. Peso", "p. ex. Peso", "напр. Вес", "例如：体重"],
+  ["optional", "optional", "opcional", "facultatif", "facoltativo", "opcional", "необязательно", "可选"],
+  ["model name", "Modellname", "nombre del modelo", "nom du modèle", "nome del modello", "nome do modelo", "название модели", "模型名称"],
+  ["https://elevenlabs.io/…  (your agent or voice link)", "https://elevenlabs.io/…  (dein Agent- oder Sprachlink)", "https://elevenlabs.io/…  (tu enlace de agente o de voz)", "https://elevenlabs.io/…  (votre lien d’agent ou de voix)", "https://elevenlabs.io/…  (il tuo link di agente o voce)", "https://elevenlabs.io/…  (o seu link de agente ou de voz)", "https://elevenlabs.io/…  (ссылка на агента или голос)", "https://elevenlabs.io/…  （你的智能体或语音链接）"],
+  ["e.g. Salary", "z. B. Gehalt", "p. ej. Salario", "p. ex. Salaire", "ad es. Stipendio", "p. ex. Salário", "напр. Зарплата", "例如：工资"],
+  ["e.g. Rent, Streaming", "z. B. Miete, Streaming", "p. ej. Alquiler, Streaming", "p. ex. Loyer, Streaming", "ad es. Affitto, Streaming", "p. ex. Renda, Streaming", "напр. Аренда, Стриминг", "例如：房租、流媒体"]
+];
+PACK_ROWS_3.forEach(r => ['de', 'es', 'fr', 'it', 'pt', 'ru', 'zh'].forEach((c, i) => { PACKS[c][r[0]] = r[i + 1]; }));
+// --- end PACK_ROWS_3 ---
 
 const langOf = code => LANGS.find(l => l.code === code) || LANGS[0];
 const curLang = () => { const l = langOf(S.lang); return l.pack ? l : LANGS[0]; };
 const LC = () => curLang().locale;                                                 // locale for dates, e.g. 'de-DE'
+// Short unit letters for durations: d h m s
+const DU = { de: ['T', 'Std', 'Min', 'Sek'], es: ['d', 'h', 'min', 's'], fr: ['j', 'h', 'min', 's'], it: ['g', 'h', 'min', 's'], pt: ['d', 'h', 'min', 's'], ru: ['д', 'ч', 'мин', 'с'], zh: ['天', '小时', '分', '秒'] };
+const du = i => (DU[curLang().code] || ['d', 'h', 'm', 's'])[i];
 const dayNames = () => [...Array(7)].map((_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LC(), { weekday: 'short' })); // Monday first
 
 // ---- translating the page as it is built ----
 const NOTR = '.ttitle,.tdesc,.note,.mtext,.msubject,.msub,.msnip,.from,.mname,.block,.mchip,.wkb,.avatar,[data-user],textarea,input,script,style,.cl-row';
-function trString(s) {
-  const dict = PACKS[curLang().code]; if (!dict) return s;
-  const k = s.trim(); if (!k) return s;
-  if (dict[k] !== undefined) return s.replace(k, dict[k]);
-  if (k.includes(' · ')) { const out = k.split(' · ').map(p => dict[p] !== undefined ? dict[p] : p).join(' · '); return out === k ? s : s.replace(k, out); }
-  return s;
+// Texts that are deliberately left as they are (names, codes, brands).
+const KEEP = new Set(['Anna', 'CHF', 'EUR €', 'USD $', 'GBP £', 'OpenAI', 'Anthropic Claude', 'Deutsch', 'Français', 'Español', 'MCP', 'GRO', 'ElevenLabs']);
+// A key with {0}, {1}… in it is a template: "{0} open tasks" matches "4 open tasks". Values that are themselves known texts are translated too.
+const TPL = {};
+function tplList(code) {
+  if (TPL[code]) return TPL[code];
+  const dict = PACKS[code] || {};
+  return TPL[code] = Object.keys(dict).filter(k => /\{#?\d\}/.test(k)).sort((a, b) => b.length - a.length).map(k => {
+    const bits = k.split(/(\{#?\d\})/), order = [];
+    const src = bits.map(b => { const m = /^\{(#?)(\d)\}$/.exec(b); if (!m) return b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); order.push(+m[2]); return m[1] ? '(-?[\\d.,]+)' : '(.+?)'; }).join('');
+    return { re: new RegExp('^' + src + '$', 's'), order, out: dict[k] };
+  });
 }
+function trCore(k, dict, code, depth) {
+  if (!k) return null;
+  if (dict[k] !== undefined) return dict[k];
+  if (KEEP.has(k) || depth > 3) return null;
+  if (k.includes(' · ')) {                                          // "Lowest 3 · Highest 5": translate each part
+    const parts = k.split(' · '), out = parts.map(p => { const t = trCore(p, dict, code, depth + 1); return t === null ? p : t; });
+    return out.some((p, i) => p !== parts[i]) ? out.join(' · ') : null;
+  }
+  for (const t of tplList(code)) {                                   // templates with numbers or names in them
+    const m = t.re.exec(k); if (!m) continue;
+    const args = m.slice(1).map(v => { const x = trCore(v, dict, code, depth + 1); return x === null ? v : x; });
+    return t.out.replace(/\{#?(\d)\}/g, (_, i) => { const at = t.order.indexOf(+i); return at < 0 ? '' : args[at]; });
+  }
+  const lead = (k.match(/^[^\p{L}\p{N}]+/u) || [''])[0], trail = (k.match(/[^\p{L}\p{N}.!?…)]+$/u) || [''])[0];   // symbols around a text: "📅 Today ↻"
+  if (lead || trail) { const core = k.slice(lead.length, k.length - trail.length); if (core && core !== k) { const t = trCore(core, dict, code, depth + 1); if (t !== null) return lead + t + trail; } }
+  const words = k.split(' ');                                         // "Today 10:00": translate the known words
+  if (words.length > 1 && words.length <= 6) { const out = words.map(w => (/^[A-Z]/.test(w) && dict[w] !== undefined) ? dict[w] : w); if (out.some((w, i) => w !== words[i])) return out.join(' '); }
+  return null;
+}
+function trString(s) {
+  const code = curLang().code, dict = PACKS[code]; if (!dict) return s;
+  const k = s.trim(); if (!k) return s;
+  const t = trCore(k, dict, code, 0);
+  return t === null || t === k ? s : s.replace(k, () => t);
+}
+// A pack added later: registerPack('nl', { 'Today': 'Vandaag', … }) and give its LANGS entry pack: true.
+function registerPack(code, dict) { PACKS[code] = Object.assign(PACKS[code] || {}, dict); delete TPL[code]; const l = LANGS.find(x => x.code === code); if (l) l.pack = true; }
 function trNode(n) {
   if (n.nodeType === 3) { if (n.parentElement && n.parentElement.closest(NOTR)) return; const v = trString(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; return; }
-  if (n.nodeType !== 1 || n.closest(NOTR)) return;
+  if (n.nodeType !== 1) return;
+  const ph = e => { if (e.matches && e.matches('input,textarea')) { const v = e.getAttribute('placeholder'); if (v) { const t = trString(v); if (t !== v) e.setAttribute('placeholder', t); } } };
+  const attrs = e => ['placeholder', 'title', 'aria-label'].forEach(a => { const v = e.getAttribute(a); if (v) { const t = trString(v); if (t !== v) e.setAttribute(a, t); } });
+  ph(n); n.querySelectorAll && n.querySelectorAll('input,textarea').forEach(ph);   // placeholders are interface text even inside skipped fields
+  if (n.closest(NOTR)) return;
   const walk = document.createTreeWalker(n, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-  const attrs = el => ['placeholder', 'title', 'aria-label'].forEach(a => { const v = el.getAttribute(a); if (v) { const t = trString(v); if (t !== v) el.setAttribute(a, t); } });
   attrs(n);
   while (walk.nextNode()) { const c = walk.currentNode; if (c.nodeType === 3) { if (!c.parentElement.closest(NOTR)) { const v = trString(c.nodeValue); if (v !== c.nodeValue) c.nodeValue = v; } } else if (!c.closest(NOTR)) attrs(c); }
 }
@@ -362,11 +708,11 @@ const trObserver = new MutationObserver(recs => {
   recs.forEach(r => {
     if (r.type === 'childList') r.addedNodes.forEach(trNode);
     else if (r.type === 'characterData') trNode(r.target);
-    else if (r.type === 'attributes' && r.target.nodeType === 1 && !r.target.closest(NOTR)) { const v = r.target.getAttribute(r.attributeName); if (v) { const t = trString(v); if (t !== v) r.target.setAttribute(r.attributeName, t); } }
+    else if (r.type === 'attributes' && r.target.nodeType === 1 && (!r.target.closest(NOTR) || (r.attributeName === 'placeholder' && r.target.matches('input,textarea')))) { const v = r.target.getAttribute(r.attributeName); if (v) { const t = trString(v); if (t !== v) r.target.setAttribute(r.attributeName, t); } }
   });
 });
 trObserver.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
-function applyLang() { document.documentElement.lang = curLang().code; }
+function applyLang() { document.documentElement.lang = curLang().code; try { localStorage.setItem('gro-lang', curLang().code); } catch (e) {} }   // plain copy so the lock screen can speak your language
 function setLanguage(code) {
   const l = langOf(code); if (!l.pack) return;
   S.lang = l.code; save(); applyLang(); App.render();       // the page is rebuilt in English and translated as it appears

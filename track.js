@@ -10,9 +10,9 @@ const num = v => Math.round(v * 100) / 100;
 function fmtElapsed(ms) {
   ms = Math.max(0, ms);
   const d = Math.floor(ms / DAYMS), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1000) % 60;
-  if (d) return `${d}d ${h}h ${pad2(m)}m`;
-  if (h) return `${h}h ${pad2(m)}m ${pad2(s)}s`;
-  return `${m}m ${pad2(s)}s`;
+  if (d) return `${d}${du(0)} ${h}${du(1)} ${pad2(m)}${du(2)}`;
+  if (h) return `${h}${du(1)} ${pad2(m)}${du(2)} ${pad2(s)}${du(3)}`;
+  return `${m}${du(2)} ${pad2(s)}${du(3)}`;
 }
 const bestOf = t => Math.max(Date.now() - t.start, ...(t.history || []).map(h => h.end - h.start));
 

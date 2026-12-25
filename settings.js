@@ -42,7 +42,7 @@ function languagePanel() {
     el('div', { class: 'langs' }, LANGS.map(l => {
       const on = l.code === cur;
       const row = el(l.pack ? 'button' : 'div', { class: 'lang' + (on ? ' on' : '') + (l.pack ? '' : ' off'), lang: l.code,
-        ...(l.pack ? { onclick: () => setLanguage(l.code) } : { 'aria-disabled': 'true', title: l.name + ': not downloaded' }) },
+        ...(l.pack ? { onclick: () => setLanguage(l.code) } : { 'aria-disabled': 'true', title: l.native + ': not downloaded' }) },
         el('span', { class: 'ln', 'data-user': '1' }, l.native), el('small', { 'data-user': '1' }, l.name),
         el('em', { class: 'lb' }, on ? 'In use' : l.pack ? 'Downloaded' : 'Not downloaded'));
       return row;

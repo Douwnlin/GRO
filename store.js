@@ -42,7 +42,7 @@ const today = () => Parse.ymd(new Date());
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const hhmm = m => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
-const fmtMins = m => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}`);
+const fmtMins = m => (m < 60 ? `${m}${du(2)}` : `${Math.floor(m / 60)}${du(1)}${m % 60 ? ' ' + (m % 60) + du(2) : ''}`);
 
 function dueInfo(due) {
   if (!due) return null;
@@ -52,8 +52,8 @@ function dueInfo(due) {
   if (diff === 0) label = 'Today';
   else if (diff === 1) label = 'Tomorrow';
   else if (diff === -1) label = 'Yesterday';
-  else if (diff > 1 && diff < 7) label = d.toLocaleDateString('en', { weekday: 'long' });
-  else label = d.toLocaleDateString('en', { day: 'numeric', month: 'short' });
+  else if (diff > 1 && diff < 7) label = d.toLocaleDateString(LC(), { weekday: 'long' });
+  else label = d.toLocaleDateString(LC(), { day: 'numeric', month: 'short' });
   return { label, cls: diff < 0 ? 'overdue' : diff === 0 ? 'today' : diff === 1 ? 'soon' : '' };
 }
 

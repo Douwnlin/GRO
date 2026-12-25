@@ -1,8 +1,8 @@
 // Money page (custom): income and outgoings with schedules, a balance forecast, and what lands in the next 30 days.
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthsShort = () => [...Array(12)].map((_, i) => new Date(2000, i, 1).toLocaleDateString(LC(), { month: 'short' }));
 const CATS = ['Rent', 'Subscriptions', 'Insurance', 'Food', 'Transport', 'Savings', 'Other'];
 const moneyFmt = n => new Intl.NumberFormat(LC() === 'en' ? 'en-IE' : LC(), { style: 'currency', currency: S.money.currency || 'EUR' }).format(n);
-const ord = d => d + (d % 100 >= 11 && d % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[d % 10] || 'th'));
+const ord = d => { const l = LC().slice(0, 2); return l === 'en' ? d + (d % 100 >= 11 && d % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[d % 10] || 'th')) : l === 'de' ? d + '.' : String(d); };
 
 function itemDialog(item, kind) {
   const it = item || { id: uid(), kind, name: '', amount: 0, day: 1, every: 'month', month: new Date().getMonth() + 1, cat: '' };
@@ -11,7 +11,7 @@ function itemDialog(item, kind) {
     const amount = el('input', { type: 'number', min: 0, step: '0.01', value: it.amount });
     const day = el('input', { type: 'number', min: 1, max: 31, value: it.day, style: 'width:80px' });
     const every = sel([['month', 'Every month'], ['year', 'Every year']], it.every);
-    const month = sel(MONTHS.map((m, i) => [i + 1, m]), it.month);
+    const month = sel(monthsShort().map((m, i) => [i + 1, m]), it.month);
     const cat = el('input', { value: it.cat, list: 'catlist', placeholder: 'Category' });
     const sync = () => { month.hidden = every.value !== 'year'; }; every.onchange = sync; sync();
     return el('div', { class: 'dlg-body' }, el('h2', {}, (item ? 'Edit ' : 'Add ') + (it.kind === 'in' ? 'income' : 'outgoing')), name,
@@ -47,7 +47,7 @@ Views.money = {
     const list = (title, items, kind) => el('section', { class: 'card' },
       el('h2', {}, title, el('button', { class: 'ghost withplus', onclick: () => itemDialog(null, kind) }, plus(), 'Add')),
       items.length ? items.sort((a, b) => a.day - b.day).map(it => el('div', { class: 'mrow', onclick: () => itemDialog(it) },
-        el('div', { class: 'mname' }, it.name, el('small', {}, (it.every === 'year' ? `yearly · ${ord(it.day)} ${MONTHS[it.month - 1]}` : `monthly · ${ord(it.day)}`) + (it.cat ? ' · ' + it.cat : ''))),
+        el('div', { class: 'mname' }, it.name, el('small', {}, (it.every === 'year' ? `yearly · ${ord(it.day)} ${monthsShort()[it.month - 1]}` : `monthly · ${ord(it.day)}`) + (it.cat ? ' · ' + it.cat : ''))),
         el('div', { class: 'mamt ' + it.kind }, moneyFmt(it.amount)))) : el('p', { class: 'empty' }, kind === 'in' ? 'Add your salary or other income.' : 'Add rent, subscriptions, insurance…'));
 
     const balance = el('input', { type: 'number', step: '0.01', value: M.balance, class: 'bal', onchange: e => { M.balance = +e.target.value || 0; commit(); } });
