@@ -715,3 +715,25 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .scard .swatches input[type=color]::-webkit-color-swatch-wrapper { padding:0; }
 .scard .swatches input[type=color]::-webkit-color-swatch { border:0; border-radius:50%; }
 @media (max-width:820px) { .scard .lrow > .seg, .scard .lrow > select, .scard .lrow > .swatches { max-width:none; } .scard .lrow > .swatches { flex-wrap:wrap; } }
+
+/* Anna's chat and memory */
+.sans.chat .ahead button.small { padding:4px 8px; font-size:12px; }
+.sans .chatlog { display:flex; flex-direction:column; gap:8px; padding-top:10px; }
+.chatlog .msg { max-width:88%; padding:8px 12px; border-radius:14px; font-size:14px; line-height:1.45; }
+.chatlog .msg p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }
+.chatlog .msg.me { align-self:flex-end; background:var(--accent); color:#fff; }
+.chatlog .msg.her { align-self:flex-start; background:rgba(255,255,255,.08); }
+.chatlog .msg.err { background:rgba(226,74,74,.18); }
+.chatlog .act, .chatlog .kept { display:flex; align-items:center; gap:8px; margin-top:8px; padding-top:6px; border-top:1px solid rgba(201,164,106,.25); }
+.chatlog .act span, .chatlog .kept span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.chatlog .act small, .chatlog .kept small { color:#ffdf9e; font-weight:700; }
+.seebox { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:4px 12px; }
+.memrow, .memadd { display:flex; gap:8px; align-items:center; margin:6px 0; }
+.memrow small { flex:none; width:86px; color:var(--muted); }
+.memrow input, .memadd input { min-width:0; }
+.memadd select { flex:none; width:auto; }
+@media (max-width:640px) { .memrow small { width:auto; } .memadd { flex-wrap:wrap; } .memadd input { flex:1 1 100%; order:-1; } }
+.sans.chat .ahead b { white-space:nowrap; flex:1 0 auto; overflow-wrap:normal; } .sans.chat .ahead button.small { padding:4px 6px; font-size:12px; } .sans .ahead button.small { flex:none; white-space:nowrap; }
+.chatlog .act, .chatlog .kept { flex-wrap:wrap; }
+@media (max-width:640px) { .sans .ahead { gap:4px; } .chatlog .msg { max-width:100%; } .chatlog .act span, .chatlog .kept span { flex:1 1 100%; order:2; } .chatlog .act button, .chatlog .kept button { order:3; } }
+@media (max-width:640px) { .sans.chat .ahead { padding-left:10px; gap:2px; } .sans.chat .ahead button.small { flex:0 1 auto; min-width:0; white-space:normal; line-height:1.2; overflow-wrap:anywhere; } .sans.chat .ahead button:not(.small) { flex:none; padding:4px 6px; } }

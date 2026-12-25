@@ -1,5 +1,5 @@
-// Anna (AN.A.I): temporary interface for a future web of agents. No LLM is connected yet.
-// Requests are routed to an agent by simple keywords and only acted on after you confirm.
+// Anna (AN.A.I): with a DeepSeek key she chats through brain.js. Without one, requests are routed to an agent by
+// simple keywords and questions are answered on this device. Changes are only made after you confirm.
 const DEFAULT_AGENTS = () => [
   { id: 'tasks', name: 'Tasks', enabled: true, role: 'Creates and tidies tasks, sets dates, durations and repeats.', instructions: '' },
   { id: 'calendar', name: 'Calendar', enabled: true, role: 'Places timed tasks on the day and proposes re-plans.', instructions: '' },
@@ -145,6 +145,7 @@ function answerCard(q, onClose) {
 }
 function submitRequest(text) {
   text = text.trim(); if (!text) return;
+  if (Brain.ready()) { AnnaUI.ask = ''; AnnaUI.chat = true; Brain.send(text); return; }
   if (isQuestion(text)) { AnnaUI.ask = text; const hit = Object.keys(ASK_TOPICS).find(k => ASK_TOPICS[k].test(text)); if (anna().agents.some(x => x.id === hit)) { AnnaUI.lit = hit; AnnaUI.litAt = Date.now(); } App.render(); return; }
   AnnaUI.ask = '';
   const agent = routeRequest(text), a = anna();
@@ -602,11 +603,12 @@ function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
 Views.anna = {
   render(root) {
     const a = anna();
+    Brain.adopt();
     const send = () => { const v = input.value; AnnaUI.draft = ''; if (v.trim()) submitRequest(v); else setOpen(false); };
     const input = el('input', { class: 'annain', autocomplete: 'off', 'aria-label': 'Type a message', value: AnnaUI.draft,
       oninput: e => { AnnaUI.draft = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') send(); else if (e.key === 'Escape') setOpen(false); },
       onblur: () => setTimeout(() => { if (input.isConnected && !input.value.trim() && !bar.contains(document.activeElement)) setOpen(false); }, 150) });
-    const bubble = el('button', { class: 'sbubble', title: 'Type a message', 'aria-label': 'Type a message', onclick: () => { setOpen(true); input.focus(); } }, icon('chat'));
+    const bubble = el('button', { class: 'sbubble', title: 'Type a message', 'aria-label': 'Type a message', onclick: () => { if (Brain.ready() && Brain.hasChat() && !AnnaUI.chat) { AnnaUI.chat = AnnaUI.open = true; return App.render(); } setOpen(true); input.focus(); } }, icon('chat'));
     const bar = el('div', { class: 'sbar' + (AnnaUI.open ? ' open' : '') }, bubble, input, el('button', { class: 'ssend', title: 'Send', 'aria-label': 'Send', onclick: send }, '➤'));
     function setOpen(on) { AnnaUI.open = on; bar.classList.toggle('open', on); if (!on) input.blur(); }
     const pauseBtn = el('button', { class: 'round', onclick: () => { a.paused = !a.paused; save(); setPause(); } });
@@ -652,8 +654,9 @@ Views.anna = {
     space.prepend(head);
     root.replaceChildren(el('div', { class: 'page anna' }, space));
     drawPanel(); drawProp();
-    const closeAns = () => { AnnaUI.ask = ''; ans.hidden = true; };
-    if (AnnaUI.ask) { fill(ans, answerCard(AnnaUI.ask, closeAns)); ans.hidden = false; }
+    const closeAns = () => { AnnaUI.ask = ''; AnnaUI.chat = false; ans.hidden = true; ans.classList.remove('chat'); };
+    if (AnnaUI.chat && Brain.ready()) { fill(ans, Brain.card(closeAns)); ans.hidden = false; ans.classList.add('chat'); if (AnnaUI.open) setTimeout(() => { if (input.isConnected && !dialogOpen()) input.focus(); }, 0); }
+    else if (AnnaUI.ask) { fill(ans, answerCard(AnnaUI.ask, closeAns)); ans.hidden = false; }
     galaxyPointer(cv, toggle, annaSettings, () => { if (AnnaUI.sel) drawPanel(); }, close);   // moving a planet doesn't open its panel
     space.onkeydown = e => { if (e.key === 'Escape') { if (!panel.hidden) close(); closeAns(); } };
     Galaxy.focus = Galaxy.hover = '';
@@ -674,12 +677,12 @@ function annaSettings() {
         el('label', {}, 'Name', el('input', { value: a.name, onchange: e => { a.name = e.target.value.trim() || 'Anna'; commit(); draw(); } })),
         el('label', {}, 'When Anna wants to act', sel([['ask', 'Ask me first (recommended)'], ['suggest', 'Only suggest, never act']], a.autonomy, { onchange: e => { a.autonomy = e.target.value; save(); } })),
         el('h4', {}, 'Language model'),
-        el('div', { class: 'grid2' },
-          el('label', {}, 'Provider', sel([['none', 'Not connected'], ['anthropic', 'Anthropic Claude'], ['openai', 'OpenAI'], ['local', 'Local model'], ['other', 'Other']], a.llm.provider, { onchange: e => { a.llm.provider = e.target.value; delete a.llm.key; a.llm.model = ''; save(); draw(); } })),
-          a.llm.provider === 'none' ? null : el('label', {}, 'Model', el('input', { value: a.llm.model, placeholder: a.llm.provider === 'anthropic' ? CLAUDE_MODELS[0][0] : 'model name', onchange: e => { a.llm.model = e.target.value.trim(); save(); } }))),
+        el('div', { class: a.llm.provider === 'deepseek' ? '' : 'grid2' },
+          el('label', {}, 'Provider', sel([['none', 'Not connected'], ['deepseek', 'DeepSeek'], ['anthropic', 'Anthropic Claude'], ['openai', 'OpenAI'], ['local', 'Local model'], ['other', 'Other']], a.llm.provider, { onchange: e => { a.llm.provider = e.target.value; delete a.llm.key; a.llm.model = ''; save(); draw(); } })),
+          ['none', 'deepseek'].includes(a.llm.provider) ? null : el('label', {}, 'Model', el('input', { value: a.llm.model, placeholder: a.llm.provider === 'anthropic' ? CLAUDE_MODELS[0][0] : 'model name', onchange: e => { a.llm.model = e.target.value.trim(); save(); } }))),
         a.llm.provider === 'local' || a.llm.provider === 'other' ? el('label', {}, 'Server address', el('input', { type: 'url', value: a.llm.url || '', placeholder: 'http://localhost:11434/v1', onchange: e => { a.llm.url = e.target.value.trim(); save(); } })) : null,
-        a.llm.provider === 'none' ? null : el('label', {}, 'API key', el('input', { type: 'password', value: a.llm.key || '', autocomplete: 'new-password', spellcheck: false, onchange: e => { a.llm.key = e.target.value.trim(); save(); } })),
-        el('p', { class: 'hint' }, 'For now this connection is used only to read food photos. The key stays on this device and is never synced.'),
+        ['none', 'deepseek'].includes(a.llm.provider) ? null : el('label', {}, 'API key', el('input', { type: 'password', value: a.llm.key || '', autocomplete: 'new-password', spellcheck: false, onchange: e => { a.llm.key = e.target.value.trim(); save(); } })),
+        a.llm.provider === 'deepseek' ? Brain.settings(draw) : el('p', { class: 'hint' }, 'Chat works with DeepSeek. Other providers are used only to read food photos. The key stays on this device and is never synced.'),
         el('h4', {}, 'Voice (ElevenLabs)'),
         el('label', {}, 'Voice link', el('div', { class: 'inline' }, link,
           el('button', { type: 'button', disabled: !voiceLinkOk(a.voice.link), onclick: () => window.open(a.voice.link, '_blank', 'noopener') }, 'Open'))), linkMsg,
