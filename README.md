@@ -7,6 +7,10 @@ Planner for tasks, notes, mail, calendar and money. Your data stays on your devi
 
 This repo holds only app code. No user data is ever stored here.
 
+## Sync
+
+See `sync-server/README.md` (Cloudflare Worker or Docker).
+
 ## Adding a language
 
 All text is written in English in the code; `lang.js` translates it at runtime.

@@ -165,9 +165,46 @@ function securityPanel() {
 }
 if (window.GROVault && !SUBPAGES.some(s => s[0] === 'security')) SUBPAGES.splice(3, 0, ['security', 'Security']);
 
+// ---- Sync (encrypted, via your own server) ----
+function syncPanel() {
+  const G = window.GROSync, u = SetUI.sy = SetUI.sy || { msg: '', busy: false }, c = G.status();
+  const say = m => { u.msg = m; u.busy = false; App.render(); };
+  if (!SetUI.syHook) { SetUI.syHook = true; G.onChange(() => { const a = document.activeElement; if (SetUI.sub === 'sync' && !dialogOpen() && !(a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) App.render(); }); }
+  if (c.on) {
+    const when = c.at ? new Date(c.at).toLocaleString(LC()) : '–';
+    return el('div', { class: 'sblock' },
+      el('p', { class: 'hint' }, 'Your data is encrypted on this device before it is sent. The server stores only unreadable data and never receives your passphrase.'),
+      el('div', { class: 'sec-list' },
+        el('div', { class: 'sec-row ' + (c.err ? 'bad' : 'ok') }, el('span', { class: 'sec-dot' }, c.err ? '!' : '✓'), c.err ? c.err : (c.busy ? 'Syncing…' : 'Up to date')),
+        el('div', { class: 'sec-row na' }, el('span', { class: 'sec-dot' }, '·'), 'Server: ', el('span', { 'data-user': '1' }, c.url)),
+        el('div', { class: 'sec-row na' }, el('span', { class: 'sec-dot' }, '·'), 'Last sync: ', el('span', { 'data-user': '1' }, when))),
+      el('div', { class: 'srow' },
+        el('button', { class: 'primary', disabled: c.busy, onclick: () => { G.syncNow(); } }, 'Sync now'),
+        c.conflict ? el('button', { onclick: () => G.resolve() }, 'Choose which version to keep') : null),
+      el('div', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Turn off sync on this device. Your data on this device stays.'),
+        el('div', { class: 'srow' },
+          el('button', { onclick: () => G.disable(false).then(() => say('Sync is off on this device.')) }, 'Turn off sync'),
+          el('button', { class: 'danger', onclick: () => { if (confirm('This also deletes the encrypted copy on the server, so your other devices stop syncing. Continue?')) G.disable(true).then(() => say('Sync is off and the server copy was deleted.')); } }, 'Turn off and delete server copy'))),
+      u.msg ? el('p', { class: 'hint' }, u.msg) : null);
+  }
+  const url = el('input', { type: 'url', placeholder: 'https://gro-sync.your-name.workers.dev', spellcheck: false, autocomplete: 'off', 'data-user': '1' });
+  const pw = el('input', { type: 'password', placeholder: 'Sync passphrase (12+ characters)', autocomplete: 'new-password', 'data-user': '1' });
+  const pw2 = el('input', { type: 'password', placeholder: 'Repeat sync passphrase', autocomplete: 'new-password', 'data-user': '1' });
+  return el('div', { class: 'sblock' },
+    el('p', { class: 'hint' }, 'Keep your data the same on your phone and computer. You need your own sync server (a free Cloudflare Worker, or Docker). Everything is encrypted on your device first.'),
+    el('p', { class: 'hint' }, 'Use the same server address and the same sync passphrase on every device. Pick a passphrase only you know. It can differ from your lock passphrase. If you forget it, the server copy cannot be read.'),
+    el('div', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Server address'), url, pw, pw2,
+      el('div', { class: 'srow' }, el('button', { class: 'primary', type: 'button', disabled: u.busy, onclick: () => {
+        if (pw.value !== pw2.value) return say('The two passphrases are different.');
+        u.busy = true; u.msg = 'Connecting… (this takes a few seconds)'; App.render();
+        G.enable(url.value, pw.value).then(k => say(k === 'joined' ? 'Sync is on. Your data from the server is here.' : 'Sync is on. A new, empty sync account was created on the server. On your other devices use this same server address and passphrase. If this is your second device, a typo in the passphrase gives a new empty account: turn sync off and try again.'), e => say(e.message));
+      } }, 'Turn on sync'))),
+    u.msg ? el('p', { class: 'hint' }, u.msg) : null);
+}
+
 Views.settings = {
   render(root) {
-    const panels = { appearance: lookPanel, language: languagePanel, connectors: connectorsPanel, security: securityPanel, updates: updatesPanel };
+    const panels = { appearance: lookPanel, language: languagePanel, connectors: connectorsPanel, security: securityPanel, sync: typeof syncPanel === 'function' ? syncPanel : null, updates: updatesPanel };
     if (!panels[SetUI.sub]) SetUI.sub = 'appearance';
     root.replaceChildren(el('div', { class: 'settings' },
       el('aside', { class: 'side' }, el('h2', { class: 'sh' }, 'Settings'),

@@ -1,0 +1,19 @@
+# Run:  docker compose up -d --build
+# Phones need https. Put a reverse proxy in front (Caddy below does it for you, with a free certificate),
+# or use a tunnel (Cloudflare Tunnel, Tailscale Funnel). Replace sync.example.com with your domain.
+services:
+  gro-sync:
+    build: .
+    restart: unless-stopped
+    volumes: ["gro-data:/data"]
+    expose: ["8787"]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from sync.example.com --to gro-sync:8787
+    volumes: ["caddy-data:/data"]
+    depends_on: [gro-sync]
+volumes:
+  gro-data:
+  caddy-data:
