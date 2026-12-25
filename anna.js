@@ -64,7 +64,21 @@ function toggleListening(input) {
 }
 
 // ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
-const RINGS = [0, 132, 184, 236, 288, 340];
+const RINGS = [0, 112, 168, 232, 290, 378];   // half-width of each orbit, unevenly spaced
+// each orbit is its own ellipse (sun off centre): stretch e, direction w, tilt inc, and the line it tilts about n
+const ORBITS = [null, { e: 0.1, w: 0.6, inc: 0.07, n: 1.2 }, { e: 0.18, w: 2.4, inc: -0.17, n: 0.2 }, { e: 0.07, w: 4.1, inc: 0.23, n: 2.3 }, { e: 0.12, w: 5.3, inc: -0.13, n: 4.0 }, { e: 0.1, w: 1.7, inc: 0.18, n: 5.2 }];
+function ringPoint(i, th) {
+  const o = ORBITS[i], a = RINGS[i], px = a * (Math.cos(th) - o.e), pz = a * Math.sqrt(1 - o.e * o.e) * Math.sin(th);
+  const x = px * Math.cos(o.w) - pz * Math.sin(o.w), z = px * Math.sin(o.w) + pz * Math.cos(o.w);
+  return [x, (x * Math.sin(o.n) + z * Math.cos(o.n)) * Math.tan(o.inc), z];
+}
+// any distance, also between two orbits (while a planet moves or is dragged from one to another)
+function orbitPoint(d, th) {
+  let i = 1; while (i < 4 && d > RINGS[i + 1]) i++;
+  const f = (d - RINGS[i]) / (RINGS[i + 1] - RINGS[i]), t = Math.max(0, Math.min(1, f)), a = ringPoint(i, th), b = ringPoint(i + 1, th);
+  const k = f < 0 ? d / RINGS[1] : f > 1 ? d / RINGS[5] : 1;
+  return a.map((v, n) => (v + (b[n] - v) * t) * k);
+}
 const AGENT_DEFAULTS = { tasks: { priority: 1, color: '#4a90e2' }, calendar: { priority: 2, color: '#e2a04a' }, mail: { priority: 3, color: '#e24a6f' },
   notes: { priority: 4, color: '#8ae24a' }, money: { priority: 4, color: '#4ae2b5' }, mediator: { priority: 5, color: '#a04ae2' } };
 const Galaxy = { look: { x: 0, y: 0, tx: 0, ty: 0 }, yaw: 0.6, pitch: 0.34, roll: -0.2, zoom: 1, planets: {}, tex: {}, art: null, sky: null, raf: 0, drag: null, hits: [], gt: 0, last: 0, hover: '', focus: '' };
@@ -213,7 +227,7 @@ const agentStat = id => ({ tasks: agentCount(id) + ' open tasks', calendar: agen
 function project(x, y, z, W, H) {
   const cy = Math.cos(Galaxy.yaw), sy = Math.sin(Galaxy.yaw), cp = Math.cos(Galaxy.pitch), sp = Math.sin(Galaxy.pitch), cr = Math.cos(Galaxy.roll), sr = Math.sin(Galaxy.roll);
   const x1 = x * cy - z * sy, z1 = x * sy + z * cy, y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
-  const fit = Math.max(0.46, Math.min(1.6, Math.min(W / 840, H / 500))), D = 640;
+  const fit = Math.max(0.46, Math.min(1.6, Math.min(W / 940, H / 540))), D = 640;
   const k = (D / (D - z2)) * Galaxy.zoom * fit, sx = x1 * k, sy2 = -y1 * k;
   return { x: (Galaxy.cx || W / 2) + sx * cr - sy2 * sr, y: H / 2 + sx * sr + sy2 * cr, k, z: z2, v: [x1, y1, z2] };
 }
@@ -235,23 +249,23 @@ function startGalaxy(cv, getW, tip) {
     drawSpace(ctx, W, H, time);
     const sun = project(0, 0, 0, W, H), act = Galaxy.focus || Galaxy.hover;
     // orbits: brass lines with invented tick marks, and belts of dust
-    const path = (R, from = 0, to = Math.PI * 2) => { ctx.beginPath(); for (let s = 0; s <= 96; s++) { const th = from + (s / 96) * (to - from), p = project(Math.cos(th) * R, 0, Math.sin(th) * R, W, H); s ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } };
+    const path = i => { ctx.beginPath(); for (let s = 0; s <= 96; s++) { const p = project(...ringPoint(i, (s / 96) * Math.PI * 2), W, H); s ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } };
     for (let i = 1; i <= 5; i++) {
-      const R = RINGS[i], mine = a.agents.filter(g => g.priority === i), lit = mine.some(g => g.id === AnnaUI.sel || g.id === act);
-      path(R); ctx.strokeStyle = lit ? 'rgba(255,214,140,.7)' : 'rgba(170,185,235,.13)'; ctx.lineWidth = lit ? 1.5 : 1; ctx.stroke();
+      const mine = a.agents.filter(g => g.priority === i), lit = mine.some(g => g.id === AnnaUI.sel || g.id === act);
+      path(i); ctx.strokeStyle = lit ? 'rgba(255,214,140,.7)' : 'rgba(170,185,235,.2)'; ctx.lineWidth = lit ? 1.5 : 1; ctx.stroke();
     }
     const belt = seedRand(404); ctx.fillStyle = '#cdbb9c';
-    for (let d = 0; d < 420; d++) { const th = belt() * 7 + time * 0.018, rr = 262 + (belt() - 0.5) * 34, p = project(Math.cos(th) * rr, (belt() - 0.5) * 8, Math.sin(th) * rr, W, H); ctx.globalAlpha = 0.14 + belt() * 0.35; const sz = (0.35 + belt() * 0.85) * p.k; ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, 7); ctx.fill(); }
+    for (let d = 0; d < 420; d++) { const th = belt() * 7 + time * 0.018, q = orbitPoint(262 + (belt() - 0.5) * 30, th), p = project(q[0], q[1] + (belt() - 0.5) * 8, q[2], W, H); ctx.globalAlpha = 0.14 + belt() * 0.35; const sz = (0.35 + belt() * 0.85) * p.k; ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
     // bodies, drawn from back to front
     const bodies = [{ sun: true, z: sun.z }];
     a.agents.forEach((g, i) => {
       const pl = Galaxy.planets[g.id] || (Galaxy.planets[g.id] = { angle: i * 2.39996 + 0.5, dist: RINGS[g.priority || 3], spin: i * 61 });   // golden-angle offsets keep them apart
       const target = RINGS[Math.max(1, Math.min(5, g.priority || 3))];
-      if (!pl.dragging) { pl.dist += (target - pl.dist) * Math.min(1, real * 3); pl.angle += dt * 0.11 * (g.pace || 1) * (g.enabled ? 1 : 0.3) * Math.pow(132 / Math.max(90, pl.dist), 1.2); }
+      if (!pl.dragging) { pl.dist += (target - pl.dist) * Math.min(1, real * 3); pl.angle += dt / (1 - 1.6 * ORBITS[Math.max(1, Math.min(5, g.priority || 3))].e * Math.cos(pl.angle)) * 0.11 * (g.pace || 1) * (g.enabled ? 1 : 0.3) * Math.pow(132 / Math.max(90, pl.dist), 1.2); }
       pl.spin += dt * (7 + (i % 3) * 3);
-      const p = project(Math.cos(pl.angle) * pl.dist, 0, Math.sin(pl.angle) * pl.dist, W, H);
-      bodies.push({ g, i, pl, p, z: p.z, r: [27, 21, 33, 24, 19, 29][i % 6] + Math.min(6, Math.sqrt(agentCount(g.id)) * 1.2) });
+      const p = project(...orbitPoint(pl.dist, pl.angle), W, H);
+      bodies.push({ g, i, pl, p, z: p.z, r: [18, 25, 45, 15, 11, 33][i % 6] + Math.min(6, Math.sqrt(agentCount(g.id)) * 1.2) });
     });
     bodies.sort((x, y) => x.z - y.z); Galaxy.hits = [];
     const lit = AnnaUI.litAt && Date.now() - AnnaUI.litAt < 1800 ? AnnaUI.lit : '', labels = [];
@@ -322,7 +336,7 @@ function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
     if (!d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) > 4) d.moved = true; if (!d.moved) return;
     if (d.id && d.id !== 'sun') { // drag a planet in or out to change its orbit (priority)
       const pl = Galaxy.planets[d.id]; pl.dragging = true; const W = cv.clientWidth, H = cv.clientHeight; let best = 1e9, br = pl.dist;
-      for (let r = 50; r <= 420; r += 4) { const q = project(Math.cos(pl.angle) * r, 0, Math.sin(pl.angle) * r, W, H), dd = Math.hypot(q.x - p.x, q.y - p.y); if (dd < best) { best = dd; br = r; } }
+      for (let r = 60; r <= 440; r += 4) { const q = project(...orbitPoint(r, pl.angle), W, H), dd = Math.hypot(q.x - p.x, q.y - p.y); if (dd < best) { best = dd; br = r; } }
       pl.dist = br;
     } else if (!d.id || d.id === 'sun') { Galaxy.yaw = d.yaw + (p.x - d.sx) * 0.006; Galaxy.pitch = Math.max(0.05, Math.min(1.45, d.pitch + (p.y - d.sy) * 0.005)); } };
   cv.onpointerleave = () => { Galaxy.hover = ''; Galaxy.look.tx = Galaxy.look.ty = 0; };
