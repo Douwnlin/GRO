@@ -63,7 +63,7 @@ function toggleListening(input) {
   try { rec.start(); } catch (e) { AnnaUI.listening = false; }
 }
 
-// ---- the painted orrery: Anna is the sun, agents are planets. Hand-painted textures are made once on canvas, then moved. ----
+// ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
 const RINGS = [0, 132, 184, 236, 288, 340];
 const AGENT_DEFAULTS = { tasks: { priority: 1, color: '#4a90e2' }, calendar: { priority: 2, color: '#e2a04a' }, mail: { priority: 3, color: '#e24a6f' },
   notes: { priority: 4, color: '#8ae24a' }, money: { priority: 4, color: '#4ae2b5' }, mediator: { priority: 5, color: '#a04ae2' } };
@@ -130,12 +130,25 @@ function drawBall(ctx, tex, x, y, r, spin, light, emissive, dpr) {
   }
   B.c.putImageData(B.img, 0, 0); ctx.drawImage(B.cv, x - r, y - r, r * 2, r * 2);
 }
-function makeArt() {
-  // the sun's painted skin
-  const sun = paper(512, 256), c = sun.getContext('2d'), q = seedRand(5); c.fillStyle = '#ff8f26'; c.fillRect(0, 0, 512, 256);
-  const hot = ['#ffd45c', '#ffb02e', '#ff6e14', '#ffe89a', '#d94a0c'];
-  for (let i = 0; i < 900; i++) { const x = q() * 512, y = q() * 256, len = 3 + q() * 14, wid = 2 + q() * 5, an = q() * 3, col = hot[(q() * hot.length) | 0], seed = q() * 1e6 | 0; [-512, 0, 512].forEach(dx => stroke(c, seedRand(seed), x + dx, y, len, wid, an, col, 0.5)); }
-  return { sun };
+// the painted sky and the sun loop come from anna-art.js
+function loadArt() {
+  const art = { sky: null, glints: [], sun: [] };
+  if (typeof ANNA_ART === 'undefined') return art;
+  const img = src => { const i = new Image(); i.src = src; return i; };
+  art.sun = ANNA_ART.sun.map(img);
+  const tiles = ANNA_ART.bg.map(img);
+  Promise.all(tiles.map(t => t.decode())).then(() => {
+    const sky = paper(3840, 2160), c = sky.getContext('2d'); tiles.forEach((t, i) => c.drawImage(t, (i % 4) * 960, Math.floor(i / 4) * 720));
+    // find the brighter stars in the painting, so that those very stars can twinkle
+    const w = 960, h = 540, small = paper(w, h), sc = small.getContext('2d', { willReadFrequently: true }); sc.drawImage(sky, 0, 0, w, h);
+    const d = sc.getImageData(0, 0, w, h).data, lum = i => d[i] + d[i + 1] + d[i + 2], found = [];
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const i = (y * w + x) * 4, v = lum(i);
+      if (v > 330 && v >= lum(i - 4) && v > lum(i + 4) && v >= lum(i - w * 4) && v > lum(i + w * 4) && v - lum(i - 12) > 150) found.push({ x: x * 4, y: y * 4, v, c: `${d[i]},${d[i + 1]},${d[i + 2]}` }); }
+    const r = seedRand(29);
+    art.glints = found.sort((a, b) => b.v - a.v).slice(0, 260).map(g => ({ ...g, ph: r() * 7, sp: 0.6 + r() * 2.2 }));
+    art.sky = sky;
+  }).catch(() => {});
+  return art;
 }
 // deep space: painted once, then moved
 function paintNebula(seed, colour) {
@@ -147,36 +160,51 @@ function paintNebula(seed, colour) {
   }
   return cv;
 }
-function paintSpiral() {
-  const S2 = 760, cv = paper(S2, S2), c = cv.getContext('2d'), r = seedRand(71), gauss = () => (r() + r() + r() - 1.5) / 1.5;
-  let g = c.createRadialGradient(S2 / 2, S2 / 2, 0, S2 / 2, S2 / 2, S2 / 2); g.addColorStop(0, 'rgba(255,236,200,.75)'); g.addColorStop(0.08, 'rgba(255,190,150,.3)'); g.addColorStop(0.35, 'rgba(120,90,220,.12)'); g.addColorStop(1, 'rgba(40,40,120,0)'); c.fillStyle = g; c.fillRect(0, 0, S2, S2);
-  for (let i = 0; i < 5200; i++) {
-    const rad = 12 + Math.pow(r(), 0.85) * 350, th = rad * 0.019 + (i % 3) * 2.094 + gauss() * (0.28 + rad / 900), x = S2 / 2 + Math.cos(th) * rad + gauss() * 9, y = S2 / 2 + Math.sin(th) * rad + gauss() * 9, heat = rad / 362;
-    c.fillStyle = r() > 0.985 ? '#ffffff' : `hsl(${30 + heat * 215 + gauss() * 30},85%,${74 - heat * 18}%)`; c.globalAlpha = 0.25 + r() * 0.6; const d = r() < 0.96 ? 0.5 + r() * 1.2 : 2 + r(); c.fillRect(x, y, d, d);
-  }
-  return cv;
-}
 function paintSpace() {
   const r = seedRand(17);
-  return { spiral: paintSpiral(), neb: [paintNebula(3, '#2aa7b0'), paintNebula(9, '#7a3fb8'), paintNebula(27, '#c2553a')],
-    stars: Array.from({ length: 700 }, (_, i) => ({ x: r(), y: r(), z: i < 450 ? 0 : i < 640 ? 1 : 2, tw: r() * 7, c: r() > 0.9 ? '#ffd9a0' : r() > 0.8 ? '#a9d8ff' : '#ffffff', s: r() })) };
+  const glow = paper(32, 32), gc = glow.getContext('2d'), g = gc.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(210,225,255,.45)'); g.addColorStop(1, 'rgba(180,200,255,0)'); gc.fillStyle = g; gc.fillRect(0, 0, 32, 32);
+  return { glow, neb: [paintNebula(3, '#2f8f9e'), paintNebula(9, '#6a47a8'), paintNebula(27, '#a84f3c')],
+    stars: Array.from({ length: 170 }, (_, i) => ({ x: r(), y: r(), z: i < 120 ? 0 : i < 158 ? 1 : 2, tw: r() * 7, c: r() > 0.85 ? '#ffd9a0' : r() > 0.7 ? '#a9d8ff' : '#ffffff', s: r() })) };
 }
 function drawSpace(ctx, W, H, time) {
-  const sp = Galaxy.space || (Galaxy.space = paintSpace());
-  const g = ctx.createRadialGradient(W * 0.55, H * 0.5, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.8); g.addColorStop(0, '#0d0b24'); g.addColorStop(0.55, '#060514'); g.addColorStop(1, '#010106'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const sp = Galaxy.space || (Galaxy.space = paintSpace()), art = Galaxy.art;
+  ctx.fillStyle = '#04040b'; ctx.fillRect(0, 0, W, H);
+  const drift = Math.sin(Galaxy.yaw * 0.5), M = Math.max(W, H);
+  if (art.sky) {   // the painting breathes, sways and slides with the camera
+    const k = Math.max(W / 3840, H / 2160) * (1.16 + 0.035 * Math.sin(time * 0.045));
+    ctx.save(); ctx.translate(W / 2 + Math.sin(time * 0.031) * W * 0.022 - drift * W * 0.025, H / 2 + Math.cos(time * 0.023) * H * 0.018 - (Galaxy.pitch - 0.34) * H * 0.02);
+    ctx.rotate(Math.sin(time * 0.017) * 0.022); ctx.scale(k, k); ctx.translate(-1920, -1080); ctx.drawImage(art.sky, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    art.glints.forEach(g => { const t = Math.pow(0.5 + 0.5 * Math.sin(time * g.sp + g.ph), 4); if (t < 0.03) return; const d = (3 + 8 * t) / Math.max(0.3, k); ctx.globalAlpha = t * 0.8; ctx.drawImage(sp.glow, g.x - d / 2, g.y - d / 2, d, d); });
+    ctx.restore();
+  }
+  // thin gas drifting in front of the painting
+  ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.45;
+  [[0.12, 0.74, 0.95, 0.021], [0.9, 0.18, 0.8, -0.017], [0.76, 0.92, 0.62, 0.027]].forEach(([fx, fy, size, v], i) => {
+    const w = M * 0.72 * size; ctx.save(); ctx.translate(W * fx + Math.sin(time * v * 3 + i) * 90 - drift * 40, H * fy + Math.cos(time * v * 2 + i * 2) * 50); ctx.rotate(Math.sin(time * v + i) * 0.5); ctx.drawImage(sp.neb[i], -w / 2, -w / 3, w, w * 0.66); ctx.restore(); });
   ctx.globalCompositeOperation = 'lighter';
-  const drift = Galaxy.yaw * 26, M = Math.max(W, H);
-  [[0.18, 0.72, 1.0, 0.011], [0.86, 0.2, 0.85, -0.008], [0.72, 0.9, 0.7, 0.014]].forEach(([fx, fy, size, v], i) => {
-    const w = M * 0.75 * size; ctx.save(); ctx.translate(W * fx + Math.sin(time * v * 3 + i) * 40 - drift * 0.5, H * fy + Math.cos(time * v * 2 + i * 2) * 24); ctx.rotate(Math.sin(time * v + i) * 0.35); ctx.drawImage(sp.neb[i], -w / 2, -w / 3, w, w * 0.66); ctx.restore(); });
-  const gw = M * 0.62; ctx.save(); ctx.translate(W * 0.2 - drift * 0.8, H * 0.2); ctx.rotate(-0.45); ctx.scale(1, 0.46); ctx.rotate(time * 0.018); ctx.drawImage(sp.spiral, -gw / 2, -gw / 2, gw, gw); ctx.restore();
+  // a few nearer stars passing by
   sp.stars.forEach(s => {
-    const speed = [1.2, 3.5, 8][s.z], x = ((s.x * W - time * speed - drift * (s.z + 1)) % W + W) % W, y = ((s.y * H + time * speed * 0.18) % H + H) % H;
-    ctx.globalAlpha = (0.25 + s.z * 0.22) * (0.75 + 0.25 * Math.sin(time * 1.4 + s.tw)); ctx.fillStyle = s.c; const d = 0.6 + s.s * 0.8 + s.z * 0.55; ctx.fillRect(x, y, d, d);
-    if (s.z === 2 && s.s > 0.8) { ctx.globalAlpha *= 0.4; ctx.fillRect(x - 4, y + d / 2 - 0.5, d + 8, 1); ctx.fillRect(x + d / 2 - 0.5, y - 4, 1, d + 8); }
+    const speed = [1.6, 4, 9][s.z], x = ((s.x * W - time * speed - drift * 30 * (s.z + 1)) % W + W) % W, y = ((s.y * H + time * speed * 0.18) % H + H) % H;
+    ctx.globalAlpha = (0.2 + s.z * 0.22) * (0.65 + 0.35 * Math.sin(time * 1.8 + s.tw)); ctx.fillStyle = s.c; const d = 0.6 + s.s * 0.7 + s.z * 0.5; ctx.fillRect(x, y, d, d);
+    if (s.z === 2 && s.s > 0.6) { ctx.globalAlpha *= 0.8; const gw = d * 7; ctx.drawImage(sp.glow, x + d / 2 - gw / 2, y + d / 2 - gw / 2, gw, gw); }
   });
-  const n = Math.floor(time / 11), f = (time % 11) / 0.9;   // now and then a shooting star
+  const n = Math.floor(time / 9), f = (time % 9) / 0.9;   // now and then a shooting star
   if (f < 1) { const q = seedRand(n * 13 + 5); q(); const x = W * (0.2 + q() * 0.75) - f * 190, y = H * (0.05 + q() * 0.35) + f * 85, tail = ctx.createLinearGradient(x, y, x + 90, y - 40); tail.addColorStop(0, 'rgba(255,255,255,.8)'); tail.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalAlpha = Math.sin(f * Math.PI); ctx.strokeStyle = tail; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 90, y - 40); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+// the sun loop: 40 frames at 8 a second, blended from one to the next; in each 384px frame the disc is 116px in radius
+function drawSun(ctx, x, y, R, time) {
+  const f = (time * 8) % 40, a = Math.floor(f), t = f - a, size = R * 384 / 116;
+  const frame = (i, alpha) => { const img = Galaxy.art.sun[Math.floor(i / 8)]; if (!img || !img.complete || !img.naturalWidth) return false; ctx.globalAlpha = alpha; ctx.drawImage(img, (i % 4) * 384, Math.floor(i % 8 / 4) * 384, 384, 384, x - size / 2, y - size / 2, size, size); return true; };
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';   // black around the sun disappears, flames stay
+  frame(a, 1 - t); frame((a + 1) % 40, t);
+  ctx.globalCompositeOperation = 'source-over'; ctx.beginPath(); ctx.arc(x, y, R * 0.985, 0, 7); ctx.clip();
+  if (!frame(a, 1)) { ctx.fillStyle = '#ff9a2b'; ctx.fill(); }
+  frame((a + 1) % 40, t);
+  ctx.restore();
 }
 const agentCount = id => ({ tasks: S.tasks.filter(t => !t.done).length, calendar: S.tasks.filter(t => t.time && t.due === today()).length,
   mail: (S.mail || []).filter(m => m.folder === 'inbox' && !m.read).length, notes: S.notes.filter(n => !n.trashed).length, money: S.money.items.length }[id] || 0);
@@ -191,7 +219,7 @@ function project(x, y, z, W, H) {
 }
 
 function startGalaxy(cv, getW, tip) {
-  cancelAnimationFrame(Galaxy.raf); Galaxy.art = Galaxy.art || makeArt();
+  cancelAnimationFrame(Galaxy.raf); Galaxy.art = Galaxy.art || loadArt();
   const ctx = cv.getContext('2d');
   const frame = now => {
     if (!cv.isConnected) return;
@@ -212,7 +240,7 @@ function startGalaxy(cv, getW, tip) {
       path(R); ctx.strokeStyle = lit ? 'rgba(255,214,140,.7)' : 'rgba(170,185,235,.13)'; ctx.lineWidth = lit ? 1.5 : 1; ctx.stroke();
     }
     const belt = seedRand(404); ctx.fillStyle = '#cdbb9c';
-    for (let d = 0; d < 420; d++) { const th = belt() * 7 + time * 0.018, rr = 262 + (belt() - 0.5) * 34, p = project(Math.cos(th) * rr, (belt() - 0.5) * 8, Math.sin(th) * rr, W, H); ctx.globalAlpha = 0.14 + belt() * 0.35; const sz = (0.5 + belt() * 1.5) * p.k; ctx.fillRect(p.x, p.y, sz, sz); }
+    for (let d = 0; d < 420; d++) { const th = belt() * 7 + time * 0.018, rr = 262 + (belt() - 0.5) * 34, p = project(Math.cos(th) * rr, (belt() - 0.5) * 8, Math.sin(th) * rr, W, H); ctx.globalAlpha = 0.14 + belt() * 0.35; const sz = (0.35 + belt() * 0.85) * p.k; ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
     // bodies, drawn from back to front
     const bodies = [{ sun: true, z: sun.z }];
@@ -228,11 +256,11 @@ function startGalaxy(cv, getW, tip) {
     const lit = AnnaUI.litAt && Date.now() - AnnaUI.litAt < 1800 ? AnnaUI.lit : '', labels = [];
     bodies.forEach(b => {
       if (b.sun) {
-        const pulse = 1 + 0.025 * Math.sin(time * 1.1), k = sun.k * pulse, R = 50 * k;
+        const k = sun.k * (1 + 0.012 * Math.sin(time * 1.1)), R = 54 * k;
         ctx.globalCompositeOperation = 'lighter';
-        [[1.5, 'rgba(255,190,90,.75)'], [3, 'rgba(255,128,48,.3)'], [7.5, 'rgba(190,80,60,.13)']].forEach(([m, col]) => { const gr = ctx.createRadialGradient(sun.x, sun.y, R * 0.7, sun.x, sun.y, R * m); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,100,40,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sun.x, sun.y, R * m, 0, 7); ctx.fill(); });
+        [[2.4, 'rgba(255,150,60,.28)'], [6.5, 'rgba(190,85,55,.11)']].forEach(([m, col]) => { const gr = ctx.createRadialGradient(sun.x, sun.y, R * 0.9, sun.x, sun.y, R * m); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,100,40,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sun.x, sun.y, R * m, 0, 7); ctx.fill(); });
         ctx.globalCompositeOperation = 'source-over';
-        drawBall(ctx, Galaxy.art.sun, sun.x, sun.y, R, time * 0.012, [0, 0, 1], true, dpr);
+        drawSun(ctx, sun.x, sun.y, R, time);
         ctx.font = `700 ${Math.round(Math.max(13, 15 * k))}px Georgia, "Times New Roman", serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,238,190,.75)'; ctx.strokeText(a.name.toUpperCase(), sun.x, sun.y); ctx.fillStyle = '#3b1602'; ctx.fillText(a.name.toUpperCase(), sun.x, sun.y);
         Galaxy.hits.push({ id: 'sun', x: sun.x, y: sun.y, r: R });
@@ -320,7 +348,7 @@ Views.anna = {
     function setPause() { const t = a.paused ? 'Resume animation' : 'Pause animation'; pauseBtn.title = t; pauseBtn.setAttribute('aria-label', t); pauseBtn.textContent = a.paused ? '▶' : '❚❚'; }
     if (a.paused === undefined) a.paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setPause();
-    const head = el('div', { class: 'annahead' }, el('span', {}), el('h1', { class: 'annatitle' }, a.name),
+    const head = el('div', { class: 'annahead' },
       el('div', { class: 'annabtns' }, pauseBtn,
         el('button', { class: 'round', id: 'annamic', title: 'Voice input (push to talk)', 'aria-label': 'Voice input', onclick: () => { setOpen(true); toggleListening(input); } }, icon('mic')),
         el('button', { class: 'round', title: 'Settings', 'aria-label': 'Anna settings', onclick: annaSettings }, icon('gear'))));
