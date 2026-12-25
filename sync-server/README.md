@@ -42,3 +42,7 @@ the lock passphrase, window layout.
 
 One account per passphrase, up to 8 MB of data. The server checks a hash of a sign-in token, so only someone who knows the
 passphrase can read or replace the copy. There is no rate limit built in: use a long passphrase.
+
+## Food photos (Cloudflare only)
+
+The Worker can read food photos with Workers AI for people who have a sync account on it. Redeploy to add it (`npx wrangler deploy` in this folder). It stops after 100 photos a day. The Docker/Node server does not do this.

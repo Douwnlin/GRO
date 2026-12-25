@@ -3,7 +3,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { handle, liveAuth, route, hello, notFound, cors } from './core.js';
+import { handle, liveAuth, route, hello, notFound, cors, reply } from './core.js';
 
 const PORT = +process.env.PORT || 8787, DIR = process.env.DATA_DIR || './data', LIMIT = 9 * 1024 * 1024;
 await fs.mkdir(DIR, { recursive: true });
@@ -32,6 +32,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/') return send(res, hello());
     const id = route(url.pathname);
     if (!id) return send(res, notFound());
+    if (url.pathname.endsWith('/vision')) return send(res, reply({ error: 'no ai' }, 501));
     const buf = ['GET', 'HEAD'].includes(req.method) ? null : await body(req);
     const r = new Request('http://x' + req.url, { method: req.method, headers: req.headers, body: buf && buf.length ? buf : undefined });
     const out = await lock(id, () => handle(r, storeFor(id)));

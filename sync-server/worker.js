@@ -1,11 +1,12 @@
 // Cloudflare Worker: one Durable Object (with its own small SQLite database) per sync id.
 import { handle, liveAuth, route, hello, notFound, cors } from './core.js';
+import { vision, PER_DAY } from './vision.js';
 
 const CHUNK = 900000;   // a stored value may not be larger than 2 MB, so long blobs are split
 
 export class SyncBox {
-  constructor(ctx) {
-    this.ctx = ctx; this.queue = Promise.resolve();
+  constructor(ctx, env) {
+    this.env = env; this.ctx = ctx; this.queue = Promise.resolve();
     // Keep-alive pings are answered without waking the object.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -29,8 +30,22 @@ export class SyncBox {
   }
   // One request at a time, so two devices cannot both pass the same version check.
   one(fn) { const run = this.queue.then(fn, fn); this.queue = run.catch(() => {}); return run; }
+  // Counts photos per day, in one shared box.
+  async spend() {
+    const day = new Date().toISOString().slice(0, 10), used = (await this.ctx.storage.get('ai')) || {};
+    const n = used.day === day ? used.n : 0;
+    if (n >= PER_DAY) return false;
+    await this.ctx.storage.put('ai', { day, n: n + 1 });
+    return true;
+  }
   async fetch(request) {
-    if (new URL(request.url).pathname.endsWith('/live')) {
+    const path = new URL(request.url).pathname;
+    if (path === '/spend') return new Response(null, { status: (await this.one(() => this.spend())) ? 204 : 429 });
+    if (path.endsWith('/vision')) {
+      const budget = this.env.BOX.get(this.env.BOX.idFromName('ai-budget'));
+      return vision(request, this.store(), this.env.AI, async () => (await budget.fetch('https://box/spend')).status === 204);
+    }
+    if (path.endsWith('/live')) {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       if (!(await this.one(() => liveAuth(request.headers.get('sec-websocket-protocol'), this.store())))) return new Response('unauthorized', { status: 401 });
       const pair = new WebSocketPair();

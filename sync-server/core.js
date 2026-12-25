@@ -1,7 +1,7 @@
 // GRO sync server core. It only ever sees ciphertext: the app encrypts everything with a key that is derived from
 // the sync passphrase on your devices and never leaves them. Shared by the Cloudflare Worker and the Docker server.
 const MAX = 8 * 1024 * 1024;   // largest stored blob, in characters
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, PUT, DELETE, OPTIONS', 'access-control-max-age': '86400' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-max-age': '86400' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 async function sha256(s) {
@@ -57,7 +57,8 @@ export async function handle(request, store) {
   return json({ error: 'method' }, 405);
 }
 
-export const route = pathname => { const m = pathname.match(/^\/v1\/([0-9a-f]{32})(?:\/live)?$/); return m ? m[1] : null; };
+export const reply = json;
+export const route = pathname => { const m = pathname.match(/^\/v1\/([0-9a-f]{32})(?:\/(?:live|vision))?$/); return m ? m[1] : null; };
 export const hello = () => json({ gro: 'sync', ok: true });
 export const notFound = () => json({ error: 'not found' }, 404);
 export const cors = CORS;

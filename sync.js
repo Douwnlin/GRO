@@ -80,6 +80,8 @@
   const shared = () => {
     const c = Object.assign({}, S); delete c.sync; delete c.wins; delete c.calMode;
     c.connectors = (S.connectors || []).map(x => Object.assign({}, x, { key: '' }));
+    if (c.anna && c.anna.llm) { const llm = Object.assign({}, c.anna.llm); delete llm.key; c.anna = Object.assign({}, c.anna, { llm }); }
+    if (c.photoAI) { c.photoAI = Object.assign({}, c.photoAI); delete c.photoAI.key; }
     return c;
   };
   const payload = () => stable(shared());
@@ -110,6 +112,7 @@
   // Put a set of shared data on screen. Keys, window layout and calendar view stay as they are on this device.
   function put(n, before) {
     const keys = {}; (S.connectors || []).forEach(x => { keys[x.id] = x.key || ''; });
+    const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key;
     applying = true;
     try {
       S = Object.assign(DEFAULTS(), n, { sync: S.sync, wins: S.wins, calMode: S.calMode });
@@ -117,6 +120,8 @@
       S.look = Object.assign({ global: {}, pages: {}, extras: {} }, S.look);
       S.money = Object.assign({ balance: 0, currency: 'EUR', items: [] }, S.money);
       S.connectors = (S.connectors || []).map(x => Object.assign({}, x, { key: keys[x.id] || '' }));
+      if (annaKey) { S.anna = S.anna || {}; S.anna.llm = Object.assign({}, S.anna.llm, { key: annaKey }); }
+      if (photoKey) S.photoAI = Object.assign({}, S.photoAI, { key: photoKey });
       save();
       if (payload() !== before) { if (typeof applyLang === 'function' && S.lang !== JSON.parse(before).lang) setLanguage(S.lang); App.render(); }
     } finally { applying = false; }

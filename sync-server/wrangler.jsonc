@@ -2,6 +2,7 @@
   "name": "gro-sync",
   "main": "worker.js",
   "compatibility_date": "2025-01-01",
+  "ai": { "binding": "AI" },
   "durable_objects": { "bindings": [{ "name": "BOX", "class_name": "SyncBox" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncBox"] }]
 }

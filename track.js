@@ -330,9 +330,9 @@ function diaryView() {
     rows, el('button', { class: 'fd-add', onclick: onAdd }, plus(), el('span', {}, addLabel)));
   const meals = MEALS.map(([m, title]) => {
     const items = D.food.filter(x => x.meal === m);
-    return block(title, total(items, 'kcal'), items.map(x => el('button', { class: 'fd-row', onclick: () => foodDialog(date, m, x) },
-      el('span', {}, el('span', { 'data-user': '' }, x.name), (x.qty || 1) !== 1 ? el('small', { 'data-user': '' }, ` × ${x.qty}`) : null), el('b', { 'data-user': '' }, show(x.kcal * (x.qty || 1))))),
-      'Add food', () => foodDialog(date, m));
+    return block(title, total(items, 'kcal'), items.map(x => el('button', { class: 'fd-row', onclick: () => (x.g ? portionDialog(date, x) : foodDialog(date, m, x)) },
+      el('span', {}, el('span', { 'data-user': '' }, x.name), (x.qty || 1) !== 1 ? el('small', { 'data-user': '' }, ` × ${x.qty}`) : null, x.g ? el('small', { 'data-user': '' }, ` · ${show(x.g)} g`) : null), el('b', { 'data-user': '' }, show(x.kcal * (x.qty || 1))))),
+      'Add food', () => addFood(date, m));
   });
   const exercise = block('Exercise', burned, D.ex.map(x => el('button', { class: 'fd-row', onclick: () => exerciseDialog(date, x) }, el('span', { 'data-user': '' }, x.name), el('b', { 'data-user': '' }, show(x.kcal)))),
     'Add exercise', () => exerciseDialog(date));
@@ -341,12 +341,16 @@ function diaryView() {
     el('div', { class: 'tk-head' }, el('b', {}, 'Water'), el('span', { class: 'grow' }), el('b', { 'data-user': '' }, `${D.water} / ${g.water}`)),
     el('div', { class: 'fd-glasses' }, Array.from({ length: Math.max(g.water, D.water) }, (_, i) => el('button', { class: i < D.water ? 'on' : '', title: 'Glasses of water', 'aria-label': 'Glasses of water', onclick: () => setWater(i + 1 === D.water ? i : i + 1) }))));
 
+  const sums = dayNutrients(D.food);
+  const details = Object.keys(sums).length ? el('details', { class: 'card fd-details', open: !!TrackUI.open.facts, ontoggle: e => { TrackUI.open.facts = e.target.open; } },
+    el('summary', {}, 'All nutrients today'), factsTable(sums), el('p', { class: 'hint' }, 'Foods you typed in yourself only count towards protein, carbs and fat.')) : null;
+
   return [
     el('div', { class: 'fd-date' },
       el('button', { class: 'ghost', title: 'Previous day', 'aria-label': 'Previous day', onclick: () => go(shiftDay(date, -1)) }, '‹'),
       el('button', { class: 'ghost fd-day', title: 'Back to today', onclick: () => go(today()) }, dayName ? el('b', {}, dayName) : el('b', { 'data-user': '' }, new Date(date + 'T00:00').toLocaleDateString(LC(), { weekday: 'short', day: 'numeric', month: 'short' }))),
       el('button', { class: 'ghost', title: 'Next day', 'aria-label': 'Next day', disabled: date >= today(), onclick: () => go(shiftDay(date, 1)) }, '›')),
-    el('div', { class: 'fd-layout' }, el('div', { class: 'fd-side' }, summary, water), el('div', { class: 'fd-main' }, meals, exercise))];
+    el('div', { class: 'fd-layout' }, el('div', { class: 'fd-side' }, summary, water), el('div', { class: 'fd-main' }, meals, exercise, details))];
 }
 function caloriesCard() {
   const diary = TK().diary || {}, rg = TrackUI.range.kcal || '30', since = rg === 'all' ? 0 : Date.now() - (+rg) * DAYMS;

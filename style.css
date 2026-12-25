@@ -460,3 +460,23 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 @media (max-width:860px) { .fd-layout { grid-template-columns:minmax(0,1fr); } .fd-side { display:contents; } .fd-summary { order:0; } .fd-main { order:1; } .fd-water { order:2; } }
 .tk-fitbar { display:flex; justify-content:center; margin-bottom:14px; } .tk-fit button { border:0; border-radius:0; padding:5px 18px; } .tk-fit button.on { background:var(--soft); font-weight:600; }
 .tk-routine { cursor:pointer; } .tk-routine:hover { border-color:color-mix(in srgb, var(--accent) 45%, var(--line)); }
+
+/* Food library, barcode, photo */
+.fd-add-dlg { width:min(520px,100%); box-sizing:border-box; } .fd-pane { display:flex; flex-direction:column; gap:10px; min-height:260px; }
+.fd-pane label, .fd-amount label { display:flex; flex-direction:column; gap:4px; } .fd-pane label.check { flex-direction:row; align-items:center; gap:8px; }
+.fd-tabs { align-self:flex-start; max-width:100%; }
+.fd-results { display:flex; flex-direction:column; max-height:46vh; overflow:auto; }
+.fd-results .fd-row, .fd-add-dlg .fd-row { flex:none; align-items:center; }
+.fd-per { display:flex; flex-direction:column; align-items:flex-end; flex:none; } .fd-per small { color:var(--muted); font-size:11px; }
+.fd-searchbar { display:flex; gap:8px; } .fd-searchbar input { flex:1; min-width:0; }
+.fd-video { width:100%; max-height:300px; object-fit:cover; background:#000; border-radius:10px; } .fd-video[hidden] { display:none; }
+.fd-shot { max-width:100%; max-height:200px; align-self:center; border-radius:10px; }
+.fd-amount, .fd-pane form:not(.fd-searchbar) { display:flex; flex-direction:column; gap:10px; }
+.fd-kcal { display:flex; align-items:baseline; gap:6px; } .fd-bignum { font-size:30px; }
+.fd-facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); column-gap:16px; }
+.fd-facts > div { display:flex; justify-content:space-between; gap:8px; border-top:1px solid var(--line); padding:5px 0; font-size:13px; } .fd-facts span { color:var(--muted); } .fd-facts b { font-weight:500; white-space:nowrap; }
+.fd-details summary { cursor:pointer; font-weight:600; } .fd-details[open] summary { margin-bottom:8px; }
+.fd-ai { display:flex; flex-direction:column; gap:8px; border-top:1px solid var(--line); padding-top:10px; }
+.fd-seen { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; border-top:1px solid var(--line); padding:8px 0; }
+.fd-seenctl { grid-column:1 / -1; display:flex; align-items:center; gap:6px; } .fd-seenctl input { width:76px; } .fd-seenctl select { flex:1; min-width:0; }
+.fd-add-dlg .grid2 { grid-template-columns:repeat(2,minmax(0,1fr)); } .fd-add-dlg .grid2 > * { min-width:0; } .fd-add-dlg select { width:100%; min-width:0; } .fd-add-dlg { overflow-x:hidden; }
