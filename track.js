@@ -358,8 +358,8 @@ function caloriesCard() {
     lineChart(pts, goals().kcal, 'kcal'));
 }
 
-// Three subpages: Fitness (diary and progress), Self-mastery (time-since stopwatches), Routines (counters with graphs).
-const TABS = [['fitness', 'Fitness'], ['mastery', 'Self-mastery'], ['routines', 'Routines']];
+// Three subpages: Fitness (diary and progress), Streaks (time-since stopwatches), Routines (counters with graphs).
+const TABS = [['fitness', 'Fitness'], ['mastery', 'Streaks'], ['routines', 'Routines']];
 const FIT = [['diary', 'Diary'], ['progress', 'Progress']];
 Views.track = {
   render(root) {
