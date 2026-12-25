@@ -126,7 +126,8 @@ const Brain = (() => {
     const history = log.filter(m => !m.error).slice(-12).map(m => ({ role: m.role, content: m.text || '(saved)' }));
     log.push({ role: 'user', text, at: Date.now() });
     busy = true; live = ''; save(); App.render();
-    let raw = '', error = '', outside = false, acts = [], note = '';
+    let raw = '', error = '', outside = false, acts = [], note = '', why = '', plain = false;
+    const began = Date.now();
     // a very short follow-up ("and Sunday?") needs the question before it
     const asked = () => (text.split(/\s+/).length < 4 ? history.filter(m => m.role === 'user').slice(-1).map(m => m.content + ' ').join('') : '') + text;
     const failed = e => /sign-in/.test(e.message) ? 'Web search needs a sign-in: run ollama signin.' : /402/.test(e.message) ? 'Web search has no credit left on your Ollama account.' : 'Web search failed.';
@@ -149,10 +150,17 @@ const Brain = (() => {
       for (let round = 0; round < 6 && !error; round++) {
         wait();
         const tools = web ? Hands.TOOLS.concat(Hands.WEB) : Hands.TOOLS;
-        const body = here ? { model: llm().model, stream: true, messages, reasoning_effort: o.think ? 'medium' : 'none', ...(round < 5 ? { tools } : {}) }
+        const body = here ? { model: llm().model, stream: true, messages, ...(plain ? {} : { reasoning_effort: o.think ? 'medium' : 'none' }), ...(round < 5 ? { tools } : {}) }
           : { model: llm().model || MODELS[0][0], stream: true, max_tokens: o.think ? 16000 : 4000, thinking: { type: o.think ? 'enabled' : 'disabled' }, messages, tools, tool_choice: round < 5 ? 'auto' : 'none' };
         const r = await fetch(here ? localUrl() : URL_, { method: 'POST', headers: { 'content-type': 'application/json', ...(here ? {} : { authorization: 'Bearer ' + llm().key }) }, body: JSON.stringify(body), signal: mine.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
-        if (r.status !== 200) { error = here ? (r.status === 404 ? 'The local model was not found. Download it first with ollama pull.' : 'The local model answered with an error.') : errorText(r.status); break; }
+        if (r.status !== 200) {
+          let said = ''; try { said = await r.text(); const j = JSON.parse(said); said = (j.error && (j.error.message || j.error)) || said; } catch (e) {}
+          said = String(said).replace(/\s+/g, ' ').trim().slice(0, 300);
+          // some models refuse the thinking switch: ask again without it
+          if (here && !plain && r.status === 400 && /think|reasoning/i.test(said)) { plain = true; round--; continue; }
+          why = 'HTTP ' + r.status + (said ? ': ' + said : '');
+          error = here ? (r.status === 404 ? 'The local model was not found. Download it first with ollama pull.' : 'The local model answered with an error.') : errorText(r.status); break;
+        }
         const reader = r.body.getReader(), dec = new TextDecoder(), calls = []; let buf = '', content = '', thought = '';
         for (;;) {
           const { value, done } = await reader.read(); if (done) break;
@@ -160,7 +168,7 @@ const Brain = (() => {
           const lines = buf.split('\n'); buf = lines.pop();
           for (const line of lines) {
             if (!line.startsWith('data:')) continue;
-            let d; try { d = JSON.parse(line.slice(5)).choices[0].delta || {}; } catch (e) { continue; }
+            let d; try { const j = JSON.parse(line.slice(5)); if (j.error) { why = String(j.error.message || j.error).slice(0, 300); error = here ? 'The local model answered with an error.' : errorText(0); continue; } d = j.choices[0].delta || {}; } catch (e) { continue; }
             content += d.content || ''; thought += d.reasoning_content || '';
             (d.tool_calls || []).forEach(c => {
               const t = calls[c.index || 0] = calls[c.index || 0] || { id: '', type: 'function', function: { name: '', arguments: '' } };
@@ -192,13 +200,15 @@ const Brain = (() => {
         if (raw) raw += '\n';
       }
       if (!raw.trim() && !acts.length && !error) error = errorText(0);
-    } catch (e) { if (!raw && !acts.length) error = opts().off ? 'Anna is switched off.' : here ? 'Cannot reach the local model. Is Ollama running?' : 'Cannot reach DeepSeek. Are you online?'; }
+    } catch (e) { why = why || String(e.message || e).slice(0, 300); if (!raw && !acts.length) error = opts().off ? 'Anna is switched off.' : here ? 'Cannot reach the local model. Is Ollama running?' : 'Cannot reach DeepSeek. Are you online?'; }
     clearTimeout(idle);
     if (anna().chat !== log) { busy = false; live = ''; App.render(); return; }   // cleared while answering
-    if (error) log.push({ role: 'assistant', text: error, error: true, acts, at: Date.now() });
+    const took = Math.round((Date.now() - began) / 1000) + ' s';
+    if (error) { Hands.note('Error', [error, why, took].filter(Boolean).join(' · '), { state: 'fail' }); log.push({ role: 'assistant', text: error, why, error: true, acts, at: Date.now() }); }
     else {
       const p = parse(raw);
       const saved = o.learn ? p.learned.map(([v, k]) => remember(v, k)).filter(Boolean) : [];
+      Hands.note('Answer', p.clean + ' · ' + took);
       log.push({ role: 'assistant', text: p.clean, note, acts, saved: saved.map(x => x.id), at: Date.now() });
     }
     anna().chat = log.slice(-40);
@@ -221,6 +231,7 @@ const Brain = (() => {
     const acts = (m.acts || []).filter(x => x.op), waiting = acts.filter(x => x.state === 'wait');
     return el('div', { class: 'msg ' + (m.role === 'user' ? 'me' : 'her') + (m.error ? ' err' : '') },
       m.text ? (m.error ? el('p', {}, m.text) : el('p', { 'data-user': '' }, m.text)) : null,
+      m.why ? el('p', { class: 'hint', 'data-user': '' }, m.why) : null,
       m.note ? el('p', { class: 'hint' }, m.note) : null,
       acts.map(change),
       waiting.length > 1 ? el('div', { class: 'act' }, el('button', { class: 'primary small', onclick: () => { waiting.forEach(x => Hands.run(x)); App.render(); } }, 'Allow all')) : null,
@@ -305,7 +316,7 @@ const Brain = (() => {
       box('Activity log',
         entries.length ? el('div', { class: 'actlog' }, entries.map(e => {
           const act = e.id && e.state === 'done' ? actOf(e.id) : null;
-          return el('div', { class: 'logrow' }, el('small', { 'data-user': '' }, new Date(e.at).toLocaleString(LC(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })),
+          return el('div', { class: 'logrow' + (e.state === 'fail' ? ' bad' : '') }, el('small', { 'data-user': '' }, new Date(e.at).toLocaleString(LC(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })),
             el('b', {}, e.label), el('span', { 'data-user': '' }, e.detail || ''), e.state ? el('i', {}, STATES[e.state]) : null,
             act && Hands.canUndo(act) ? el('button', { class: 'ghost small', onclick: () => { Hands.undo(act); App.render(); } }, 'Undo') : null);
         })) : el('p', { class: 'sempty' }, 'Nothing yet.'),

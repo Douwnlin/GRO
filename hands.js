@@ -87,7 +87,7 @@ const Hands = (() => {
   }
   // ---- the activity log: everything Anna did, kept on this device ----
   const log = () => (anna().actlog = Array.isArray(anna().actlog) ? anna().actlog : []);
-  function note(label, detail, more) { const l = log(); l.push(Object.assign({ at: Date.now(), label, detail: cut(detail, 200) }, more)); if (l.length > 500) l.splice(0, l.length - 500); }
+  function note(label, detail, more) { const l = log(); l.push(Object.assign({ at: Date.now(), label, detail: cut(detail, 400) }, more)); if (l.length > 500) l.splice(0, l.length - 500); }
   const mark = act => { const e = log().find(x => x.id === act.id); if (e) e.state = act.state; };
   const off = () => !!Brain.options().off;
   function skip(act) { act.state = 'skip'; mark(act); save(); }
