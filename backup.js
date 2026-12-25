@@ -101,4 +101,4 @@ function backupPanel() {
       el('button', { class: 'primary', onclick: async () => { toast(await B.make('manual') ? 'Backup saved.' : 'There is nothing to back up yet.'); App.render(); } }, 'Back up now'))),
     card('', list.length ? list.map(row) : el('p', { class: 'hint' }, 'No backups yet.')));
 }
-if (!SUBPAGES.some(s => s[0] === 'backups')) SUBPAGES.push(['backups', 'Backups']);
+if (!SUBPAGES.some(s => s[0] === 'backups')) SUBPAGES.splice(SUBPAGES.findIndex(s => s[0] === 'language') + 1, 0, ['backups', 'Backups']);
