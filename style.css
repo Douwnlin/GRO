@@ -570,3 +570,9 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .space .sbar.open .sbubble { display:none; }
 .space .sprop { bottom:84px; }
 @media (prefers-reduced-motion: reduce) { .space .sbar { transition:none; } }
+/* Anna: mic and settings sit bottom right */
+.space .annahead { bottom:18px; align-items:start; }
+.space .annabtns { position:absolute; right:0; bottom:4px; }
+.space .spanel { bottom:78px; max-height:none; }
+.space .sbar.open { width:min(560px, calc(100% - 232px)); }
+@media (max-width:640px) { .space .annabtns { bottom:64px; } .space .sbar.open { width:calc(100% - 32px); } .space .spanel { bottom:134px; } }

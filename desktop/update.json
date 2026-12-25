@@ -1,7 +1,7 @@
 {
- "version": "1.12.1",
- "url": "gro-web-1.12.1.zip",
- "sha256": "b5088495fcb2d3f54a61dd2e7d9847cf0ddc14fe732bc5c230113b72d8f55fbc",
+ "version": "1.13.0",
+ "url": "gro-web-1.13.0.zip",
+ "sha256": "945841ecc25c40c3fafb9dda86c31a5d11fa2ed20f15dac75401dfb85d7283d3",
  "installer": {
   "version": "1.2.0",
   "url": "GRO-Setup-1.2.0.exe",
