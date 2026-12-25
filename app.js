@@ -119,6 +119,32 @@ function railDrag(e, id) {
   addEventListener('pointermove', mv); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 }
 
+// Narrow screens: the Mail and Tasks menus sit in a drawer on the left, opened with a small lip button.
+const Drawer = {
+  lip: null, view: '',
+  set(open) {
+    document.body.classList.toggle('drawer-open', open);
+    if (!this.lip) return;
+    this.lip.textContent = open ? '<' : '>';
+    this.lip.title = open ? 'Close menu' : 'Open menu';
+    this.lip.setAttribute('aria-label', this.lip.title);
+    this.lip.setAttribute('aria-expanded', String(open));
+  },
+  sync(view) {
+    const has = view === 'mail' || view === 'tasks';
+    if (!this.lip) {
+      this.lip = el('button', { class: 'drawer-lip', type: 'button', 'data-user': '1', onclick: () => this.set(!document.body.classList.contains('drawer-open')) });
+      const shade = el('div', { class: 'drawer-shade', onclick: () => this.set(false) });
+      document.body.append(shade, this.lip);
+      // Picking a place in the drawer closes it.
+      document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.side .snav, .side button.wide')) this.set(false); });
+      addEventListener('keydown', e => { if (e.key === 'Escape') this.set(false); });
+    }
+    document.body.classList.toggle('hasdrawer', has);
+    if (view !== this.view || !has) { this.view = view; this.set(false); }
+  }
+};
+
 const App = {
   view: 'anna',
   badge(id) {
@@ -137,7 +163,7 @@ const App = {
     el('button', { class: 'railbtn' + (this.view === 'settings' ? ' on' : ''), title: 'Settings', onclick: () => { location.hash = '#settings'; } }, icon('gear'), 'Settings'));
   },
   render() {
-    if (SOLO) { this.view = SOLO; applyLook(SOLO); const r = $('#view'); r.className = 'v-' + SOLO; Views[SOLO].render(r); return; }
+    if (SOLO) { this.view = SOLO; applyLook(SOLO); const r = $('#view'); r.className = 'v-' + SOLO; Views[SOLO].render(r); Drawer.sync(SOLO); return; }
     if (isOut(this.view)) { const f = PAGES.find(p => !isOut(p)); if (f) this.view = f; }
     applyLook(this.view);
     this.renderNav();
@@ -145,6 +171,7 @@ const App = {
     root.className = 'v-' + this.view;
     if (isOut(this.view)) root.replaceChildren(el('p', { class: 'empty big' }, 'Every page is open in its own window. Close one (✕) to bring it back here.'));
     else Views[this.view].render(root);
+    Drawer.sync(isOut(this.view) ? '' : this.view);
     renderWins();
   }
 };
