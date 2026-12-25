@@ -8,7 +8,7 @@ const DEFAULT_AGENTS = () => [
   { id: 'money', name: 'Money', enabled: true, role: 'Tracks income, bills and the forecast.', instructions: '' },
   { id: 'mediator', name: 'Language mediator', enabled: false, role: 'Rewrites and translates messages so they land the way you mean them.', instructions: '' }
 ];
-const AnnaUI = { sel: 'tasks', lit: '', litAt: 0, listening: false, rec: null };
+const AnnaUI = { sel: '', open: false, draft: '', lit: '', litAt: 0, listening: false, rec: null };
 
 function anna() {
   S.anna = S.anna || {};
@@ -40,7 +40,7 @@ function submitRequest(text) {
   text = text.trim(); if (!text) return;
   const agent = routeRequest(text), a = anna();
   a.log.unshift({ id: uid(), text, agent, at: Date.now(), status: agent ? 'proposed' : 'unrouted' });
-  a.log = a.log.slice(0, 40); AnnaUI.lit = agent; AnnaUI.litAt = Date.now(); AnnaUI.sel = agent || AnnaUI.sel; commit();
+  a.log = a.log.slice(0, 40); AnnaUI.lit = agent; AnnaUI.litAt = Date.now(); commit();
 }
 function confirmRequest(r) {
   if (r.agent === 'tasks' || r.agent === 'calendar') { const t = addTaskFromText(r.text); if (t) toast('Task added: ' + t.title); }
@@ -56,7 +56,7 @@ function toggleListening(input) {
   if (!SR) return toast('Voice dictation is not available in this browser. Typing and your ElevenLabs link still work.');
   if (AnnaUI.listening && AnnaUI.rec) { AnnaUI.rec.stop(); return; }
   const rec = new SR(); AnnaUI.rec = rec; rec.lang = anna().voice.lang || 'en-US'; rec.interimResults = true; rec.continuous = false;
-  rec.onresult = e => { input.value = [...e.results].map(r => r[0].transcript).join(' '); };
+  rec.onresult = e => { input.value = AnnaUI.draft = [...e.results].map(r => r[0].transcript).join(' '); };
   rec.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone permission was refused.' : 'Voice input stopped: ' + e.error);
   rec.onend = () => { AnnaUI.listening = false; const b = $('#annamic'); if (b) b.classList.remove('on'); if (anna().voice.autoSend && input.value.trim()) { submitRequest(input.value); } };
   AnnaUI.listening = true; const b = $('#annamic'); if (b) b.classList.add('on');
@@ -188,11 +188,17 @@ function optimizeLayout() {
 
 Views.anna = {
   render(root) {
-    const a = anna(); AnnaUI.sel = AnnaUI.sel || (a.agents[0] || {}).id;
-    const input = el('input', { class: 'annain', placeholder: `Tell ${a.name} what you need, e.g. "Call the bank tomorrow at 10 for 20m"`, onkeydown: e => { if (e.key === 'Enter') submitRequest(input.value); } });
+    const a = anna();
+    const send = () => { const v = input.value; AnnaUI.draft = ''; if (v.trim()) submitRequest(v); else setOpen(false); };
+    const input = el('input', { class: 'annain', autocomplete: 'off', 'aria-label': 'Type a message', value: AnnaUI.draft,
+      oninput: e => { AnnaUI.draft = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') send(); else if (e.key === 'Escape') setOpen(false); },
+      onblur: () => setTimeout(() => { if (input.isConnected && !input.value.trim() && !bar.contains(document.activeElement)) setOpen(false); }, 150) });
+    const bubble = el('button', { class: 'sbubble', title: 'Type a message', 'aria-label': 'Type a message', onclick: () => { setOpen(true); input.focus(); } }, icon('chat'));
+    const bar = el('div', { class: 'sbar' + (AnnaUI.open ? ' open' : '') }, bubble, input, el('button', { class: 'ssend', title: 'Send', 'aria-label': 'Send', onclick: send }, '➤'));
+    function setOpen(on) { AnnaUI.open = on; bar.classList.toggle('open', on); if (!on) input.blur(); }
     const head = el('div', { class: 'annahead' }, el('span', {}), el('h1', { class: 'annatitle' }, a.name),
       el('div', { class: 'annabtns' },
-        el('button', { class: 'round', id: 'annamic', title: 'Voice input (push to talk)', 'aria-label': 'Voice input', onclick: () => toggleListening(input) }, icon('mic')),
+        el('button', { class: 'round', id: 'annamic', title: 'Voice input (push to talk)', 'aria-label': 'Voice input', onclick: () => { setOpen(true); toggleListening(input); } }, icon('mic')),
         el('button', { class: 'round', title: 'Settings', 'aria-label': 'Anna settings', onclick: annaSettings }, icon('gear'))));
     const cv = el('canvas', { class: 'galaxy', tabindex: 0, 'aria-label': 'Galaxy of agents. Arrow keys rotate, plus and minus zoom.' });
     const panel = el('aside', { class: 'spanel', hidden: true }), chips = el('div', { class: 'schips' }), prop = el('div', { class: 'sprop', hidden: true });
@@ -201,8 +207,7 @@ Views.anna = {
         el('button', { class: 'small', title: 'Move the busiest agents closer to the sun', onclick: () => { optimizeLayout(); drawPanel(); } }, 'Optimise layout'),
         el('button', { class: 'small', onclick: () => { Galaxy.yaw = 0.6; Galaxy.pitch = 0.5; Galaxy.zoom = 1; } }, 'Reset view'))),
       panel, prop,
-      el('div', { class: 'sbar' }, input, el('button', { class: 'primary', onclick: () => submitRequest(input.value) }, 'Send')),
-      el('p', { class: 'shint' }, 'Drag to rotate · scroll to zoom · drag a planet in or out to change its priority · click the sun for settings'));
+      bar);
     function drawChips() { fill(chips, a.agents.map(g => el('button', { class: 'chipA' + (AnnaUI.sel === g.id ? ' on' : '') + (g.enabled ? '' : ' off'), onclick: () => { AnnaUI.sel = g.id; drawChips(); drawPanel(); } }, el('i', { style: `background:${g.color}` }), g.name))); }
     function drawPanel() {
       const g = a.agents.find(x => x.id === AnnaUI.sel); if (!g) { panel.hidden = true; return; }
@@ -226,7 +231,8 @@ Views.anna = {
         el('button', { class: 'primary small', onclick: () => confirmRequest(r) }, 'Confirm'), ' ', el('button', { class: 'small', onclick: () => { r.status = 'dismissed'; commit(); } }, 'Dismiss')));
       prop.hidden = false;
     }
-    root.replaceChildren(el('div', { class: 'page anna' }, head, space));
+    space.prepend(head);
+    root.replaceChildren(el('div', { class: 'page anna' }, space));
     drawChips(); drawPanel(); drawProp();
     galaxyPointer(cv, id => { AnnaUI.sel = id; drawChips(); drawPanel(); }, annaSettings, id => { AnnaUI.sel = id; drawChips(); drawPanel(); });
     startGalaxy(cv);
@@ -263,10 +269,10 @@ function annaSettings() {
           el('input', { type: 'checkbox', checked: g.enabled, title: 'On', onchange: e => { g.enabled = e.target.checked; commit(); } }),
           el('input', { value: g.name, class: 'grow', onchange: e => { g.name = e.target.value.trim() || g.name; commit(); } }),
           el('input', { value: g.role, class: 'agrole grow', onchange: e => { g.role = e.target.value; save(); } }),
-          el('button', { class: 'ghost', title: 'Remove agent', onclick: () => { a.agents.splice(i, 1); if (AnnaUI.sel === g.id) AnnaUI.sel = (a.agents[0] || {}).id; commit(); draw(); } }, '✕'))),
+          el('button', { class: 'ghost', title: 'Remove agent', onclick: () => { a.agents.splice(i, 1); if (AnnaUI.sel === g.id) AnnaUI.sel = ''; commit(); draw(); } }, '✕'))),
         el('div', { class: 'dlg-actions' },
           el('button', { onclick: () => { a.agents.push({ id: uid(), name: 'New agent', enabled: true, role: 'Describe what this agent does.', instructions: '' }); commit(); draw(); } }, 'Add agent'),
-          el('button', { class: 'ghost', onclick: () => { a.agents = DEFAULT_AGENTS(); AnnaUI.sel = 'tasks'; commit(); draw(); } }, 'Reset agents'),
+          el('button', { class: 'ghost', onclick: () => { a.agents = DEFAULT_AGENTS(); AnnaUI.sel = ''; commit(); draw(); } }, 'Reset agents'),
           el('span', { class: 'grow' }), el('button', { class: 'primary', onclick: close }, 'Done')));
     };
     draw(); return box;

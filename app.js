@@ -7,6 +7,7 @@ const ICONS = {
   money: '<circle cx="12" cy="12" r="8"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.7-1.5-1.6 0-2.8 1-2.8 2.3 0 3 5.7 1.5 5.7 4.4 0 1.3-1.2 2.3-2.9 2.3-1.3 0-2.4-.6-2.9-1.7M8 11.5h5M8 13.5h5"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/>',
   anna: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/>',
+  chat: '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4z"/>',
   mic: '<rect x="9" y="4" width="6" height="10" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3M9 20h6"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   gear: '<path d="M19.42 10.34 L22.11 10.68 L22.11 13.32 L19.42 13.66 L18.42 16.07 L20.09 18.22 L18.22 20.09 L16.07 18.42 L13.66 19.42 L13.32 22.11 L10.68 22.11 L10.34 19.42 L7.93 18.42 L5.78 20.09 L3.91 18.22 L5.58 16.07 L4.58 13.66 L1.89 13.32 L1.89 10.68 L4.58 10.34 L5.58 7.93 L3.91 5.78 L5.78 3.91 L7.93 5.58 L10.34 4.58 L10.68 1.89 L13.32 1.89 L13.66 4.58 L16.07 5.58 L18.22 3.91 L20.09 5.78 L18.42 7.93Z"/><circle cx="12" cy="12" r="3.2"/>',
@@ -119,7 +120,7 @@ function railDrag(e, id) {
 }
 
 const App = {
-  view: 'today',
+  view: 'anna',
   badge(id) {
     if (id === 'tasks') return S.tasks.filter(t => !t.done && t.due && t.due <= today()).length;
     if (id === 'mail') { wakeSnoozed(); return unreadCount(); }
@@ -152,7 +153,7 @@ function route() {
   if (SOLO) { App.render(); return; }
   const name = location.hash.slice(1);
   if (Views[name] && isOut(name)) { history.replaceState(null, '', '#' + (isOut(App.view) ? name : App.view)); App.render(); focusWin(name); return; }
-  App.view = Views[name] ? name : 'today';
+  App.view = Views[name] ? name : 'anna';
   App.render();
 }
 window.addEventListener('hashchange', route);

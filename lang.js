@@ -844,7 +844,8 @@ const PACK_ROWS_3 = [
   ["Record saved", "Eintrag gespeichert", "Registro guardado", "Fiche enregistrée", "Registrazione salvata", "Registo guardado", "Запись сохранена", "记录已保存"],
   ["No records yet. Open a message and add one below it.", "Noch keine Einträge. Öffne eine Nachricht und füge darunter einen hinzu.", "Aún no hay registros. Abre un mensaje y añade uno debajo.", "Aucune fiche. Ouvrez un message et ajoutez-en une en dessous.", "Nessuna registrazione. Apri un messaggio e aggiungila sotto.", "Ainda não há registos. Abra uma mensagem e adicione um abaixo.", "Записей пока нет. Откройте письмо и добавьте запись под ним.", "暂无记录。打开邮件并在下方添加。"],
   ["Sample mail. No account connected.", "Beispielmails. Kein Konto verbunden.", "Correo de ejemplo. Sin cuenta conectada.", "Messages d'exemple. Aucun compte connecté.", "Email di esempio. Nessun account collegato.", "E-mails de exemplo. Sem conta ligada.", "Примеры писем. Аккаунт не подключён.", "示例邮件，未连接账户。"],
-  ["This week", "Diese Woche", "Esta semana", "Cette semaine", "Questa settimana", "Esta semana", "На этой неделе", "本周"]
+  ["This week", "Diese Woche", "Esta semana", "Cette semaine", "Questa settimana", "Esta semana", "На этой неделе", "本周"],
+  ["Type a message", "Nachricht schreiben", "Escribe un mensaje", "Écrire un message", "Scrivi un messaggio", "Escrever mensagem", "Написать сообщение", "输入消息"]
 ];
 PACK_ROWS_3.forEach(r => ['de', 'es', 'fr', 'it', 'pt', 'ru', 'zh'].forEach((c, i) => { PACKS[c][r[0]] = r[i + 1]; }));
 // --- end PACK_ROWS_3 ---
