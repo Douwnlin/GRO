@@ -744,3 +744,4 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .logrow small, .logrow i { opacity:.65; font-style:normal; } .logrow span { flex:1; min-width:120px; overflow-wrap:anywhere; }
 .steps { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:10px; }
 .steps code { display:block; margin-top:4px; padding:6px 8px; border-radius:6px; background:rgba(128,128,128,.14); user-select:all; overflow-wrap:anywhere; }
+.voice { display:flex; flex-direction:column; gap:10px; } .voice textarea { resize:vertical; width:100%; }
