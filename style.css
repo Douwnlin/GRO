@@ -576,3 +576,18 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .space .spanel { bottom:78px; max-height:none; }
 .space .sbar.open { width:min(560px, calc(100% - 232px)); }
 @media (max-width:640px) { .space .annabtns { bottom:64px; } .space .sbar.open { width:calc(100% - 32px); } .space .spanel { bottom:134px; } }
+
+/* settings: clean cards */
+.sbody { max-width:720px; }
+.sblock { gap:14px; }
+.scard { display:flex; flex-direction:column; gap:10px; padding:16px 18px; background:var(--panel); border:1px solid var(--line); border-radius:var(--rc); }
+.scard > p { margin:0; } .scard h3 { margin:0; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.scard .srow { margin-top:0; }
+.scard .lrow { grid-template-columns:150px 1fr; } .scard .lrow.check { grid-template-columns:1fr auto; margin:0; } .scard .seg, .scard select { justify-self:start; }
+.fold { display:block; } .fold summary { cursor:pointer; font-weight:600; } .fold[open] summary { margin-bottom:12px; } .fold > * + * { margin-top:10px; }
+.supd { display:flex; align-items:center; gap:12px; }
+.supd .sec-row small { display:block; color:var(--muted); }
+.sempty { margin:0; padding:36px 16px; text-align:center; color:var(--muted); border:1px dashed var(--line); border-radius:var(--rc); }
+.sadd { align-self:flex-start; }
+.lang .lb { font-size:16px; }
+.sbody .sec-row { display:flex; gap:10px; align-items:center; } .sbody .sec-list { display:flex; flex-direction:column; gap:6px; }

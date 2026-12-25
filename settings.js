@@ -1,12 +1,15 @@
 // Settings page: Appearance (the old Style panel), Language, Connectors.
-const SetUI = { sub: 'appearance', lookPage: 'all', editId: null, showKey: {}, upd: { info: null, msg: '', busy: false, ready: false } };
+const SetUI = { sub: 'appearance', lookPage: 'all', editId: null, showKey: {}, folds: {}, upd: { info: null, msg: '', busy: false, ready: false } };
 const SUBPAGES = [['appearance', 'Appearance'], ['connectors', 'Connectors'], ['language', 'Language'], ['updates', 'Updates']];
+
+// A card, and a fold-away section (stays open across redraws).
+const card = (title, ...kids) => el('section', { class: 'scard' }, title ? el('h3', {}, title) : null, ...kids.flat(Infinity).filter(Boolean));
+const fold = (id, title, ...kids) => el('details', { class: 'scard fold', open: !!SetUI.folds[id], ontoggle: e => { SetUI.folds[id] = e.target.open; } }, el('summary', {}, title), ...kids.flat(Infinity).filter(Boolean));
 
 // ---- Appearance ----
 function lookPanel() {
   const page = SetUI.lookPage, all = page === 'all';
   const own = () => S.look.pages[page] || {};
-  const owners = () => Object.keys(S.look.pages).filter(p => Object.keys(S.look.pages[p]).length).map(p => PAGE_NAMES[p]);
   const redraw = () => { save(); applyLook(App.view); App.render(); };
   const setLook = (key, value) => {
     if (all) S.look.global[key] = value; else S.look.pages[page] = { ...own(), [key]: value };
@@ -17,18 +20,16 @@ function lookPanel() {
   const shown = all ? { ...LOOK_DEFAULTS, ...S.look.global } : lookFor(page);
   const hasOwn = !all && Object.keys(own()).length > 0;
   return el('div', { class: 'look sblock' },
-    el('p', { class: 'hint' }, 'Change the look of one page, or of all pages at once.'),
     el('div', { class: 'chips' }, [['all', 'All pages'], ...Object.entries(PAGE_NAMES).filter(([id]) => id !== 'settings')].map(([id, name]) =>
       el('button', { class: 'chipb' + (page === id ? ' on' : ''), onclick: () => { SetUI.lookPage = id; App.render(); } }, name))),
-    all ? el('p', { class: 'hint' }, 'Applies to every page that has no setting of its own.' + (owners().length ? ` (${owners().join(', ')})` : '')) : null,
-    Object.entries(LOOK_OPTIONS).map(([key, [label, options]]) => el('div', { class: 'lrow' }, el('span', {}, label), seg(options, shown[key], v => setLook(key, v)))),
-    el('div', { class: 'lrow' }, el('span', {}, 'Accent colour'), el('div', { class: 'swatches' },
-      ACCENTS.map(([c, name]) => el('button', { class: 'sw' + (shown.accent === c ? ' on' : ''), title: name, style: `background:${c || 'var(--accent-default, #4a5bd8)'}`, onclick: () => setLook('accent', c) })),
-      el('input', { type: 'color', title: 'Custom colour', value: shown.accent || '#4a5bd8', onchange: e => setLook('accent', e.target.value) }))),
-    !all && PAGE_EXTRAS[page] ? [el('h4', {}, 'Page options'), PAGE_EXTRAS[page].map(([key, label, type, a, b]) => {
+    card('', Object.entries(LOOK_OPTIONS).map(([key, [label, options]]) => el('div', { class: 'lrow' }, el('span', {}, label), seg(options, shown[key], v => setLook(key, v)))),
+      el('div', { class: 'lrow' }, el('span', {}, 'Accent colour'), el('div', { class: 'swatches' },
+        ACCENTS.map(([c, name]) => el('button', { class: 'sw' + (shown.accent === c ? ' on' : ''), title: name, style: `background:${c || 'var(--accent-default, #4a5bd8)'}`, onclick: () => setLook('accent', c) })),
+        el('input', { type: 'color', title: 'Custom colour', value: shown.accent || '#4a5bd8', onchange: e => setLook('accent', e.target.value) })))),
+    !all && PAGE_EXTRAS[page] ? card('Page options', PAGE_EXTRAS[page].map(([key, label, type, a, b]) => {
       if (type === 'bool') return el('label', { class: 'lrow check' }, el('span', {}, label), el('input', { type: 'checkbox', checked: X(page, key, a), onchange: e => setExtra(key, e.target.checked) }));
       return el('div', { class: 'lrow' }, el('span', {}, label), seg(a, X(page, key, b), v => setExtra(key, v)));
-    })] : null,
+    })) : null,
     el('div', { class: 'srow' },
       hasOwn ? el('button', { onclick: () => { delete S.look.pages[page]; redraw(); } }, 'Match all pages') : null,
       el('button', { class: 'ghost', onclick: () => { S.look = { global: {}, pages: {}, extras: S.look.extras }; redraw(); } }, 'Reset all looks')));
@@ -38,17 +39,14 @@ function lookPanel() {
 function languagePanel() {
   const cur = curLang().code;
   return el('div', { class: 'sblock' },
-    el('p', { class: 'hint' }, 'Choose the language of the whole app. Dates follow it too.'),
     el('div', { class: 'langs' }, LANGS.map(l => {
       const on = l.code === cur;
       const row = el(l.pack ? 'button' : 'div', { class: 'lang' + (on ? ' on' : '') + (l.pack ? '' : ' off'), lang: l.code,
         ...(l.pack ? { onclick: () => setLanguage(l.code) } : { 'aria-disabled': 'true', title: l.native + ': not downloaded' }) },
         el('span', { class: 'ln', 'data-user': '1' }, l.native), el('small', { 'data-user': '1' }, l.name),
-        el('em', { class: 'lb' }, on ? 'In use' : l.pack ? 'Downloaded' : 'Not downloaded'));
+        el('em', { class: 'lb' }, on ? '✓' : ''));
       return row;
-    })),
-    el('p', { class: 'hint' }, 'More language packs will be added later.'),
-    el('p', { class: 'hint' }, 'Most of the interface is translated. Some sentences, sample data and anything you typed yourself stay as they are.'));
+    })));
 }
 
 // ---- Connectors ----
@@ -83,28 +81,26 @@ function connectorForm(c) {
     el('label', { class: 'wide' }, el('span', {}, 'API key (optional)'), key),
     el('label', {}, el('span', {}, 'Use for agent'), agent), err,
     el('div', { class: 'srow wide' }, el('button', { class: 'primary', type: 'submit' }, c ? 'Save' : 'Add connector'),
-      c || connList().length || SetUI.editId === 'new' ? el('button', { type: 'button', onclick: () => { SetUI.editId = null; App.render(); } }, 'Cancel') : null));
+      el('button', { type: 'button', onclick: () => { SetUI.editId = null; App.render(); } }, 'Cancel')));
 }
 function connectorsPanel() {
   const list = connList();
   return el('div', { class: 'sblock' },
-    el('p', { class: 'hint' }, 'Link agents or MCP servers by giving a web address (URL) and, if needed, an API key.'),
     list.length ? el('div', { class: 'conns' }, list.map(c => SetUI.editId === c.id ? el('div', { class: 'conn editing' }, connectorForm(c)) :
       el('div', { class: 'conn' + (c.enabled ? '' : ' offc') },
-        el('div', { class: 'cmain' }, el('b', { 'data-user': '1' }, c.name), el('span', { class: 'ctag' }, (CONN_TYPES.find(t => t[0] === c.type) || CONN_TYPES[0])[1]),
+        el('div', { class: 'cmain' }, el('b', { 'data-user': '1' }, c.name), el('span', { class: 'ctag' }, (CONN_TYPES.find(t => t[0] === c.type) || CONN_TYPES[0])[1]), el('span', { class: 'ctag' }, 'Not connected'),
           c.agent ? el('span', { class: 'ctag', 'data-user': '1' }, ((S.anna.agents || []).find(a => a.id === c.agent) || {}).name || '') : null),
         el('div', { class: 'curl', 'data-user': '1' }, c.url),
         el('div', { class: 'ckey' }, el('span', { 'data-user': '1' }, SetUI.showKey[c.id] ? (c.key || '—') : maskKey(c.key)),
           c.key ? el('button', { class: 'ghost', onclick: () => { SetUI.showKey[c.id] = !SetUI.showKey[c.id]; App.render(); } }, SetUI.showKey[c.id] ? 'Hide' : 'Show') : null),
-        el('div', { class: 'hint' }, 'Saved, not connected yet'),
         el('div', { class: 'srow' },
           el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: c.enabled, onchange: e => { c.enabled = e.target.checked; commit(); } }), 'Enabled'),
           el('span', { class: 'grow' }),
           el('button', { class: 'ghost', onclick: () => { SetUI.editId = c.id; App.render(); } }, 'Edit'),
-          el('button', { class: 'ghost', onclick: () => { S.connectors = list.filter(x => x !== c); delete SetUI.showKey[c.id]; commit(); toast('Connector removed.'); } }, 'Remove'))))) : el('p', { class: 'empty' }, 'No connectors yet.'),
-    SetUI.editId === 'new' || !list.length ? el('div', { class: 'conn editing' }, connectorForm(null))
-      : el('button', { class: 'ghost withplus', onclick: () => { SetUI.editId = 'new'; App.render(); } }, el('i', {}, plus()), 'Add connector'),
-    el('p', { class: 'hint' }, 'Stored only on this device. Keys are not encrypted and are not sent anywhere yet.'));
+          el('button', { class: 'ghost', onclick: () => { S.connectors = list.filter(x => x !== c); delete SetUI.showKey[c.id]; commit(); toast('Connector removed.'); } }, 'Remove'))))) : SetUI.editId === 'new' ? null : el('p', { class: 'sempty' }, 'No connectors yet.'),
+    SetUI.editId === 'new' ? el('div', { class: 'conn editing' }, connectorForm(null))
+      : el('button', { class: 'primary withplus sadd', onclick: () => { SetUI.editId = 'new'; App.render(); } }, el('i', {}, plus()), 'Add connector'),
+    el('p', { class: 'hint' }, 'API keys stay on this device.'));
 }
 
 // ---- Updates (Windows app only) ----
@@ -131,20 +127,20 @@ async function checkRepo(D, saved) {
 }
 function updatesPanel() {
   const D = window.groDesktop, U = SetUI.upd;
-  if (!D || !D.update) return el('div', { class: 'sblock' }, el('p', { class: 'hint' }, 'Updates are handled by the Windows app. You are using GRO in a web page, which always shows the newest published version.'));
+  if (!D || !D.update) return el('div', { class: 'sblock' }, card('', el('p', {}, 'The web app is always up to date.')));
   if (!U.info) { D.update.info().then(async i => { U.info = i || {}; if (/githubusercontent\.com\/Douwnlin\/GRO\/[0-9a-f]{40}\//i.test(U.info.url || '')) { U.info.url = updList('main'); await D.update.setUrl(U.info.url); } if (SetUI.sub === 'updates') App.render(); }); return el('p', { class: 'hint' }, '…'); }
   const run = p => { U.busy = true; U.msg = ''; App.render(); p.then(r => { U.busy = false; U.msg = r.message || ''; if (r.status === 'installed') { U.ready = true; U.info = null; } App.render(); }); };
   const url = el('input', { type: 'url', placeholder: 'https://…/gro-update.json', value: U.info.url || '', spellcheck: false });
   return el('div', { class: 'sblock' },
-    el('p', {}, el('b', {}, 'GRO ' + U.info.version), el('span', { class: 'hint' }, U.info.source === 'update' ? ' (updated)' : '')),
-    el('p', { class: 'hint' }, 'Updates keep all your data. With an update address GRO updates itself; otherwise install an update file you got from Claude.'),
-    el('div', { class: 'srow' },
-      el('button', { class: 'primary', disabled: U.busy, onclick: () => run(D.update.installFile()) }, 'Install update from file…'),
-      el('button', { disabled: U.busy, onclick: () => { const saved = U.info.url; run(checkRepo(D, saved).then(r => { U.info = null; return r; })); } }, 'Check for updates')),
-    el('label', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Update address (optional). GRO checks it when it starts and every 3 hours, and installs new versions by itself.'), url,
-      el('div', { class: 'srow' }, el('button', { type: 'button', onclick: () => D.update.setUrl(url.value).then(ok => { U.msg = ok ? 'Saved.' : 'The address must start with https://'; U.info = null; App.render(); }) }, 'Save address'))),
-    U.msg ? el('p', { class: 'hint' }, U.msg) : null,
-    U.ready ? el('div', { class: 'srow' }, el('button', { class: 'primary', onclick: () => D.update.relaunch() }, 'Restart GRO now')) : null);
+    card('',
+      el('div', { class: 'supd' }, el('div', { class: 'grow' }, el('b', {}, 'GRO ' + U.info.version)),
+        U.ready ? el('button', { class: 'primary', onclick: () => D.update.relaunch() }, 'Restart GRO now')
+          : el('button', { class: 'primary', disabled: U.busy, onclick: () => { const saved = U.info.url; run(checkRepo(D, saved).then(r => { U.info = null; return r; })); } }, 'Check for updates')),
+      U.msg ? el('p', { class: 'hint' }, U.msg) : null),
+    fold('upd', 'Advanced',
+      el('div', { class: 'srow' }, el('button', { disabled: U.busy, onclick: () => run(D.update.installFile()) }, 'Install update from file…')),
+      el('label', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Update address'), url,
+        el('div', { class: 'srow' }, el('button', { type: 'button', onclick: () => D.update.setUrl(url.value).then(ok => { U.msg = ok ? 'Saved.' : 'The address must start with https://'; U.info = null; App.render(); }) }, 'Save address')))));
 }
 
 // ---- Security (only where the vault is active) ----
@@ -168,18 +164,24 @@ function securityPanel() {
     [bad === 0, bad ? bad + ' connector(s) do not use https' : 'All connectors use https']
   ];
   const log = V.getLog().slice(-12).reverse();
+  const allOk = checks.every(c => c[0] !== false);
   return el('div', { class: 'sblock' },
-    el('p', { class: 'hint' }, 'Your data is encrypted on this device with a key made from your passphrase. The passphrase is never saved or sent anywhere, and it cannot be recovered if you forget it.'),
-    el('div', { class: 'sec-list' }, checks.map(([ok, t]) => el('div', { class: 'sec-row ' + (ok === true ? 'ok' : ok === false ? 'bad' : 'na') }, el('span', { class: 'sec-dot' }, ok === true ? '✓' : ok === false ? '!' : '–'), el('span', {}, t)))),
-    el('div', { class: 'srow' }, el('button', { class: 'primary', onclick: () => V.lock('lock') }, 'Lock now (Ctrl+Shift+L)'), el('button', { onclick: () => V.backup() }, 'Download encrypted backup')),
-    el('label', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Lock automatically after being idle for'), mins),
-    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: V.getBlur(), onchange: e => { V.setBlur(e.target.checked); say('Saved.'); } }), 'Lock as soon as I switch to another tab or app'),
-    el('div', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Change passphrase'), o, n, r,
-      el('div', { class: 'srow' }, el('button', { type: 'button', onclick: () => {
-        if (n.value !== r.value) return say('The new passphrases are different.');
-        V.change(o.value, n.value).then(() => say('Passphrase changed.'), e => say(e.message));
-      } }, 'Change passphrase'))),
-    el('div', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Recent activity on this device (times only, no data)'),
+    card('',
+      el('div', { class: 'supd' }, el('div', { class: 'grow' }, el('b', {}, 'Encrypted on this device')),
+        el('button', { class: 'primary', title: 'Ctrl+Shift+L', onclick: () => V.lock('lock') }, 'Lock now')),
+      el('div', { class: 'lrow' }, el('span', {}, 'Auto-lock'), mins),
+      el('label', { class: 'lrow check' }, el('span', {}, 'Lock when I switch away'), el('input', { type: 'checkbox', checked: V.getBlur(), onchange: e => { V.setBlur(e.target.checked); say('Saved.'); } })),
+      el('div', { class: 'srow' }, el('button', { onclick: () => V.backup() }, 'Download encrypted backup'))),
+    fold('checks', allOk ? 'Security checks ✓' : 'Security checks !',
+      el('div', { class: 'sec-list' }, checks.map(([ok, t]) => el('div', { class: 'sec-row ' + (ok === true ? 'ok' : ok === false ? 'bad' : 'na') }, el('span', { class: 'sec-dot' }, ok === true ? '✓' : ok === false ? '!' : '–'), el('span', {}, t))))),
+    fold('pass', 'Change passphrase',
+      el('p', { class: 'hint' }, 'A forgotten passphrase cannot be recovered.'),
+      el('div', { class: 'cform' }, o, n, r,
+        el('div', { class: 'srow wide' }, el('button', { type: 'button', onclick: () => {
+          if (n.value !== r.value) return say('The new passphrases are different.');
+          V.change(o.value, n.value).then(() => say('Passphrase changed.'), e => say(e.message));
+        } }, 'Change passphrase')))),
+    fold('log', 'Recent activity',
       log.length ? el('div', { class: 'sec-log' }, log.map(x => el('div', { class: x.e === 'fail' ? 'bad' : '' }, el('span', {}, new Date(x.t).toLocaleString(LC())), ' ', EV[x.e] || x.e))) : el('p', { class: 'hint' }, 'Nothing yet.'),
       el('div', { class: 'srow' }, el('button', { type: 'button', onclick: () => { V.clearLog(); say('Cleared.'); } }, 'Clear activity'))),
     st.msg ? el('p', { class: 'hint' }, st.msg) : null);
@@ -194,15 +196,14 @@ function syncPanel() {
   if (c.on) {
     const when = c.at ? new Date(c.at).toLocaleString(LC()) : '–';
     return el('div', { class: 'sblock' },
-      el('p', { class: 'hint' }, 'Your data is encrypted on this device before it is sent. The server stores only unreadable data and never receives your passphrase.'),
-      el('div', { class: 'sec-list' },
-        el('div', { class: 'sec-row ' + (c.err ? 'bad' : 'ok') }, el('span', { class: 'sec-dot' }, c.err ? '!' : '✓'), c.err ? c.err : (c.busy ? 'Syncing…' : c.live ? 'Live: changes show up right away' : 'Up to date (checking every few seconds)')),
-        el('div', { class: 'sec-row na' }, el('span', { class: 'sec-dot' }, '·'), 'Server: ', el('span', { 'data-user': '1' }, c.url)),
-        el('div', { class: 'sec-row na' }, el('span', { class: 'sec-dot' }, '·'), 'Last sync: ', el('span', { 'data-user': '1' }, when))),
-      el('div', { class: 'srow' },
-        el('button', { class: 'primary', disabled: c.busy, onclick: () => { G.syncNow(); } }, 'Sync now'),
-        c.conflict ? el('button', { onclick: () => G.resolve() }, 'Choose which version to keep') : null),
-      el('div', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Turn off sync on this device. Your data on this device stays.'),
+      card('',
+        el('div', { class: 'supd' },
+          el('div', { class: 'grow sec-row ' + (c.err ? 'bad' : 'ok') }, el('span', { class: 'sec-dot' }, c.err ? '!' : '✓'),
+            el('div', {}, el('b', {}, c.err ? c.err : c.busy ? 'Syncing…' : c.live ? 'Live' : 'Up to date'), el('small', { 'data-user': '1' }, when))),
+          el('button', { class: 'primary', disabled: c.busy, onclick: () => { G.syncNow(); } }, 'Sync now')),
+        c.conflict ? el('div', { class: 'srow' }, el('button', { onclick: () => G.resolve() }, 'Choose which version to keep')) : null),
+      fold('sync', 'Server and options',
+        el('p', { class: 'hint', 'data-user': '1' }, c.url),
         el('div', { class: 'srow' },
           el('button', { onclick: () => G.disable(false).then(() => say('Sync is off on this device.')) }, 'Turn off sync'),
           el('button', { class: 'danger', onclick: () => { if (confirm('This also deletes the encrypted copy on the server, so your other devices stop syncing. Continue?')) G.disable(true).then(() => say('Sync is off and the server copy was deleted.')); } }, 'Turn off and delete server copy'))),
@@ -212,14 +213,13 @@ function syncPanel() {
   const pw = el('input', { type: 'password', placeholder: 'Sync passphrase (12+ characters)', autocomplete: 'new-password', 'data-user': '1' });
   const pw2 = el('input', { type: 'password', placeholder: 'Repeat sync passphrase', autocomplete: 'new-password', 'data-user': '1' });
   return el('div', { class: 'sblock' },
-    el('p', { class: 'hint' }, 'Keep your data the same on your phone and computer. You need your own sync server (a free Cloudflare Worker, or Docker). Everything is encrypted on your device first.'),
-    el('p', { class: 'hint' }, 'Use the same server address and the same sync passphrase on every device. Pick a passphrase only you know. It can differ from your lock passphrase. If you forget it, the server copy cannot be read.'),
-    el('div', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Server address'), url, pw, pw2,
+    card('', el('p', { class: 'hint' }, 'Use the same address and passphrase on every device. A forgotten passphrase cannot be recovered.'),
+      el('div', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Server address'), url, pw, pw2,
       el('div', { class: 'srow' }, el('button', { class: 'primary', type: 'button', disabled: u.busy, onclick: () => {
         if (pw.value !== pw2.value) return say('The two passphrases are different.');
         u.busy = true; u.msg = 'Connecting… (this takes a few seconds)'; App.render();
-        G.enable(url.value, pw.value).then(k => say(k === 'joined' ? 'Sync is on. Your data from the server is here.' : 'Sync is on. A new, empty sync account was created on the server. On your other devices use this same server address and passphrase. If this is your second device, a typo in the passphrase gives a new empty account: turn sync off and try again.'), e => say(e.message));
-      } }, 'Turn on sync'))),
+        G.enable(url.value, pw.value).then(k => say(k === 'joined' ? 'Sync is on. Your data from the server is here.' : 'Sync is on. A new, empty account was created. If this is your second device, check the passphrase for a typo.'), e => say(e.message));
+      } }, 'Turn on sync')))),
     u.msg ? el('p', { class: 'hint' }, u.msg) : null);
 }
 
