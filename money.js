@@ -4,6 +4,7 @@ const CATS = ['Rent', 'Subscriptions', 'Insurance', 'Food', 'Transport', 'Saving
 const moneyFmt = n => new Intl.NumberFormat(LC() === 'en' ? 'en-IE' : LC(), { style: 'currency', currency: S.money.currency || 'EUR' }).format(n);
 const ord = d => { const l = LC().slice(0, 2); return l === 'en' ? d + (d % 100 >= 11 && d % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[d % 10] || 'th')) : l === 'de' ? d + '.' : String(d); };
 
+const MoneyUI = { cats: false };
 function itemDialog(item, kind) {
   const it = item || { id: uid(), kind, name: '', amount: 0, day: 1, every: 'month', month: new Date().getMonth() + 1, cat: '' };
   modal(close => {
@@ -30,6 +31,18 @@ function itemDialog(item, kind) {
   });
 }
 
+function balanceDialog() {
+  const M = S.money;
+  modal(close => {
+    const balance = el('input', { type: 'number', step: '0.01', value: M.balance, class: 'bal' });
+    const cur = sel([['EUR', 'EUR €'], ['USD', 'USD $'], ['GBP', 'GBP £'], ['CHF', 'CHF']], M.currency);
+    return el('div', { class: 'dlg-body' }, el('h2', {}, 'Balance today'),
+      el('div', { class: 'grid2' }, el('label', {}, 'Amount', balance), el('label', {}, 'Currency', cur)),
+      el('div', { class: 'dlg-actions' }, el('span', { class: 'grow' }), el('button', { onclick: close }, 'Cancel'),
+        el('button', { class: 'primary', onclick: () => { M.balance = +balance.value || 0; M.currency = cur.value; close(); commit(); } }, 'Save')));
+  });
+}
+
 Views.money = {
   render(root) {
     const M = S.money, now = new Date();
@@ -43,34 +56,38 @@ Views.money = {
     out.forEach(i => { const c = i.cat || 'Other'; cats[c] = (cats[c] || 0) + Calc.monthly(i); });
     const catRows = Object.entries(cats).sort((a, b) => b[1] - a[1]);
 
-    const tile = (label, value, cls) => el('div', { class: 'tile ' + (cls || '') }, el('small', {}, label), el('b', {}, value));
-    const list = (title, items, kind) => el('section', { class: 'card' },
-      el('h2', {}, title, el('button', { class: 'ghost withplus', onclick: () => itemDialog(null, kind) }, plus(), 'Add')),
-      items.length ? items.sort((a, b) => a.day - b.day).map(it => el('div', { class: 'mrow', onclick: () => itemDialog(it) },
-        el('div', { class: 'mname' }, it.name, el('small', {}, (it.every === 'year' ? `yearly · ${ord(it.day)} ${monthsShort()[it.month - 1]}` : `monthly · ${ord(it.day)}`) + (it.cat ? ' · ' + it.cat : ''))),
-        el('div', { class: 'mamt ' + it.kind }, moneyFmt(it.amount)))) : el('p', { class: 'empty' }, kind === 'in' ? 'Add your salary or other income.' : 'Add rent, subscriptions, insurance…'));
+    const stat = (label, value, cls) => el('div', { class: 'mstat ' + (cls || '') }, el('small', {}, label), el('b', {}, value));
+    const list = (title, items, kind, total) => el('section', { class: 'card' },
+      el('div', { class: 'mhead' }, el('h2', {}, title), items.length ? el('span', { class: 'mtotal' }, moneyFmt(total)) : null, el('span', { class: 'grow' }),
+        el('button', { class: 'madd', title: kind === 'in' ? 'Add income' : 'Add outgoing', 'aria-label': kind === 'in' ? 'Add income' : 'Add outgoing', onclick: () => itemDialog(null, kind) }, plus())),
+      items.length ? [...items].sort((a, b) => a.day - b.day).map(it => el('button', { class: 'mrow', onclick: () => itemDialog(it) },
+        el('span', { class: 'mname' }, el('span', { 'data-user': '' }, it.name), el('small', {}, (it.every === 'year' ? `yearly · ${ord(it.day)} ${monthsShort()[it.month - 1]}` : `monthly · ${ord(it.day)}`) + (it.cat ? ' · ' + it.cat : ''))),
+        el('span', { class: 'mamt ' + it.kind }, moneyFmt(it.amount)))) : el('p', { class: 'empty' }, 'Nothing yet.'));
 
-    const balance = el('input', { type: 'number', step: '0.01', value: M.balance, class: 'bal', onchange: e => { M.balance = +e.target.value || 0; commit(); } });
-    const cur = sel([['EUR', 'EUR €'], ['USD', 'USD $'], ['GBP', 'GBP £'], ['CHF', 'CHF']], M.currency, { onchange: e => { M.currency = e.target.value; commit(); } });
+    const hero = el('section', { class: 'card mhero full' },
+      el('button', { class: 'mbal', title: 'Edit balance', onclick: balanceDialog }, el('small', {}, 'Balance today'), el('b', {}, moneyFmt(M.balance))),
+      X('money', 'tiles', true) && el('div', { class: 'mstats' },
+        stat('Income / month', moneyFmt(mIn)), stat('Outgoings / month', moneyFmt(mOut)),
+        stat('Left each month', moneyFmt(mIn - mOut), mIn - mOut < 0 ? 'bad' : 'good')));
+
+    const forecast = el('section', { class: 'card' }, el('div', { class: 'mhead' }, el('h2', {}, 'Forecast')),
+      neg ? el('div', { class: 'warn' }, `Balance drops below zero in ${neg.month.toLocaleDateString(LC(), { month: 'long', year: 'numeric' })}.`) : null,
+      el('div', { class: 'fbars' }, rows.map(r => el('div', { class: 'fbar' + (r.balance < 0 ? ' neg' : ''), title: `+${moneyFmt(r.income)} / −${moneyFmt(r.out)}` },
+        el('span', {}, r.month.toLocaleDateString(LC(), { month: 'short' })),
+        el('div', { class: 'bar' }, el('i', { style: `width:${(Math.abs(r.balance) / maxAbs) * 100}%` })),
+        el('b', {}, moneyFmt(r.balance))))));
+
+    const soon = upcoming.length ? el('section', { class: 'card' }, el('div', { class: 'mhead' }, el('h2', {}, 'Next 30 days')),
+      upcoming.map(o => el('div', { class: 'mrow flat' }, el('span', { class: 'mname' }, el('span', { 'data-user': '' }, o.item.name), el('small', {}, dueInfo(Parse.ymd(o.date)).label)),
+        el('span', { class: 'mamt ' + o.item.kind }, (o.amount > 0 ? '+' : '−') + moneyFmt(Math.abs(o.amount)))))) : null;
+
+    const where = catRows.length && X('money', 'categories', true) ? el('section', { class: 'card' }, el('details', { class: 'fold', open: MoneyUI.cats, ontoggle: e => { MoneyUI.cats = e.target.open; } },
+      el('summary', {}, 'Where it goes (per month)'),
+      catRows.map(([c, v]) => el('div', { class: 'catrow' }, el('span', {}, c), el('div', { class: 'bar' }, el('i', { style: `width:${(v / mOut) * 100}%` })), el('b', {}, moneyFmt(v)))))) : null;
+
     root.replaceChildren(el('div', { class: 'page money' },
-      el('div', { class: 'ph full' }, el('h1', {}, 'Money'), el('span', { class: 'grow' }), el('label', { class: 'inline' }, 'Balance today', balance), cur),
-      X('money', 'tiles', true) && el('div', { class: 'tiles full' },
-        tile('Income / month', moneyFmt(mIn)), tile('Outgoings / month', moneyFmt(mOut)),
-        tile('Left each month', moneyFmt(mIn - mOut), mIn - mOut < 0 ? 'bad' : 'good'),
-        tile('Balance in 6 months', moneyFmt(rows[rows.length - 1].balance), rows[rows.length - 1].balance < 0 ? 'bad' : '')),
-      el('div', { class: 'col' }, list('Money in', inc, 'in'), list('Money out', out, 'out'),
-        catRows.length && X('money', 'categories', true) ? el('section', { class: 'card' }, el('h2', {}, 'Where it goes (per month)'),
-          catRows.map(([c, v]) => el('div', { class: 'catrow' }, el('span', {}, c), el('div', { class: 'bar' }, el('i', { style: `width:${(v / mOut) * 100}%` })), el('b', {}, moneyFmt(v))))) : null),
-      el('div', { class: 'col' },
-        el('section', { class: 'card' }, el('h2', {}, 'Forecast'),
-          neg ? el('div', { class: 'warn' }, `Balance drops below zero in ${neg.month.toLocaleDateString(LC(), { month: 'long', year: 'numeric' })}.`) : null,
-          el('table', { class: 'ftable' }, el('thead', {}, el('tr', {}, ['Month', 'In', 'Out', 'End balance'].map(h => el('th', {}, h)))),
-            el('tbody', {}, rows.map(r => el('tr', {},
-              el('td', {}, r.month.toLocaleDateString(LC(), { month: 'short', year: '2-digit' }), r.partial ? el('small', {}, ' rest of month') : null),
-              el('td', {}, moneyFmt(r.income)), el('td', {}, moneyFmt(r.out)),
-              el('td', {}, el('div', { class: 'bal-cell' + (r.balance < 0 ? ' neg' : '') }, moneyFmt(r.balance), el('div', { class: 'bar' }, el('i', { style: `width:${(Math.abs(r.balance) / maxAbs) * 100}%` }))))))))),
-        el('section', { class: 'card' }, el('h2', {}, 'Next 30 days'),
-          upcoming.length ? upcoming.map(o => el('div', { class: 'mrow' }, el('div', { class: 'mname' }, o.item.name, el('small', {}, dueInfo(Parse.ymd(o.date)).label)),
-            el('div', { class: 'mamt ' + o.item.kind }, (o.amount > 0 ? '+' : '−') + moneyFmt(Math.abs(o.amount))))) : el('p', { class: 'empty' }, 'Nothing scheduled.')))));
+      el('div', { class: 'ph full' }, el('h1', {}, 'Money')), hero,
+      el('div', { class: 'col' }, list('Money in', inc, 'in', mIn), list('Money out', out, 'out', mOut), where),
+      el('div', { class: 'col' }, forecast, soon)));
   }
 };

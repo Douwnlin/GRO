@@ -869,7 +869,12 @@ const PACK_ROWS_3 = [
   ["Turn on sync", "Synchronisation einschalten", "Activar sincronización", "Activer la synchro", "Attiva sincronizzazione", "Ativar sincronização", "Включить синхронизацию", "开启同步"],
   ["Pause animation", "Animation anhalten", "Pausar animación", "Mettre l'animation en pause", "Metti in pausa", "Pausar animação", "Остановить анимацию", "暂停动画"],
   ["Resume animation", "Animation fortsetzen", "Reanudar animación", "Reprendre l'animation", "Riprendi animazione", "Retomar animação", "Возобновить анимацию", "继续动画"],
-  ["Agents", "Agenten", "Agentes", "Agents", "Agenti", "Agentes", "Агенты", "代理"]
+  ["Agents", "Agenten", "Agentes", "Agents", "Agenti", "Agentes", "Агенты", "代理"],
+  ["Day options", "Tagesoptionen", "Opciones del día", "Options de la journée", "Opzioni giornata", "Opções do dia", "Настройки дня", "日程选项"],
+  ["Day starts", "Tagesbeginn", "Inicio del día", "Début de journée", "Inizio giornata", "Início do dia", "Начало дня", "开始时间"],
+  ["Day ends", "Tagesende", "Fin del día", "Fin de journée", "Fine giornata", "Fim do dia", "Конец дня", "结束时间"],
+  ["Edit balance", "Kontostand bearbeiten", "Editar saldo", "Modifier le solde", "Modifica saldo", "Editar saldo", "Изменить баланс", "编辑余额"],
+  ["Currency", "Währung", "Moneda", "Devise", "Valuta", "Moeda", "Валюта", "货币"]
 ];
 PACK_ROWS_3.forEach(r => ['de', 'es', 'fr', 'it', 'pt', 'ru', 'zh'].forEach((c, i) => { PACKS[c][r[0]] = r[i + 1]; }));
 // --- end PACK_ROWS_3 ---

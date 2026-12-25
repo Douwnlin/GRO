@@ -116,29 +116,26 @@ Views.today = {
   render(root) {
     TodayUI.proposal = null;
     const mode = calMode(), t0 = vd(), isToday = t0 === today(), vdt = new Date(t0 + 'T00:00'), day = mode === 'day';
-    const bills = day ? Calc.occurrences(S.money.items, vdt, vdt) : [];
-    const left = !bills.length ? null : el('div', { class: 'col' },
-      el('section', { class: 'card' }, el('h2', {}, isToday ? 'Money today' : 'Money this day'),
-        bills.map(o => el('div', { class: 'mrow' }, el('div', { class: 'mname' }, o.item.name), el('div', { class: 'mamt ' + o.item.kind }, moneyFmt(o.item.amount))))));
-
-    const dayStart = el('input', { type: 'time', value: hhmm(S.dayStart), onchange: e => { if (e.target.value) { S.dayStart = toMin(e.target.value); commit(); } } });
-    const dayEnd = el('input', { type: 'time', value: hhmm(S.dayEnd), onchange: e => { if (e.target.value) { S.dayEnd = toMin(e.target.value); commit(); } } });
-    const planBtn = el('button', { class: 'primary', id: 'replan', onclick: () => { TodayUI.proposal = makeProposal(); drawBanner(); drawTimeline(); } },
-      todaysBlocks().length ? 'Re-plan from now' : 'Plan my day');
     const unit = { day: 'day', week: 'week', month: 'month', year: 'year' }[mode];
+    const planBtn = day && isToday ? el('button', { class: 'primary', id: 'replan', onclick: () => { TodayUI.proposal = makeProposal(); drawBanner(); drawTimeline(); } },
+      todaysBlocks().length ? 'Re-plan from now' : 'Plan my day') : null;
+    const opts = day && isToday ? el('button', { class: 'calicon', title: 'Day options', 'aria-label': 'Day options', onclick: dayOptions }, icon('gear')) : null;
     const nav = el('div', { class: 'daynav calnav' },
-      el('button', { title: 'Previous ' + unit, onclick: () => calStep(-1) }, '‹'),
+      el('button', { class: 'calicon', title: 'Previous ' + unit, onclick: () => calStep(-1) }, '‹'),
       el('h2', {}, calTitle(mode, vdt)),
-      el('button', { title: 'Next ' + unit, onclick: () => calStep(1) }, '›'),
-      TodayUI.date ? el('button', { onclick: () => { TodayUI.date = ''; commit(); } }, 'Today') : null,
-      el('span', { class: 'grow' }),
+      el('button', { class: 'calicon', title: 'Next ' + unit, onclick: () => calStep(1) }, '›'),
+      TodayUI.date ? el('button', { class: 'ghost', onclick: () => { TodayUI.date = ''; commit(); } }, 'Today') : null,
+      el('span', { class: 'grow' }), planBtn, opts,
       el('div', { class: 'seg', role: 'group', 'aria-label': 'Calendar view' }, CAL_MODES.map(([m, label]) => el('button', { class: mode === m ? 'on' : '', 'aria-pressed': String(mode === m), onclick: () => calSetMode(m) }, label))));
-    const right = el('section', { class: 'card' }, nav,
-      day ? [isToday ? el('div', { class: 'inline' }, 'Day from', dayStart, 'to', dayEnd, planBtn) : el('p', { class: 'hint' }, 'Tasks with a time show here automatically. Planning is only for today.'),
-        !isToday ? null : el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: S.includeUndated, onchange: e => { S.includeUndated = e.target.checked; commit(); } }), 'Also plan tasks with no date'),
-        el('div', { id: 'banner', hidden: true }), el('div', { id: 'tlwrap' }, el('div', { id: 'timeline' }))]
+    let allDay = null;
+    if (day) {
+      const tasks = (occMap(vdt, vdt)[t0] || []).filter(t => !t.time), bills = billsMap(vdt, vdt)[t0] || [];
+      if (tasks.length || bills.length) allDay = el('div', { class: 'dayall' }, tasks.map(t => chipEl(t)), bills.map(billChip));
+    }
+    const right = el('section', { class: 'card calcard' }, nav,
+      day ? [allDay, el('div', { id: 'banner', hidden: true }), el('div', { id: 'tlwrap' }, el('div', { id: 'timeline' }))]
         : el('div', { id: 'calbody' }));
-    root.replaceChildren(el('div', { class: 'page today' + (left ? '' : ' solo') + ' m-' + mode }, left, right));
+    root.replaceChildren(el('div', { class: 'page today solo m-' + mode }, right));
     if (day) { drawBanner(); drawTimeline(); } else drawCalBody();
     // Everything stretches with the window: redraw whenever the box changes size.
     if (TodayUI.ro) TodayUI.ro.disconnect();
@@ -147,6 +144,17 @@ Views.today = {
   },
   tick() { if (!dialogOpen() && $('#timeline')) { drawBanner(); drawTimeline(); } else if (!dialogOpen() && calMode() === 'week') drawCalBody(); }
 };
+
+function dayOptions() {
+  modal(close => {
+    const from = el('input', { type: 'time', value: hhmm(S.dayStart), onchange: e => { if (e.target.value) { S.dayStart = toMin(e.target.value); commit(); } } });
+    const to = el('input', { type: 'time', value: hhmm(S.dayEnd), onchange: e => { if (e.target.value) { S.dayEnd = toMin(e.target.value); commit(); } } });
+    return el('div', { class: 'dlg-body' }, el('h2', {}, 'Day options'),
+      el('div', { class: 'grid2' }, el('label', {}, 'Day starts', from), el('label', {}, 'Day ends', to)),
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: S.includeUndated, onchange: e => { S.includeUndated = e.target.checked; commit(); } }), 'Also plan tasks with no date'),
+      el('div', { class: 'dlg-actions' }, el('span', { class: 'grow' }), el('button', { class: 'primary', onclick: close }, 'Done')));
+  });
+}
 
 function drawBanner() {
   const b = $('#banner'); if (!b) return;
