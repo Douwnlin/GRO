@@ -336,10 +336,17 @@ function startGalaxy(cv, getW, tip) {
       const lv = p.v.map(n => -n), ll = Math.hypot(...lv) || 1, cr = Math.cos(Galaxy.roll), sr = Math.sin(Galaxy.roll);
       const lx = lv[0] / ll, ly = lv[1] / ll, L = [lx * cr + ly * sr, ly * cr - lx * sr, lv[2] / ll + 0.45], Ln = Math.hypot(...L);
       const around = (R, an) => toScreen(Math.cos(an) * R, Math.sin(an) * R * 0.34, Math.sin(an) * R * 0.94);   // a tilted circle round the planet
-      const ring = front => { if (i % 6 !== 1) return; [[1.55, 3.2, 'rgba(214,176,112,.75)'], [1.82, 1.4, 'rgba(120,205,195,.55)'], [1.98, 0.8, 'rgba(240,220,180,.4)']].forEach(([m, w, c2]) => {
-        ctx.strokeStyle = c2; ctx.lineWidth = w * p.k; ctx.beginPath(); let pen = false;
-        for (let n = 0; n <= 64; n++) { const q = around(r * m, n / 64 * Math.PI * 2); if ((q[2] >= 0) !== front) { pen = false; continue; } pen ? ctx.lineTo(p.x + q[0], p.y + q[1]) : ctx.moveTo(p.x + q[0], p.y + q[1]); pen = true; }
-        ctx.stroke(); }); };
+      // the whole ring is one unbroken loop behind the planet; only the part crossing in front of it is drawn again on top
+      const ring = front => { if (i % 6 !== 1) return; ctx.save(); if (front) { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.clip(); }
+        [[1.55, 3.2, 'rgba(214,176,112,.75)'], [1.82, 1.4, 'rgba(120,205,195,.55)'], [1.98, 0.8, 'rgba(240,220,180,.4)']].forEach(([m, w, c2]) => {
+          ctx.strokeStyle = c2; ctx.lineWidth = w * p.k; ctx.beginPath(); let pen = false; const step = Math.PI * 2 / 96;
+          for (let n = 0; n < 96; n++) {
+            if (front && around(r * m, (n + 0.5) * step)[2] < 0) { pen = false; continue; }
+            if (!pen) { const q = around(r * m, n * step); ctx.moveTo(p.x + q[0], p.y + q[1]); pen = true; }
+            const q = around(r * m, (n + 1) * step); ctx.lineTo(p.x + q[0], p.y + q[1]); }
+          if (!front) ctx.closePath();
+          ctx.stroke(); });
+        ctx.restore(); };
       const moon = front => { if (i % 6 !== 2) return; const q = around(r * 1.8, time * 0.5 + i); if ((q[2] >= 0) !== front) return; const mx = p.x + q[0], my = p.y + q[1];
         ctx.fillStyle = '#cdbfa6'; ctx.beginPath(); ctx.arc(mx, my, r * 0.16, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(12,10,44,.55)'; ctx.beginPath(); ctx.arc(mx + r * 0.04, my, r * 0.13, -1.4, 1.4); ctx.fill(); };
       ctx.globalAlpha = off ? 0.65 : 1;
