@@ -361,13 +361,18 @@ function startGalaxy(cv, getW, tip) {
     // orbits: brass lines with invented tick marks, and belts of dust
     const path = i => { ctx.beginPath(); for (let s = 0; s <= 96; s++) { const p = project(...ringPoint(i, (s / 96) * Math.PI * 2), W, H); s ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } };
     const held = Galaxy.drag && Galaxy.drag.moved && Galaxy.planets[Galaxy.drag.id];   // a planet in hand: show where it can go
+    // orbit lines stay out of sight: pointing at (or pressing) a planet fades its ring in, carrying one shows them all
+    const touched = (Galaxy.drag && Galaxy.drag.id) || act, ringFade = Galaxy.ringFade || (Galaxy.ringFade = [0, 0, 0, 0, 0, 0]);
     for (let i = 1; i <= 5; i++) {
-      const mine = a.agents.filter(g => g.priority === i), lit = mine.some(g => g.id === AnnaUI.sel || g.id === act);
-      path(i);
+      const lit = a.agents.some(g => Math.max(1, Math.min(5, g.priority || 3)) === i && g.id === touched);
+      ringFade[i] += ((held || lit ? 1 : 0) - ringFade[i]) * Math.min(1, real * 9);
+      if (ringFade[i] < 0.02) continue;
+      path(i); ctx.globalAlpha = ringFade[i];
       if (held && held.ring === i) {
         ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(255,205,110,.22)'; ctx.lineWidth = 16; ctx.stroke();
         ctx.strokeStyle = 'rgba(255,205,110,.4)'; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = '#ffe2a3'; ctx.lineWidth = 2.5; ctx.stroke();
-      } else { ctx.strokeStyle = held ? 'rgba(190,205,255,.5)' : lit ? 'rgba(255,214,140,.7)' : 'rgba(170,185,235,.2)'; ctx.lineWidth = held || lit ? 1.5 : 1; ctx.stroke(); }
+      } else { ctx.strokeStyle = held ? 'rgba(190,205,255,.5)' : 'rgba(255,214,140,.7)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+      ctx.globalAlpha = 1;
     }
     const belt = seedRand(404); ctx.fillStyle = '#cdbb9c';
     for (let d = 0; d < 420; d++) { const th = belt() * 7 + time * 0.018, q = orbitPoint(357 + (belt() - 0.5) * 34, th), p = project(q[0], q[1] + (belt() - 0.5) * 8, q[2], W, H); ctx.globalAlpha = 0.14 + belt() * 0.35; const sz = (0.35 + belt() * 0.85) * p.k; ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, 7); ctx.fill(); }
