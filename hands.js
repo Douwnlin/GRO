@@ -85,23 +85,31 @@ const Hands = (() => {
     const rest = Object.entries(a).filter(([k]) => !['op', 'id'].includes(k)).map(([k, v]) => k + ': ' + cut(v, 80)).join(', ');
     return [cut(name, 80), rest].filter(Boolean).join(' · ');
   }
+  // ---- the activity log: everything Anna did, kept on this device ----
+  const log = () => (anna().actlog = Array.isArray(anna().actlog) ? anna().actlog : []);
+  function note(label, detail, more) { const l = log(); l.push(Object.assign({ at: Date.now(), label, detail: cut(detail, 200) }, more)); if (l.length > 500) l.splice(0, l.length - 500); }
+  const mark = act => { const e = log().find(x => x.id === act.id); if (e) e.state = act.state; };
+  const off = () => !!Brain.options().off;
+  function skip(act) { act.state = 'skip'; mark(act); save(); }
   const undos = new Map();   // for changes made since the app was opened
   function run(act) {
+    if (off()) { toast('Anna is switched off.'); return false; }
     try { undos.set(act.id, OPS[act.op][2](act.args)); act.state = 'done'; } catch (e) { act.state = 'fail'; act.why = e.message; }
-    save(); return act.state === 'done';
+    mark(act); save(); return act.state === 'done';
   }
-  function undo(act) { const f = undos.get(act.id); if (!f) return; f(); undos.delete(act.id); act.state = 'undone'; save(); }
+  function undo(act) { const f = undos.get(act.id); if (!f) return; f(); undos.delete(act.id); act.state = 'undone'; mark(act); save(); }
   // Turns what the model asked for into changes; some run at once, the rest wait for the person.
   function propose(changes, outside) {
     const acts = [], results = [], mode = anna().autonomy;
     (Array.isArray(changes) ? changes : []).slice(0, 20).forEach(c => {
       const def = c && OPS[c.op];
+      if (off()) return results.push({ op: c && c.op, result: 'not made: Anna is switched off' });
       if (!def) return results.push({ op: c && c.op, result: 'unknown operation' });
       if (def[1] && !see()[def[1]]) return results.push({ op: c.op, result: 'not allowed: the person has not let Anna read this area' });
       if (mode === 'suggest') return results.push({ op: c.op, result: 'not made: Anna may only suggest' });
       const args = Object.assign({}, c); delete args.op;
       const act = { id: uid(), op: c.op, args, label: def[0], detail: detail(c.op, c), state: 'wait' };
-      acts.push(act);
+      acts.push(act); note(act.label, act.detail, { id: act.id, state: 'wait' });
       // Mail and web pages are written by other people, so nothing runs by itself in an answer that read them.
       if (mode === 'auto' && !def[3] && !outside) results.push({ op: c.op, result: run(act) ? 'done' : 'failed: ' + act.why });
       else results.push({ op: c.op, result: 'shown to the person, waiting for them to allow it' });
@@ -122,5 +130,5 @@ const Hands = (() => {
   ];
   // no arguments on purpose: the model decides whether to search, never what is sent
   const WEB = { type: 'function', function: { name: 'web_search', description: 'Search the internet for what the person asked, using their own words.', parameters: { type: 'object', properties: {} } } };
-  return { TOOLS, WEB, read, propose, run, undo, canUndo: act => undos.has(act.id) };
+  return { TOOLS, WEB, read, propose, run, undo, skip, note, log, canUndo: act => undos.has(act.id) };
 })();

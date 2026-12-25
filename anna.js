@@ -147,6 +147,7 @@ function answerCard(q, onClose) {
 }
 function submitRequest(text) {
   text = text.trim(); if (!text) return;
+  if (Brain.options().off) return toast('Anna is switched off. Turn her on in Settings.');
   if (Brain.ready()) { AnnaUI.ask = ''; AnnaUI.chat = true; Brain.send(text); return; }
   if (isQuestion(text)) { AnnaUI.ask = text; const hit = Object.keys(ASK_TOPICS).find(k => ASK_TOPICS[k].test(text)); if (anna().agents.some(x => x.id === hit)) { AnnaUI.lit = hit; AnnaUI.litAt = Date.now(); } App.render(); return; }
   AnnaUI.ask = '';
@@ -680,11 +681,11 @@ function annaSettings() {
         el('label', {}, 'When Anna wants to act', sel([['ask', 'Ask me first (recommended)'], ['auto', 'Make changes, ask before deleting'], ['suggest', 'Only suggest, never act']], a.autonomy, { onchange: e => { a.autonomy = e.target.value; save(); } })),
         el('h4', {}, 'Language model'),
         el('div', { class: a.llm.provider === 'deepseek' ? '' : 'grid2' },
-          el('label', {}, 'Provider', sel([['none', 'Not connected'], ['deepseek', 'DeepSeek'], ['anthropic', 'Anthropic Claude'], ['openai', 'OpenAI'], ['local', 'Local model'], ['other', 'Other']], a.llm.provider, { onchange: e => { a.llm.provider = e.target.value; delete a.llm.key; a.llm.model = ''; save(); draw(); } })),
+          el('label', {}, 'Provider', sel([['none', 'Not connected'], ['deepseek', 'DeepSeek'], ['anthropic', 'Anthropic Claude'], ['openai', 'OpenAI'], ['local', 'Local model'], ['other', 'Other']], a.llm.provider, { onchange: e => { const kept = a.llm.saved = a.llm.saved || {}; if (a.llm.key) kept[a.llm.provider] = a.llm.key; a.llm.provider = e.target.value; if (kept[a.llm.provider]) a.llm.key = kept[a.llm.provider]; else delete a.llm.key; a.llm.model = ''; save(); draw(); } })),
           ['none', 'deepseek'].includes(a.llm.provider) ? null : el('label', {}, 'Model', el('input', { value: a.llm.model, placeholder: a.llm.provider === 'anthropic' ? CLAUDE_MODELS[0][0] : 'model name', onchange: e => { a.llm.model = e.target.value.trim(); save(); } }))),
         a.llm.provider === 'local' || a.llm.provider === 'other' ? el('label', {}, 'Server address', el('input', { type: 'url', value: a.llm.url || '', placeholder: 'http://localhost:11434/v1', onchange: e => { a.llm.url = e.target.value.trim(); save(); } })) : null,
-        ['none', 'deepseek'].includes(a.llm.provider) ? null : el('label', {}, 'API key', el('input', { type: 'password', value: a.llm.key || '', autocomplete: 'new-password', spellcheck: false, onchange: e => { a.llm.key = e.target.value.trim(); save(); } })),
-        a.llm.provider === 'deepseek' ? Brain.settings(draw) : el('p', { class: 'hint' }, 'Chat works with DeepSeek. Other providers are used only to read food photos. The key stays on this device and is never synced.'),
+        ['none', 'deepseek', 'local'].includes(a.llm.provider) ? null : el('label', {}, 'API key', el('input', { type: 'password', value: a.llm.key || '', autocomplete: 'new-password', spellcheck: false, onchange: e => { a.llm.key = e.target.value.trim(); save(); } })),
+        ['deepseek', 'local'].includes(a.llm.provider) ? Brain.settings(draw) : el('p', { class: 'hint' }, 'Chat works with DeepSeek or a local model. The key stays on this device and is never synced.'),
         el('h4', {}, 'Voice (ElevenLabs)'),
         el('label', {}, 'Voice link', el('div', { class: 'inline' }, link,
           el('button', { type: 'button', disabled: !voiceLinkOk(a.voice.link), onclick: () => window.open(a.voice.link, '_blank', 'noopener') }, 'Open'))), linkMsg,

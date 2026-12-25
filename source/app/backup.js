@@ -17,7 +17,7 @@
   function snapshot() {
     const c = JSON.parse(JSON.stringify(S)); delete c.sync; delete c.wins; delete c.calMode;
     (c.connectors || []).forEach(x => { x.key = ''; });
-    if (c.anna && c.anna.llm) delete c.anna.llm.key;
+    if (c.anna && c.anna.llm) { delete c.anna.llm.key; delete c.anna.llm.saved; }
     if (c.photoAI) delete c.photoAI.key;
     return JSON.stringify(c);
   }
@@ -102,3 +102,5 @@ function backupPanel() {
     card('', list.length ? list.map(row) : el('p', { class: 'hint' }, 'No backups yet.')));
 }
 if (!SUBPAGES.some(s => s[0] === 'backups')) SUBPAGES.splice(SUBPAGES.findIndex(s => s[0] === 'language') + 1, 0, ['backups', 'Backups']);
+// Security sits directly under Backups.
+{ const i = SUBPAGES.findIndex(s => s[0] === 'security'); if (i >= 0) { const [sec] = SUBPAGES.splice(i, 1); SUBPAGES.splice(SUBPAGES.findIndex(s => s[0] === 'backups') + 1, 0, sec); } }

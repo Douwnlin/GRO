@@ -169,6 +169,7 @@ const setPhotoCfg = patch => { S.photoAI = Object.assign(photoCfg(), patch); sav
 // Anna's own connection wins whenever it is complete.
 function annaAI() {
   const l = (S.anna && S.anna.llm) || {};
+  if (S.anna && S.anna.brain && S.anna.brain.off) return null;
   if (l.provider === 'anthropic' && l.key) return { kind: 'anthropic', key: l.key, model: l.model || CLAUDE_MODELS[0][0] };
   if (l.provider === 'openai' && l.key && l.model) return { kind: 'openai', url: 'https://api.openai.com/v1', key: l.key, model: l.model };
   if ((l.provider === 'local' || l.provider === 'other') && l.url && l.model) return { kind: 'openai', url: l.url.replace(/\/+$/, ''), key: l.key || '', model: l.model };

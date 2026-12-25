@@ -17,7 +17,13 @@ const Brain = (() => {
   };
   const memory = () => (anna().memory = Array.isArray(anna().memory) ? anna().memory : []);
   const chat = () => (anna().chat = Array.isArray(anna().chat) ? anna().chat : []);
-  const ready = () => llm().provider === 'deepseek' && !!llm().key;
+  const local = () => llm().provider === 'local';
+  // A local model must be on this computer, otherwise "nothing leaves the PC" would not be true.
+  function localUrl() {
+    try { const u = new URL(llm().url || 'http://localhost:11434/v1'); return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) ? u.href.replace(/\/+$/, '') + '/chat/completions' : ''; } catch (e) { return ''; }
+  }
+  const ready = () => local() ? !!(llm().model && localUrl()) : llm().provider === 'deepseek' && !!llm().key;
+  function power(on) { opts().off = !on; if (!on && ctl) ctl.abort(); Hands.note(on ? 'Switched on' : 'Switched off', ''); save(); }
   // A DeepSeek key that was added under Connectors is used too, so it does not have to be typed twice.
   function adopt() {
     const l = llm(); if (l.key || !['none', 'deepseek'].includes(l.provider)) return;
@@ -63,8 +69,8 @@ const Brain = (() => {
     const agents = a.agents.filter(g => g.enabled && g.instructions).map(g => g.name + ': ' + g.instructions).join('\n');
     return [
       'You are ' + a.name + ', the personal assistant inside GRO, a planner app. ' + length + ' Reply in the language the person writes in. Plain text, no Markdown tables or headings.',
-      'You run on the DeepSeek model "' + (llm().model || MODELS[0][0]) + '", connected with the person\'s own API key. Say so if asked.',
-      'Answer any question, also ones that have nothing to do with the app. ' + (opts().web ? 'For anything recent, changing or that you are unsure of (news, prices, weather, opening times, results), call web_search and name your sources. The search uses the person\'s own words; you cannot choose them.' : 'You cannot browse the internet, so say when something may be out of date.'),
+      local() ? 'You run on the model "' + llm().model + '" on the person\'s own computer. Say so if asked.' : 'You run on the DeepSeek model "' + (llm().model || MODELS[0][0]) + '", connected with the person\'s own API key. Say so if asked.',
+      'Answer any question, also ones that have nothing to do with the app. ' + (opts().web && !local() ? 'For anything recent, changing or that you are unsure of (news, prices, weather, opening times, results), call web_search and name your sources. The search uses the person\'s own words; you cannot choose them.' : 'You cannot browse the internet, so say when something may be out of date.'),
       'GRO pages: Anna (this chat), Calendar, Mail, Notes, Tasks, Track (routines, timers, food, exercise, measurements), Money, Settings. The summary below is short: call read_app for full details and ids.',
       'Now: ' + now.toLocaleDateString('en-GB', { weekday: 'long' }) + ' ' + today() + ' ' + hhmm(nowMin()) + '.',
       o.style ? 'How the person wants you to behave:\n' + o.style : '',
@@ -79,7 +85,7 @@ const Brain = (() => {
   // Takes the memory lines out of a reply.
   function parse(text) {
     const learned = [];
-    const clean = text.replace(/<remember(?:\s+kind="(\w+)")?\s*>([\s\S]*?)<\/remember>/g, (_, kind, v) => { learned.push([v, kind]); return ''; })
+    const clean = text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/<remember(?:\s+kind="(\w+)")?\s*>([\s\S]*?)<\/remember>/g, (_, kind, v) => { learned.push([v, kind]); return ''; })
       .replace(/<remember\b[\s\S]*$/, '').replace(/\*\*/g, '').trim();
     return { clean, learned };
   }
@@ -95,20 +101,25 @@ const Brain = (() => {
 
   async function send(text) {
     if (busy) return toast('Anna is still answering.');
+    if (opts().off) return toast('Anna is switched off.');
     const o = opts(), log = chat();
     const history = log.filter(m => !m.error).slice(-12).map(m => ({ role: m.role, content: m.text || '(saved)' }));
     log.push({ role: 'user', text, at: Date.now() });
     busy = true; live = ''; save(); App.render();
     let raw = '', error = '', outside = false, acts = [];
     ctl = new AbortController(); const mine = ctl; let idle;
-    const wait = () => { clearTimeout(idle); idle = setTimeout(() => mine.abort(), 90000); };
+    const wait = () => { clearTimeout(idle); idle = setTimeout(() => mine.abort(), local() ? 300000 : 90000); };
+    const here = local(), web = opts().web && !here;
+    Hands.note('Question', text, { model: here ? llm().model : llm().model || MODELS[0][0] });
     try {
       const messages = [{ role: 'system', content: system() }, ...history, { role: 'user', content: text }];
       for (let round = 0; round < 6 && !error; round++) {
         wait();
-        const body = { model: llm().model || MODELS[0][0], stream: true, max_tokens: o.think ? 16000 : 4000, thinking: { type: o.think ? 'enabled' : 'disabled' }, messages, tools: o.web ? Hands.TOOLS.concat(Hands.WEB) : Hands.TOOLS, tool_choice: round < 5 ? 'auto' : 'none' };
-        const r = await fetch(URL_, { method: 'POST', headers: { authorization: 'Bearer ' + llm().key, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: mine.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
-        if (r.status !== 200) { error = errorText(r.status); break; }
+        const tools = web ? Hands.TOOLS.concat(Hands.WEB) : Hands.TOOLS;
+        const body = here ? { model: llm().model, stream: true, messages, reasoning_effort: o.think ? 'medium' : 'none', ...(round < 5 ? { tools } : {}) }
+          : { model: llm().model || MODELS[0][0], stream: true, max_tokens: o.think ? 16000 : 4000, thinking: { type: o.think ? 'enabled' : 'disabled' }, messages, tools, tool_choice: round < 5 ? 'auto' : 'none' };
+        const r = await fetch(here ? localUrl() : URL_, { method: 'POST', headers: { 'content-type': 'application/json', ...(here ? {} : { authorization: 'Bearer ' + llm().key }) }, body: JSON.stringify(body), signal: mine.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+        if (r.status !== 200) { error = here ? (r.status === 404 ? 'The local model was not found. Download it first with ollama pull.' : 'The local model answered with an error.') : errorText(r.status); break; }
         const reader = r.body.getReader(), dec = new TextDecoder(), calls = []; let buf = '', content = '', thought = '';
         for (;;) {
           const { value, done } = await reader.read(); if (done) break;
@@ -133,12 +144,12 @@ const Brain = (() => {
           try {
             const args = JSON.parse(c.function.arguments || '{}');
             if (anna().chat !== log) throw new Error('the chat was cleared');
-            if (c.function.name === 'read_app') { out = Hands.read(args.area, args.search); if (args.area === 'mail') outside = true; }
+            if (c.function.name === 'read_app') { out = Hands.read(args.area, args.search); if (args.area === 'mail') outside = true; Hands.note('Read', [args.area, args.search].filter(Boolean).join(' · ')); }
             else if (c.function.name === 'change_app') { const p = Hands.propose(args.changes, outside); acts = acts.concat(p.acts); out = p.results; }
-            else if (c.function.name === 'web_search' && o.web) {
+            else if (c.function.name === 'web_search' && web) {
               // only what the person typed (this message and the two before it) ever goes to the search
               const q = history.filter(m => m.role === 'user').slice(-2).map(m => m.content).concat(text).join('\n').slice(-600);
-              live = 'Searching the web…'; paintLive(); wait(); out = await webSearch(q, mine.signal); outside = true;
+              live = 'Searching the web…'; paintLive(); wait(); Hands.note('Web search', q); out = await webSearch(q, mine.signal); outside = true;
             }
             else out = { error: 'unknown tool' };
           } catch (e) { out = { error: String(e.message || e) }; }
@@ -147,7 +158,7 @@ const Brain = (() => {
         if (raw) raw += '\n';
       }
       if (!raw.trim() && !acts.length && !error) error = errorText(0);
-    } catch (e) { if (!raw && !acts.length) error = 'Cannot reach DeepSeek. Are you online?'; }
+    } catch (e) { if (!raw && !acts.length) error = opts().off ? 'Anna is switched off.' : here ? 'Cannot reach the local model. Is Ollama running?' : 'Cannot reach DeepSeek. Are you online?'; }
     clearTimeout(idle);
     if (anna().chat !== log) { busy = false; live = ''; App.render(); return; }   // cleared while answering
     if (error) log.push({ role: 'assistant', text: error, error: true, acts, at: Date.now() });
@@ -167,7 +178,7 @@ const Brain = (() => {
   function change(x) {
     const after = fn => () => { fn(); App.render(); };
     return el('div', { class: 'act ' + x.state }, el('small', {}, x.label), el('span', { 'data-user': '' }, x.detail),
-      x.state === 'wait' ? [el('button', { class: 'primary small', onclick: after(() => Hands.run(x)) }, 'Allow'), el('button', { class: 'ghost small', onclick: after(() => { x.state = 'skip'; save(); }) }, 'Skip')]
+      x.state === 'wait' ? [el('button', { class: 'primary small', onclick: after(() => Hands.run(x)) }, 'Allow'), el('button', { class: 'ghost small', onclick: after(() => Hands.skip(x)) }, 'Skip')]
         : x.state === 'done' ? [el('i', {}, '✓'), Hands.canUndo(x) ? el('button', { class: 'ghost small', onclick: after(() => Hands.undo(x)) }, 'Undo') : null]
         : el('i', {}, x.state === 'skip' ? 'Skipped' : x.state === 'undone' ? 'Undone' : 'Failed'));
   }
@@ -199,7 +210,7 @@ const Brain = (() => {
         const text = el('input', { placeholder: 'For example: I want to run 3 times a week', maxlength: 300, class: 'grow' });
         const kind = sel(Object.entries(KINDS), 'goal', {});
         fill(box, el('h2', {}, 'Memory'),
-          el('p', { class: 'hint' }, 'Saved encrypted on this device only. It is sent to DeepSeek with your messages so Anna can use it.'),
+          el('p', { class: 'hint' }, local() ? 'Saved encrypted on this device only.' : 'Saved encrypted on this device only. It is sent to DeepSeek with your messages so Anna can use it.'),
           memory().length ? memory().map(m => el('div', { class: 'memrow' },
             el('small', {}, KINDS[m.kind]),
             el('input', { value: m.text, class: 'grow', maxlength: 300, onchange: e => { const v = e.target.value.trim(); if (v) { m.text = v; save(); } } }),
@@ -217,20 +228,56 @@ const Brain = (() => {
   function settings(redraw) {
     const l = llm(), o = opts(), keyNote = el('small', { class: 'hint' }, l.key ? 'Saved.' : '');
     return [
+      local() ? el('label', {}, 'Answer length', sel([['short', 'Short'], ['normal', 'Normal'], ['detailed', 'Detailed']], o.length, { onchange: e => { o.length = e.target.value; save(); } })) : [
       el('div', { class: 'grid2' },
         el('label', {}, 'Model', sel(MODELS, l.model || MODELS[0][0], { onchange: e => { l.model = e.target.value; save(); } })),
         el('label', {}, 'Answer length', sel([['short', 'Short'], ['normal', 'Normal'], ['detailed', 'Detailed']], o.length, { onchange: e => { o.length = e.target.value; save(); } }))),
-      el('label', {}, 'API key', el('input', { type: 'password', value: l.key || '', autocomplete: 'new-password', spellcheck: false, oninput: e => { llm().key = e.target.value.trim(); save(); keyNote.textContent = llm().key ? 'Saved.' : ''; } })), keyNote,
+      el('label', {}, 'API key', el('input', { type: 'password', value: l.key || '', autocomplete: 'new-password', spellcheck: false, oninput: e => { llm().key = e.target.value.trim(); save(); keyNote.textContent = llm().key ? 'Saved.' : ''; } })), keyNote],
       el('label', {}, 'How Anna should behave', el('textarea', { rows: 3, maxlength: 2000, value: o.style, placeholder: 'For example: be direct, push me on my goals', onchange: e => { o.style = e.target.value.trim(); save(); } })),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.think, onchange: e => { o.think = e.target.checked; save(); } }), 'Think longer (slower, costs more)'),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.learn, onchange: e => { o.learn = e.target.checked; save(); } }), 'Learn goals and preferences from our chats'),
-      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.web, onchange: e => { o.web = e.target.checked; save(); } }), 'Search the web when needed'),
+      local() ? null : el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.web, onchange: e => { o.web = e.target.checked; save(); } }), 'Search the web when needed'),
       el('p', { class: 'hint' }, 'Anna may read:'),
       el('div', { class: 'seebox' }, AREAS.map(([k, label]) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.see[k], onchange: e => { o.see[k] = e.target.checked; save(); } }), label))),
       el('div', { class: 'srow' }, el('button', { type: 'button', onclick: memoryDialog }, 'Open memory')),
-      el('p', { class: 'hint' }, 'What you type, the memory and the areas ticked above are sent to DeepSeek, which processes data in China. The key, memory and chat stay on this device and are never synced.'),
+      el('p', { class: 'hint' }, local() ? 'With a local model nothing you type or Anna reads leaves this computer.' : 'What you type, the memory and the areas ticked above are sent to DeepSeek, which processes data in China. The key, memory and chat stay on this device and are never synced.'),
       el('p', { class: 'hint' }, 'Anna can only manage items inside GRO. She cannot send or copy them anywhere else, and a web search carries only the words you typed.')
     ];
   }
-  return { options: opts, ready, adopt, send, card, settings, memory, remember, parse, system, hasChat: () => chat().length > 0 || busy, isBusy: () => busy };
+  // ---- Settings > Anna: off switch, activity log, running a model on this PC ----
+  const STATES = { wait: 'Waiting', done: 'Done', skip: 'Skipped', undone: 'Undone', fail: 'Failed' };
+  function page() {
+    const box = (title, ...kids) => el('section', { class: 'scard' }, title ? el('h3', {}, title) : null, ...kids.filter(Boolean));
+    const on = !opts().off, entries = Hands.log().slice(-150).reverse();
+    const actOf = id => { for (const m of chat()) for (const x of m.acts || []) if (x.id === id) return x; return null; };
+    // In the Windows app a link would open inside the app, so it is copied for your own browser instead.
+    const link = (url, text) => window.groDesktop ? el('button', { class: 'ghost small', 'data-user': '', onclick: () => { navigator.clipboard.writeText(url).then(() => toast('Link copied. Paste it into your browser.'), () => toast(url)); } }, text + ' ⧉')
+      : el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text);
+    const code = t => el('code', { 'data-user': '' }, t);
+    return el('div', { class: 'sblock' },
+      box('', el('div', { class: 'supd' },
+        el('div', { class: 'grow' }, el('b', {}, on ? 'Anna is on' : 'Anna is off'), el('p', { class: 'hint' }, 'When off, nothing is sent to any model and she cannot read or change anything.')),
+        el('button', { class: on ? 'danger' : 'primary', onclick: () => { power(!on); App.render(); } }, on ? 'Switch off' : 'Switch on'))),
+      box('Activity log',
+        entries.length ? el('div', { class: 'actlog' }, entries.map(e => {
+          const act = e.id && e.state === 'done' ? actOf(e.id) : null;
+          return el('div', { class: 'logrow' }, el('small', { 'data-user': '' }, new Date(e.at).toLocaleString(LC(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })),
+            el('b', {}, e.label), el('span', { 'data-user': '' }, e.detail || ''), e.state ? el('i', {}, STATES[e.state]) : null,
+            act && Hands.canUndo(act) ? el('button', { class: 'ghost small', onclick: () => { Hands.undo(act); App.render(); } }, 'Undo') : null);
+        })) : el('p', { class: 'sempty' }, 'Nothing yet.'),
+        el('p', { class: 'hint' }, 'Kept encrypted on this device only, the last 500 entries.'),
+        entries.length ? el('div', { class: 'srow' }, el('button', { class: 'ghost', onclick: () => { if (window.confirm('Clear the activity log?')) { anna().actlog = []; save(); App.render(); } } }, 'Clear log')) : null),
+      fold('localai', 'Run Anna on your own PC (free)',
+        el('ol', { class: 'steps' },
+          el('li', {}, el('span', {}, 'See which models your computer can run, and pick one that supports tools:'), ' ', link('https://www.canirun.ai', 'canirun.ai')),
+          el('li', {}, el('span', {}, 'Install Ollama:'), ' ', link('https://ollama.com/download', 'ollama.com/download')),
+          el('li', {}, el('span', {}, 'In PowerShell, download the model (example):'), code('ollama pull qwen3:8b')),
+          el('li', {}, el('span', {}, 'Give it enough memory for your data:'), code('setx OLLAMA_CONTEXT_LENGTH 16384')),
+          el('li', {}, el('span', {}, 'Only for the web app, not the Windows app:'), code('setx OLLAMA_ORIGINS ' + 'https://gro.douwnlin2004.workers.dev')),
+          el('li', {}, el('span', {}, 'Quit Ollama from the taskbar icon and start it again.')),
+          el('li', {}, el('span', {}, 'On the Anna page open settings, set Provider to Local model and type the model name.'))),
+        el('p', { class: 'hint' }, 'A local model is usually weaker and slower, has no web search, and works only on that computer, not on your phone.')));
+  }
+
+  return { options: opts, page, power, ready, adopt, send, card, settings, memory, remember, parse, system, hasChat: () => chat().length > 0 || busy, isBusy: () => busy };
 })();

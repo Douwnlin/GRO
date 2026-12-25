@@ -738,3 +738,9 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 @media (max-width:640px) { .sans .ahead { gap:4px; } .chatlog .msg { max-width:100%; } .chatlog .act span, .chatlog .kept span { flex:1 1 100%; order:2; } .chatlog .act button, .chatlog .kept button { order:3; } }
 @media (max-width:640px) { .sans.chat .ahead { padding-left:10px; gap:2px; } .sans.chat .ahead button.small { flex:0 1 auto; min-width:0; white-space:normal; line-height:1.2; overflow-wrap:anywhere; } .sans.chat .ahead button:not(.small) { flex:none; padding:4px 6px; } }
 .chatlog .act.skip, .chatlog .act.undone { opacity:.6; } .chatlog .act i { font-style:normal; color:#a9a5c6; }
+
+.actlog { max-height:360px; overflow:auto; display:flex; flex-direction:column; }
+.logrow { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; padding:6px 0; border-bottom:1px solid rgba(128,128,128,.18); }
+.logrow small, .logrow i { opacity:.65; font-style:normal; } .logrow span { flex:1; min-width:120px; overflow-wrap:anywhere; }
+.steps { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:10px; }
+.steps code { display:block; margin-top:4px; padding:6px 8px; border-radius:6px; background:rgba(128,128,128,.14); user-select:all; overflow-wrap:anywhere; }

@@ -1,6 +1,6 @@
 // Settings page: Appearance (the old Style panel), Language, Connectors.
 const SetUI = { sub: 'appearance', lookPage: 'all', editId: null, showKey: {}, folds: {}, upd: { info: null, msg: '', busy: false, ready: false } };
-const SUBPAGES = [['appearance', 'Appearance'], ['connectors', 'Connectors'], ['language', 'Language'], ['updates', 'Updates']];
+const SUBPAGES = [['appearance', 'Appearance'], ['connectors', 'Connectors'], ['language', 'Language'], ['updates', 'Updates'], ['anna', 'Anna']];
 
 // A card, and a fold-away section (stays open across redraws).
 const card = (title, ...kids) => el('section', { class: 'scard' }, title ? el('h3', {}, title) : null, ...kids.flat(Infinity).filter(Boolean));
@@ -327,7 +327,7 @@ function syncPanel() {
 
 Views.settings = {
   render(root) {
-    const panels = { appearance: lookPanel, language: languagePanel, connectors: connectorsPanel, security: securityPanel, sync: typeof syncPanel === 'function' ? syncPanel : null, updates: updatesPanel, backups: typeof backupPanel === 'function' ? backupPanel : null };
+    const panels = { anna: () => Brain.page(), appearance: lookPanel, language: languagePanel, connectors: connectorsPanel, security: securityPanel, sync: typeof syncPanel === 'function' ? syncPanel : null, updates: updatesPanel, backups: typeof backupPanel === 'function' ? backupPanel : null };
     if (!panels[SetUI.sub]) SetUI.sub = 'appearance';
     root.replaceChildren(el('div', { class: 'settings' },
       el('aside', { class: 'side' }, el('h2', { class: 'sh' }, 'Settings'),
