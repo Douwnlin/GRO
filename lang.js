@@ -890,7 +890,9 @@ const PACK_ROWS_3 = [
   ["Backup saved.", "Sicherung gespeichert.", "Copia guardada.", "Sauvegarde enregistrée.", "Backup salvato.", "Backup guardado.", "Копия сохранена.", "备份已保存。"],
   ["There is nothing to back up yet.", "Es gibt noch nichts zu sichern.", "Aún no hay nada que copiar.", "Il n'y a encore rien à sauvegarder.", "Non c'è ancora nulla da salvare.", "Ainda não há nada para guardar.", "Пока нечего копировать.", "暂时没有可备份的内容。"],
   ["Backup restored.", "Sicherung wiederhergestellt.", "Copia restaurada.", "Sauvegarde restaurée.", "Backup ripristinato.", "Backup restaurado.", "Копия восстановлена.", "备份已恢复。"],
-  ["This backup cannot be opened.", "Diese Sicherung kann nicht geöffnet werden.", "No se puede abrir esta copia.", "Impossible d'ouvrir cette sauvegarde.", "Impossibile aprire questo backup.", "Não é possível abrir este backup.", "Не удаётся открыть эту копию.", "无法打开此备份。"]
+  ["This backup cannot be opened.", "Diese Sicherung kann nicht geöffnet werden.", "No se puede abrir esta copia.", "Impossible d'ouvrir cette sauvegarde.", "Impossibile aprire questo backup.", "Não é possível abrir este backup.", "Не удаётся открыть эту копию.", "无法打开此备份。"],
+  ["Edit folder", "Ordner bearbeiten", "Editar carpeta", "Modifier le dossier", "Modifica cartella", "Editar pasta", "Изменить папку", "编辑文件夹"],
+  ["No colour", "Keine Farbe", "Sin color", "Sans couleur", "Nessun colore", "Sem cor", "Без цвета", "无颜色"]
 ];
 PACK_ROWS_3.forEach(r => ['de', 'es', 'fr', 'it', 'pt', 'ru', 'zh'].forEach((c, i) => { PACKS[c][r[0]] = r[i + 1]; }));
 // --- end PACK_ROWS_3 ---

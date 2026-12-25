@@ -11,20 +11,30 @@ function dirTree(parent = '', depth = 0) {
 }
 function showMail(folder, dir = '') { Object.assign(MailUI, { folder, dir, q: '', sel: null }); Views.mail.render($('.mail').parentNode); }
 function fileMail(m, id) { mailDo(m, x => { x.folder = 'filed'; x.dir = id; }, 'Moved to folder'); }
+// A drawn folder, so it can take the folder's colour.
+function folderIcon(d) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ficon'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>';
+  if (d && d.color) s.style.color = d.color;
+  return s;
+}
 function folderDialog(d) {
   modal(close => {
     const name = el('input', { placeholder: 'Folder name', maxlength: 40, value: d ? d.name : '' });
-    const inside = d ? null : sel([['', 'Top level'], ...dirTree().map(([x, n]) => [x.id, '— '.repeat(n) + x.name])], MailUI.folder === 'filed' ? MailUI.dir : '', {});
-    if (inside) $$('option', inside).slice(1).forEach(o => o.setAttribute('data-user', '1'));
+    let color = (d && d.color) || '';
+    const swatches = el('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, ['', ...PALETTE].map(c => el('button', {
+      type: 'button', class: 'swatch' + (c ? '' : ' none') + (c === color ? ' on' : ''), title: c ? c : 'No colour', 'aria-label': c ? 'Colour ' + c : 'No colour', 'aria-pressed': String(c === color),
+      style: c ? `--sw:${c}` : '', onclick: e => { color = c; [...swatches.children].forEach(x => { const now = x === e.currentTarget; x.classList.toggle('on', now); x.setAttribute('aria-pressed', String(now)); }); } })));
     const ok = e => {
       e.preventDefault();
       const v = name.value.trim(); if (!v) return name.focus();
-      if (d) d.name = v; else { d = { id: uid(), name: v, parent: inside.value }; mailDirs().push(d); }
+      if (d) Object.assign(d, { name: v, color }); else { d = { id: uid(), name: v, color, parent: '' }; mailDirs().push(d); }
       save(); close(); showMail('filed', d.id);
     };
     setTimeout(() => name.focus(), 30);
-    return el('form', { class: 'dlg-body', onsubmit: ok }, el('h2', {}, d ? 'Rename folder' : 'New folder'), name,
-      inside ? el('label', { class: 'mfield' }, el('span', {}, 'Inside'), inside) : null,
+    return el('form', { class: 'dlg-body', onsubmit: ok }, el('h2', {}, d ? 'Edit folder' : 'New folder'), name,
+      el('div', { class: 'mfield' }, el('span', {}, 'Colour'), swatches),
       el('div', { class: 'dlg-actions' },
         d ? el('button', { type: 'button', class: 'ghost danger', onclick: () => {
           mailDirs().filter(x => x.parent === d.id).forEach(x => { x.parent = d.parent; });
@@ -219,14 +229,14 @@ function drawMail() {
     FOLDERS.map(box),
     el('div', { class: 'mside-head' }, el('span', { class: 'grow' }, 'Folders'), el('button', { class: 'ghost', title: 'New folder', onclick: () => folderDialog() }, plus())),
     dirTree().map(([d, depth]) => drop(el('button', { class: 'snav mdir' + (on('filed', d.id) ? ' on' : ''), style: `padding-left:${10 + depth * 16}px`, onclick: () => showMail('filed', d.id) },
-      el('span', { class: 'sic' }, '📁'), el('span', { class: 'grow', 'data-user': '1' }, d.name), el('small', {}, String(S.mail.filter(x => x.folder === 'filed' && x.dir === d.id).length || ''))), x => fileMail(x, d.id))),
+      el('span', { class: 'sic' }, folderIcon(d)), el('span', { class: 'grow', 'data-user': '1' }, d.name), el('small', {}, String(S.mail.filter(x => x.folder === 'filed' && x.dir === d.id).length || ''))), x => fileMail(x, d.id))),
     !mailDirs().length ? el('p', { class: 'hint mside-hint' }, 'No folders yet.') : null,
     el('button', { class: 'snav mrecs' + (on('records') ? ' on' : ''), onclick: () => showMail('records') }, el('span', { class: 'sic' }, Vlt.key ? '🔓' : '🔒'), el('span', { class: 'grow' }, 'Records')));
   if (records) return fill($('#mpane'), recordsView());
   let group = '';
   const dir = MailUI.folder === 'filed' && !MailUI.q ? dirById(MailUI.dir) : null;
   fill($('#mlist'),
-    dir ? el('div', { class: 'mdir-title' }, el('b', { class: 'grow', 'data-user': '1' }, dir.name), el('button', { class: 'ghost', onclick: () => folderDialog(dir) }, 'Edit')) : null,
+    dir ? el('div', { class: 'mdir-title' }, folderIcon(dir), el('b', { class: 'grow', 'data-user': '1' }, dir.name), el('button', { class: 'ghost', onclick: () => folderDialog(dir) }, 'Edit')) : null,
     S.mail.some(x => x.sample) ? el('div', { class: 'sample' }, el('span', { class: 'grow' }, 'Sample mail. No account connected.'),
       el('button', { class: 'ghost', onclick: () => { S.mail = S.mail.filter(x => !x.sample); MailUI.sel = null; save(); drawMail(); } }, 'Clear samples')) : null,
     ...list.flatMap(x => {
