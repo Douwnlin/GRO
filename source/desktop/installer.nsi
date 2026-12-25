@@ -3,7 +3,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !ifndef VERSION
-  !define VERSION "1.3.0"
+  !define VERSION "1.4.0"
 !endif
 Name "GRO"
 OutFile "GRO-Setup-${VERSION}.exe"

@@ -83,19 +83,32 @@ function connectorForm(c) {
     el('div', { class: 'srow wide' }, el('button', { class: 'primary', type: 'submit' }, c ? 'Save' : 'Add connector'),
       el('button', { type: 'button', onclick: () => { SetUI.editId = null; App.render(); } }, 'Cancel')));
 }
+const gmailKeyProblem = v => !v ? '' : /^AIza/.test(v) ? 'That is a Google API key. Google does not let an API key read email. Paste the client ID instead.'
+  : /^GOCSPX-/.test(v) ? 'That is a client secret. GRO does not need it, so it was not saved.'
+  : !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v) ? 'A client ID ends in .apps.googleusercontent.com' : '';
 function gmailCard() {
-  if (!Gmail.supported()) return card('Gmail', el('p', { class: 'hint' }, 'Gmail works in the web and phone app.'));
-  const id = el('input', { value: S.gmailClient || '', placeholder: '…apps.googleusercontent.com', autocomplete: 'off', spellcheck: false, 'data-user': '', onchange: e => { S.gmailClient = e.target.value.trim(); save(); } });
-  const g = Gmail.status(), live = !!Gmail.token();
+  const live = Gmail.supported(), g = live ? Gmail.status() : {};
+  const id = el('input', { value: S.gmailClient || '', placeholder: '…apps.googleusercontent.com', autocomplete: 'off', spellcheck: false, 'data-user': '' });
+  const msg = el('p', { class: 'hint' });
+  const keep = () => {
+    const v = id.value.trim(), bad = gmailKeyProblem(v);
+    msg.textContent = bad || (v ? 'Saved.' : ''); msg.className = 'hint' + (bad ? ' err' : '');
+    if (bad) return false;
+    if (v !== (S.gmailClient || '')) { S.gmailClient = v; save(); }
+    return true;
+  };
+  id.onchange = keep;
   return card('Gmail',
     el('div', { class: 'gmail-form' },
-      el('label', {}, el('span', {}, 'Google client ID'), id),
-      el('label', {}, el('span', {}, 'Address to enter at Google'), el('input', { value: Gmail.redirectUri(), readonly: true, 'data-user': '', onclick: e => e.target.select() })),
+      el('label', {}, el('span', {}, 'Gmail key (Google client ID)'), id),
+      msg,
+      live ? el('label', {}, el('span', {}, 'Address to enter at Google'), el('input', { value: Gmail.redirectUri(), readonly: true, 'data-user': '', onclick: e => e.target.select() })) : null,
       g.err ? el('p', { class: 'hint err' }, g.err) : null,
       el('div', { class: 'srow' },
-        el('button', { class: 'primary', type: 'button', onclick: () => { S.gmailClient = id.value.trim(); Gmail.connect(); } }, live ? 'Sign in again' : 'Connect Gmail'),
-        Gmail.linked() ? el('button', { class: 'ghost danger', type: 'button', onclick: () => Gmail.disconnect() }, 'Disconnect') : null),
-      el('p', { class: 'hint' }, 'Sign-in lasts about an hour, then tap Reconnect. Previews are encrypted with your other data.')));
+        el('button', { class: live ? '' : 'primary', type: 'button', onclick: keep }, 'Save key'),
+        live ? el('button', { class: 'primary', type: 'button', onclick: () => { if (keep() && id.value.trim()) Gmail.connect(); } }, Gmail.token() ? 'Sign in again' : 'Connect Gmail') : null,
+        live && Gmail.linked() ? el('button', { class: 'ghost danger', type: 'button', onclick: () => Gmail.disconnect() }, 'Disconnect') : null),
+      el('p', { class: 'hint' }, live ? 'Sign-in lasts about an hour, then tap Reconnect. Previews are encrypted with your other data.' : 'Gmail opens in the web and phone app. The key saved here reaches them through sync.')));
 }
 function connectorsPanel() {
   const list = connList();
@@ -193,7 +206,7 @@ const AutoUpd = {
     this.going = true; save();
     try { if (window.GROSync) await window.GROSync.syncNow(); } catch (e) {}
     // Give the app time to write the saved data to disk before it closes.
-    setTimeout(() => { if (this.busy()) { this.going = false; return; } save(); window.groDesktop.update.relaunch(); }, 6000);
+    setTimeout(() => { if (this.busy()) { this.going = false; return; } save(); Promise.resolve(window.GROVault && GROVault.flush()).finally(() => window.groDesktop.update.relaunch()); }, 6000);
   },
   start() {
     const D = window.groDesktop; if (!D || !D.update || /^#win=/.test(location.hash)) return;
@@ -215,7 +228,7 @@ function updatesPanel() {
   return el('div', { class: 'sblock' },
     card('',
       el('div', { class: 'supd' }, el('div', { class: 'grow' }, el('b', {}, 'GRO ' + U.info.version)),
-        U.ready ? el('button', { class: 'primary', onclick: () => D.update.relaunch() }, 'Restart GRO now')
+        U.ready ? el('button', { class: 'primary', onclick: () => { save(); Promise.resolve(window.GROVault && GROVault.flush()).finally(() => D.update.relaunch()); } }, 'Restart GRO now')
           : el('button', { class: 'primary', disabled: U.busy, onclick: () => { const saved = U.info.url; run(checkRepo(D, saved).then(r => { U.info = null; return r; })); } }, 'Check for updates')),
       U.msg ? el('p', { class: 'hint' }, U.msg) : null),
     card('',
@@ -243,7 +256,7 @@ function securityPanel() {
   const it = V.integrity(), signed = V.signedUntil ? V.signedUntil() : 0;
   const checks = [
     [true, 'Data is encrypted on this device (AES-256-GCM)'],
-    [window.isSecureContext, 'Page is served over a secure connection (https)'],
+    [window.isSecureContext, location.protocol === 'file:' ? 'Runs from files on this computer' : 'Page is served over a secure connection (https)'],
     [!!document.querySelector('meta[http-equiv="Content-Security-Policy"]'), 'Content security policy blocks scripts from other sites'],
     [window.top === window.self, 'Page is not embedded in another site (clickjacking guard)'],
     [it.ok === true ? true : it.ok === false ? false : null, it.ok === null ? 'App file integrity not checked in this build' : 'All ' + it.count + ' app files match their fingerprints at start'],
@@ -256,6 +269,7 @@ function securityPanel() {
     card('',
       el('div', { class: 'supd' }, el('div', { class: 'grow' }, el('b', {}, 'Encrypted on this device')),
         el('button', { class: 'primary', title: 'Ctrl+Shift+L', onclick: () => V.lock('lock') }, 'Lock now')),
+      V.userName && V.userName() ? el('p', { class: 'hint' }, el('span', {}, 'Signed in as'), ' ', el('b', { 'data-user': '' }, V.userName())) : null,
       signed ? el('p', { class: 'hint' }, el('span', {}, 'Signed in on this device until'), ' ', el('span', { 'data-user': '' }, new Date(signed).toLocaleDateString(LC())), '. ', el('span', {}, 'Auto-lock is paused. Lock now signs you out.')) : null,
       el('div', { class: 'lrow' }, el('span', {}, 'Auto-lock'), mins),
       el('label', { class: 'lrow check' }, el('span', {}, 'Lock when I switch away'), el('input', { type: 'checkbox', checked: V.getBlur(), onchange: e => { V.setBlur(e.target.checked); say('Saved.'); } })),

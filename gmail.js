@@ -10,7 +10,8 @@ const Gmail = (function () {
   const ss = window.sessionStorage;
   const supported = () => !window.groDesktop && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname));
   const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
-  const token = () => { try { const t = JSON.parse(ss.getItem(TK)); return t && Date.now() < t.exp ? t.t : ''; } catch (e) { return ''; } };
+  const who = () => (window.GROVault && GROVault.user ? GROVault.user() : '');
+  const token = () => { try { const t = JSON.parse(ss.getItem(TK)); return t && t.u === who() && Date.now() < t.exp ? t.t : ''; } catch (e) { return ''; } };
   const linked = () => !!S.gmailOn;
   const redraw = () => { if (App.view === 'mail' && $('.mail')) drawMail(); else App.renderNav(); };
 
@@ -18,7 +19,7 @@ const Gmail = (function () {
     const id = String(S.gmailClient || '').trim();
     if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return toast('Add your Google client ID first.');
     const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-    ss.setItem(ST, state);
+    ss.setItem(ST, state + '|' + who());
     save();
     const q = new URLSearchParams({ client_id: id, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, state });
     setTimeout(() => location.assign(AUTH + '?' + q), 300);   // gives the saved data a moment to reach the disk
@@ -35,13 +36,13 @@ const Gmail = (function () {
   function takeAnswer() {
     const h = location.hash.slice(1);
     if (!/(^|&)(access_token|error)=/.test(h)) return;
-    const p = new URLSearchParams(h), expected = ss.getItem(ST);
+    const p = new URLSearchParams(h), [expected, user] = String(ss.getItem(ST) || '').split('|');
     history.replaceState(null, '', location.pathname + location.search + '#mail');
     ss.removeItem(ST);
-    if (!expected || p.get('state') !== expected) return;
+    if (!expected || p.get('state') !== expected || user !== who()) return;
     if (p.get('error')) { st.err = 'Google did not allow access.'; return; }
     if (!String(p.get('scope') || SCOPE).includes(SCOPE)) { st.err = 'Google did not allow access.'; return; }
-    ss.setItem(TK, JSON.stringify({ t: p.get('access_token'), exp: Date.now() + (Math.max(60, +p.get('expires_in') || 3600) - 30) * 1000 }));
+    ss.setItem(TK, JSON.stringify({ u: who(), t: p.get('access_token'), exp: Date.now() + (Math.max(60, +p.get('expires_in') || 3600) - 30) * 1000 }));
     S.gmailOn = true; save();
   }
 
@@ -163,8 +164,8 @@ const Gmail = (function () {
     setTimeout(refresh, 800);
   }
   // A message being written survives the trip to Google when the hour is up.
-  const keepDraft = d => ss.setItem(DRAFT, JSON.stringify(d));
-  const takeDraft = () => { try { const d = JSON.parse(ss.getItem(DRAFT)); ss.removeItem(DRAFT); return d; } catch (e) { return null; } };
+  const keepDraft = d => ss.setItem(DRAFT, JSON.stringify({ u: who(), d }));
+  const takeDraft = () => { try { const x = JSON.parse(ss.getItem(DRAFT)); ss.removeItem(DRAFT); return x && x.u === who() ? x.d : null; } catch (e) { return null; } };
 
   // Called when the Mail page opens.
   function opened() {

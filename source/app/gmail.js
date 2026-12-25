@@ -1,0 +1,179 @@
+// Real Gmail for the web and phone app. Google's redirect sign-in (no Google script runs inside GRO). The access key lasts
+// about an hour and is kept only for this tab. S.mail keeps sender, subject and a short preview; full texts stay in memory.
+const Gmail = (function () {
+  'use strict';
+  const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth', API = 'https://gmail.googleapis.com/gmail/v1/users/me/';
+  const SCOPE = 'https://www.googleapis.com/auth/gmail.modify';
+  const TK = 'gro-gmail-token', ST = 'gro-gmail-state', DRAFT = 'gro-gmail-draft';
+  const bodies = {};
+  const st = { busy: false, err: '', address: '', last: 0 };
+  const ss = window.sessionStorage;
+  const supported = () => !window.groDesktop && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname));
+  const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+  const who = () => (window.GROVault && GROVault.user ? GROVault.user() : '');
+  const token = () => { try { const t = JSON.parse(ss.getItem(TK)); return t && t.u === who() && Date.now() < t.exp ? t.t : ''; } catch (e) { return ''; } };
+  const linked = () => !!S.gmailOn;
+  const redraw = () => { if (App.view === 'mail' && $('.mail')) drawMail(); else App.renderNav(); };
+
+  function connect() {
+    const id = String(S.gmailClient || '').trim();
+    if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return toast('Add your Google client ID first.');
+    const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    ss.setItem(ST, state + '|' + who());
+    save();
+    const q = new URLSearchParams({ client_id: id, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, state });
+    setTimeout(() => location.assign(AUTH + '?' + q), 300);   // gives the saved data a moment to reach the disk
+  }
+  function disconnect() {
+    ss.removeItem(TK); ss.removeItem(DRAFT);
+    S.gmailOn = false; st.address = ''; st.err = ''; st.last = 0;
+    S.mail = (S.mail || []).filter(m => !m.gmail || m.rec);   // messages with a private record stay
+    Object.keys(bodies).forEach(k => delete bodies[k]);
+    commit(); toast('Gmail disconnected.');
+  }
+
+  // Coming back from Google: the answer is in the address after "#". Take it and remove it at once.
+  function takeAnswer() {
+    const h = location.hash.slice(1);
+    if (!/(^|&)(access_token|error)=/.test(h)) return;
+    const p = new URLSearchParams(h), [expected, user] = String(ss.getItem(ST) || '').split('|');
+    history.replaceState(null, '', location.pathname + location.search + '#mail');
+    ss.removeItem(ST);
+    if (!expected || p.get('state') !== expected || user !== who()) return;
+    if (p.get('error')) { st.err = 'Google did not allow access.'; return; }
+    if (!String(p.get('scope') || SCOPE).includes(SCOPE)) { st.err = 'Google did not allow access.'; return; }
+    ss.setItem(TK, JSON.stringify({ u: who(), t: p.get('access_token'), exp: Date.now() + (Math.max(60, +p.get('expires_in') || 3600) - 30) * 1000 }));
+    S.gmailOn = true; save();
+  }
+
+  async function api(path, opt = {}) {
+    const t = token(); if (!t) throw new Error('expired');
+    const r = await fetch(API + path, { method: opt.method || 'GET', headers: Object.assign({ authorization: 'Bearer ' + t }, opt.body ? { 'content-type': 'application/json' } : {}), body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store', credentials: 'omit' });
+    if (r.status === 401) { ss.removeItem(TK); throw new Error('expired'); }
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} throw new Error(m || 'Gmail answered ' + r.status + '.'); }
+    return r.status === 204 ? {} : r.json();
+  }
+
+  const bytes = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const decode = (u8, charset) => { try { return new TextDecoder(charset || 'utf-8').decode(u8); } catch (e) { return new TextDecoder().decode(u8); } };
+  const words = s => String(s || '').replace(/(=\?[^?]+\?[bq]\?[^?]*\?=)\s+(?==\?)/gi, '$1').replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=/gi, (all, cs, kind, data) => {
+    try { return decode(kind.toLowerCase() === 'b' ? bytes(data) : Uint8Array.from(data.replace(/_/g, ' ').replace(/=([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), c => c.charCodeAt(0)), cs); } catch (e) { return all; }
+  });
+  const entity = s => new DOMParser().parseFromString(String(s || ''), 'text/html').documentElement.textContent;
+  const header = (msg, name) => words((((msg.payload || {}).headers || []).find(h => h.name.toLowerCase() === name) || {}).value || '');
+  const person = v => { const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>/.exec(v); return m ? { name: m[1].trim() || m[2], addr: m[2] } : { name: v.trim(), addr: v.trim() }; };
+  // Plain text of a message: the text part if there is one, otherwise the web part with the markup removed.
+  function textOf(payload) {
+    const found = {};
+    (function walk(p) {
+      if (!p) return;
+      const type = p.mimeType || '';
+      if ((type === 'text/plain' || type === 'text/html') && !p.filename && p.body && p.body.data && !found[type]) {
+        const ct = ((p.headers || []).find(h => h.name.toLowerCase() === 'content-type') || {}).value || '';
+        found[type] = decode(bytes(p.body.data), (/charset="?([^";]+)/i.exec(ct) || [])[1]);
+      }
+      (p.parts || []).forEach(walk);
+    })(payload);
+    if (found['text/plain']) return found['text/plain'];
+    if (!found['text/html']) return '';
+    const doc = new DOMParser().parseFromString(found['text/html'], 'text/html');   // inert: nothing in it loads or runs
+    doc.querySelectorAll('script,style,title').forEach(n => n.remove());
+    doc.querySelectorAll('br').forEach(n => n.replaceWith('\n'));
+    doc.querySelectorAll('p,div,tr,li,h1,h2,h3,h4,table').forEach(n => n.append('\n'));
+    return doc.body.textContent.replace(/[ \t ]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  const placeOf = labels => labels.includes('TRASH') ? 'trash' : labels.includes('INBOX') ? 'inbox' : labels.includes('SENT') ? 'sent' : 'archive';
+  const localPlace = m => m.folder === 'trash' ? 'trash' : m.folder === 'inbox' ? 'inbox' : m.folder === 'archive' ? 'archive' : m.folder === 'sent' ? 'sent' : m.srv.place;   // filed and snoozed stay as they are in Gmail
+
+  // Send what was changed in GRO (read, star, archive, trash) to Gmail.
+  let pushing = null;
+  function push() {
+    if (pushing || !token()) return pushing || Promise.resolve();
+    pushing = (async () => {
+      for (const m of (S.mail || []).filter(x => x.gmail && x.srv)) {
+        const s = m.srv, want = { read: !!m.read, starred: !!m.starred, place: localPlace(m) };
+        if (want.read === s.read && want.starred === s.starred && want.place === s.place) continue;
+        const add = [], rem = [];
+        if (want.read !== s.read) (want.read ? rem : add).push('UNREAD');
+        if (want.starred !== s.starred) (want.starred ? add : rem).push('STARRED');
+        if (want.place !== s.place) {
+          if (s.place === 'trash') await api('messages/' + m.gid + '/untrash', { method: 'POST' });
+          if (want.place === 'inbox') add.push('INBOX');
+          if (want.place === 'archive') rem.push('INBOX');
+        }
+        if (add.length || rem.length) await api('messages/' + m.gid + '/modify', { method: 'POST', body: { addLabelIds: add, removeLabelIds: rem } });
+        if (want.place === 'trash' && s.place !== 'trash') await api('messages/' + m.gid + '/trash', { method: 'POST' });
+        m.srv = want; save();
+      }
+    })().catch(e => { if (e.message !== 'expired') st.err = e.message; }).finally(() => { pushing = null; });
+    return pushing;
+  }
+  let pushT = 0;
+  const changed = () => { if (!token()) return; clearTimeout(pushT); pushT = setTimeout(push, 500); };
+
+  async function refresh() {
+    if (st.busy || !token()) return;
+    st.busy = true; st.err = ''; redraw();
+    try {
+      await push();
+      st.address = (await api('profile')).emailAddress || '';
+      const ids = new Map();
+      for (const [q, n] of [['labelIds=INBOX', 40], ['labelIds=SENT', 15], ['labelIds=TRASH&includeSpamTrash=true', 10], ['labelIds=STARRED', 15]]) {
+        ((await api('messages?maxResults=' + n + '&' + q)).messages || []).forEach(x => ids.set(x.id, true));
+      }
+      const got = [], list = [...ids.keys()];
+      for (let i = 0; i < list.length; i += 8) got.push(...await Promise.all(list.slice(i, i + 8).map(id => api('messages/' + id + '?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Message-ID'))));
+      const old = new Map((S.mail || []).filter(m => m.gmail).map(m => [m.gid, m]));
+      const fresh = got.map(g => {
+        const labels = g.labelIds || [], place = placeOf(labels), from = person(header(g, 'from'));
+        const srv = { read: !labels.includes('UNREAD'), starred: labels.includes('STARRED'), place };
+        const m = old.get(g.id) || { id: 'g-' + g.id, gid: g.id, gmail: true, folder: place };
+        const local = m.folder === 'filed' || m.folder === 'snoozed';
+        // A change made here that has not reached Gmail yet (for example while this list was loading) wins.
+        const dirty = !!m.srv && (!!m.read !== m.srv.read || !!m.starred !== m.srv.starred || localPlace(m) !== m.srv.place);
+        const state = dirty ? { read: m.read, starred: m.starred, folder: m.folder } : { read: srv.read, starred: srv.starred, folder: local ? m.folder : place };
+        return Object.assign(m, state, { tid: g.threadId, mid: header(g, 'message-id'), from: from.name, addr: from.addr, to: header(g, 'to'), subject: header(g, 'subject') || '(no subject)', body: entity(g.snippet), date: new Date(+g.internalDate).toISOString(), srv });
+      });
+      // Older ones that were not fetched: keep what you archived, filed, snoozed or gave a record.
+      const keep = [...old.values()].filter(m => !ids.has(m.gid) && (m.rec || ['filed', 'snoozed', 'archive'].includes(m.folder))).slice(0, 150);
+      S.mail = [...(S.mail || []).filter(m => !m.gmail && !m.sample), ...fresh, ...keep];
+      st.last = Date.now(); save();
+    } catch (e) { if (e.message !== 'expired') st.err = e.message === 'Failed to fetch' ? 'Cannot reach Gmail. Are you online?' : e.message; }
+    st.busy = false; redraw(); changed();
+  }
+
+  const loading = {};
+  async function load(m) {
+    if (!m || !m.gmail || bodies[m.id] !== undefined || loading[m.id] || !token()) return;
+    loading[m.id] = true;
+    try { const g = await api('messages/' + m.gid + '?format=full'); bodies[m.id] = textOf(g.payload) || m.body; redraw(); }
+    catch (e) { if (e.message !== 'expired') st.err = e.message; }
+    delete loading[m.id];
+  }
+  const bodyOf = m => bodies[m.id] !== undefined ? bodies[m.id] : m.body;
+
+  const b64 = u8 => { let s = ''; u8.forEach(c => { s += String.fromCharCode(c); }); return btoa(s); };
+  const clean = s => String(s || '').replace(/[\r\n]+/g, ' ').trim();
+  const head = s => /^[\x20-\x7e]*$/.test(s) ? s : (s.match(/.{1,12}/gu) || []).map(p => '=?UTF-8?B?' + b64(new TextEncoder().encode(p)) + '?=').join('\r\n ');
+  async function send({ to, subject, body, replyTo }) {
+    const lines = ['To: ' + clean(to), 'Subject: ' + head(clean(subject)), 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64'];
+    if (replyTo && replyTo.mid) lines.push('In-Reply-To: ' + clean(replyTo.mid), 'References: ' + clean(replyTo.mid));
+    const raw = lines.join('\r\n') + '\r\n\r\n' + b64(new TextEncoder().encode(body)).replace(/.{76}/g, '$&\r\n');
+    await api('messages/send', { method: 'POST', body: Object.assign({ raw: b64(new TextEncoder().encode(raw)).replace(/\+/g, '-').replace(/\//g, '_') }, replyTo && replyTo.tid ? { threadId: replyTo.tid } : {}) });
+    setTimeout(refresh, 800);
+  }
+  // A message being written survives the trip to Google when the hour is up.
+  const keepDraft = d => ss.setItem(DRAFT, JSON.stringify({ u: who(), d }));
+  const takeDraft = () => { try { const x = JSON.parse(ss.getItem(DRAFT)); ss.removeItem(DRAFT); return x && x.u === who() ? x.d : null; } catch (e) { return null; } };
+
+  // Called when the Mail page opens.
+  function opened() {
+    if (!supported() || !linked() || !token()) return;
+    if (Date.now() - st.last > 60000) refresh();
+    const d = takeDraft(); if (d) setTimeout(() => composeMail(d), 50);
+  }
+
+  if (supported()) takeAnswer();
+  return { supported, redirectUri, linked, token, connect, disconnect, refresh, changed, load, bodyOf, send, keepDraft, opened, status: () => st };
+})();

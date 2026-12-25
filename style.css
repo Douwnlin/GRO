@@ -703,3 +703,4 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .gbar { display:flex; align-items:center; gap:8px; margin:0 10px 8px; padding:8px 10px; background:var(--soft); border-radius:var(--rb); font-size:13px; } .gbar .grow { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .gbar .err, .gmail-form .err { color:var(--bad); } .gbar button { flex:none; }
 .gmail-form { display:flex; flex-direction:column; gap:10px; min-width:0; } .gmail-form label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); } .gmail-form input { width:100%; box-sizing:border-box; color:var(--ink); }
 .mtext { overflow-wrap:anywhere; }
+#vault .vbox input[type=text] { width:100%; box-sizing:border-box; height:46px; padding:0 16px; font-size:16px; text-align:center; color:#fff; background:#12142a; border:1px solid rgba(255,255,255,.14); border-radius:12px; }
