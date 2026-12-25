@@ -1,6 +1,6 @@
 // Settings page: Appearance (the old Style panel), Language, Connectors.
 const SetUI = { sub: 'appearance', lookPage: 'all', editId: null, showKey: {}, upd: { info: null, msg: '', busy: false, ready: false } };
-const SUBPAGES = [['appearance', 'Appearance'], ['language', 'Language'], ['connectors', 'Connectors'], ['updates', 'Updates']];
+const SUBPAGES = [['appearance', 'Appearance'], ['connectors', 'Connectors'], ['language', 'Language'], ['updates', 'Updates']];
 
 // ---- Appearance ----
 function lookPanel() {
@@ -184,7 +184,7 @@ function securityPanel() {
       el('div', { class: 'srow' }, el('button', { type: 'button', onclick: () => { V.clearLog(); say('Cleared.'); } }, 'Clear activity'))),
     st.msg ? el('p', { class: 'hint' }, st.msg) : null);
 }
-if (window.GROVault && !SUBPAGES.some(s => s[0] === 'security')) SUBPAGES.splice(3, 0, ['security', 'Security']);
+if (window.GROVault && !SUBPAGES.some(s => s[0] === 'security')) SUBPAGES.push(['security', 'Security']);
 
 // ---- Sync (encrypted, via your own server) ----
 function syncPanel() {

@@ -266,6 +266,6 @@
     syncNow,
     resolve: showConflict
   };
-  if (typeof SUBPAGES !== 'undefined' && !SUBPAGES.some(x => x[0] === 'sync')) { const i = SUBPAGES.findIndex(x => x[0] === 'security'); SUBPAGES.splice(i >= 0 ? i + 1 : SUBPAGES.length - 1, 0, ['sync', 'Sync']); }
+  if (typeof SUBPAGES !== 'undefined' && !SUBPAGES.some(x => x[0] === 'sync')) { const i = SUBPAGES.findIndex(x => x[0] === 'updates'); SUBPAGES.splice(i + 1, 0, ['sync', 'Sync']); }
   if (cfg()) upgrade().then(start);
 })();
