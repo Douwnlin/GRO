@@ -690,3 +690,12 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
   body.hasdrawer.drawer-open .drawer-shade { display:block; position:fixed; z-index:40; left:0; right:0; top:0; bottom:60px; background:rgba(0,0,0,.35); }
   body.hasdrawer .mail .mlist-col, body.hasdrawer .tasks .tmain-col { padding-left:14px; box-sizing:border-box; }
 }
+/* pop-ups: two-column fields always fit the box */
+dialog .grid2, dialog .row2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+dialog .grid2 > *, dialog .row2 > * { min-width:0; }
+dialog .grid2 input, dialog .grid2 select, dialog .row2 input, dialog .row2 select { width:100%; min-width:0; box-sizing:border-box; }
+.dlg-body > label.check { flex-direction:row; align-items:center; gap:8px; }
+.dlg-body > label.check input[type=checkbox] { width:auto !important; flex:none; }
+body:has(dialog[open]) .drawer-lip, body:has(dialog[open]) .drawer-shade { display:none !important; }
+dialog .dlg-actions, dialog .af-foot { flex-wrap:wrap; justify-content:flex-end; }
+dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, dialog .af-foot button { max-width:100%; white-space:normal; }
