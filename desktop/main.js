@@ -5,6 +5,7 @@ const AdmZip = require('adm-zip');
 
 const PAGES = ['anna', 'today', 'mail', 'notes', 'tasks', 'track', 'money'];
 const NATIVE = 1;                       // what this app's shell can do; an update package may ask for more
+const ICON = path.join(__dirname, 'icon.ico');   // GRO's own icon on every window and the taskbar
 const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false };
 const pops = {};                        // page id -> its window
 let main = null;
@@ -110,7 +111,7 @@ function openPage(id) {
   const last = savedState('page:' + id);                 // same size as last time, opened where it was dropped
   const w = Math.min(last ? last.width : 980, d.width), h = Math.min(last ? last.height : 700, d.height);
   const x = Math.max(d.x, Math.min(p.x - 300, d.x + d.width - w)), y = Math.max(d.y, Math.min(p.y - 16, d.y + d.height - h));
-  const win = new BrowserWindow({ width: w, height: h, x, y, autoHideMenuBar: true, backgroundColor: '#1f2430', webPreferences: prefs });
+  const win = new BrowserWindow({ width: w, height: h, x, y, autoHideMenuBar: true, backgroundColor: '#1f2430', icon: ICON, webPreferences: prefs });
   win.loadFile(path.join(webRoot().dir, 'index.html'), { hash: 'win=' + id });
   pops[id] = win;
   keepState(win, 'page:' + id);
@@ -121,7 +122,7 @@ function openPage(id) {
 app.whenReady().then(() => {
   const st = savedState('main');
   const place = st && onScreen(st) ? { x: st.x, y: st.y, width: st.width, height: st.height } : st ? { width: st.width, height: st.height } : { width: 1100, height: 800 };
-  main = new BrowserWindow({ ...place, autoHideMenuBar: true, webPreferences: prefs });
+  main = new BrowserWindow({ ...place, autoHideMenuBar: true, icon: ICON, webPreferences: prefs });
   if (st && st.max) main.maximize();
   keepState(main, 'main');
   main.loadFile(path.join(webRoot().dir, 'index.html'));

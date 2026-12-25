@@ -3,7 +3,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !ifndef VERSION
-  !define VERSION "1.2.0"
+  !define VERSION "1.3.0"
 !endif
 Name "GRO"
 OutFile "GRO-Setup-${VERSION}.exe"
@@ -12,6 +12,8 @@ InstallDirRegKey HKCU "Software\GRO" "InstallDir"
 RequestExecutionLevel user
 BrandingText "GRO ${VERSION}"
 !define MUI_ABORTWARNING
+!define MUI_ICON "icon.ico"
+!define MUI_UNICON "icon.ico"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -34,19 +36,22 @@ Section "Install"
     MessageBox MB_ICONSTOP "GRO could not be installed. Check your internet connection and run the installer again.$\r$\n(Details are shown in the install window.)" /SD IDOK
     Abort
   ${EndIf}
+  SetOutPath "$INSTDIR"
+  File /oname=gro.ico "icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortCut "$DESKTOP\GRO.lnk" "$INSTDIR\GRO.exe" "" "$INSTDIR\GRO.exe" 0
+  CreateShortCut "$DESKTOP\GRO.lnk" "$INSTDIR\GRO.exe" "" "$INSTDIR\gro.ico" 0
   CreateDirectory "$SMPROGRAMS\GRO"
-  CreateShortCut "$SMPROGRAMS\GRO\GRO.lnk" "$INSTDIR\GRO.exe" "" "$INSTDIR\GRO.exe" 0
+  CreateShortCut "$SMPROGRAMS\GRO\GRO.lnk" "$INSTDIR\GRO.exe" "" "$INSTDIR\gro.ico" 0
   CreateShortCut "$SMPROGRAMS\GRO\Uninstall GRO.lnk" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\GRO" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GRO" "DisplayName" "GRO"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GRO" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GRO" "Publisher" "GRO"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GRO" "DisplayIcon" "$INSTDIR\GRO.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GRO" "DisplayIcon" "$INSTDIR\gro.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GRO" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GRO" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GRO" "NoRepair" 1
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'   ; refresh Windows' icon cache
   Exec '"$INSTDIR\GRO.exe"'
 SectionEnd
 
