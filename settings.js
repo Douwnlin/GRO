@@ -126,18 +126,46 @@ async function checkRepo(D, saved) {
   finally { await D.update.setUrl(updList('main')); }   // the automatic checks keep following the newest version
 }
 // Auto update: kept per device (not synced). In auto mode GRO saves and restarts by itself once you have been idle for a moment.
+const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 const AutoUpd = {
-  pending: '', lastInput: Date.now(), timer: null, going: false,
+  pending: '', lastInput: Date.now(), timer: null, going: false, running: '', seen: '', etag: '', checkedAt: 0, checking: false, lastRaw: 0,
   on: () => { try { return localStorage.getItem('gro-update-mode') === 'auto'; } catch (e) { return false; } },
-  set(v) { try { localStorage.setItem('gro-update-mode', v ? 'auto' : 'manual'); } catch (e) {} if (v) { this.check(); this.plan(); } },
+  set(v) { try { localStorage.setItem('gro-update-mode', v ? 'auto' : 'manual'); } catch (e) {} if (v) { this.seen = ''; this.etag = ''; this.check(); this.plan(); } },
+  // The signal: the newest commit on the repo. Returns its id, '' if nothing changed, or 'main' when GitHub's API will not answer.
+  async signal() {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${UPD_REPO}/commits/main`, { cache: 'no-store', credentials: 'omit', headers: this.etag ? { 'If-None-Match': this.etag } : {} });
+      if (r.status === 304) return '';
+      if (r.ok) { const j = await r.json(); this.etag = (r.headers && r.headers.get('etag')) || ''; if (/^[0-9a-f]{40}$/.test(j.sha)) return j.sha === this.seen ? '' : j.sha; }
+    } catch (e) {}
+    // Too many requests or unreachable: look at the plain file instead, every 5 minutes.
+    if (Date.now() - this.lastRaw < 5 * 60000) return '';
+    this.lastRaw = Date.now(); return 'main';
+  },
   async check() {
-    const D = window.groDesktop; if (!this.on() || this.pending || this.going) return;
-    try { const i = await D.update.info(); const r = await checkRepo(D, (i || {}).url || ''); if (r.status === 'installed') this.ready(r.version); } catch (e) {}
+    const D = window.groDesktop; if (!this.on() || this.pending || this.going || this.checking) return;
+    this.checking = true;
+    try {
+      const i = (await D.update.info()) || {};
+      // Already downloaded, only waiting for a restart.
+      if (this.running && newer(i.version, this.running)) { this.ready(i.version); return; }
+      if (!ownRepo(i.url)) {   // your own update address has no repo to watch
+        const r = await D.update.check(); this.checkedAt = Date.now(); if (r.status === 'installed') this.ready(r.version); return;
+      }
+      const ref = await this.signal(); this.checkedAt = Date.now(); if (!ref) return;
+      const r = await fetch(`https://raw.githubusercontent.com/${UPD_REPO}/${ref}/desktop/version.json`, { cache: 'no-store', credentials: 'omit' });
+      if (!r.ok) return;
+      const v = (await r.json()).version;
+      if (!newer(v, this.running || i.version)) { this.seen = ref; return; }
+      save();
+      const res = await checkRepo(D, i.url || '');
+      if (res.status === 'installed') this.ready(res.version); else { this.etag = ''; this.lastRaw = 0; }   // try again at the next look
+    } catch (e) { this.etag = ''; } finally { this.checking = false; }
   },
   ready(version) { this.pending = version || 'new'; this.plan(); },
   busy() {
     const a = document.activeElement;
-    return Date.now() - this.lastInput < 15000 || dialogOpen() || (a && (a.isContentEditable || ((a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !!a.value && a.value !== a.defaultValue)));
+    return Date.now() - this.lastInput < 8000 || dialogOpen() || (a && (a.isContentEditable || ((a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !!a.value && a.value !== a.defaultValue)));
   },
   plan() {
     if (!this.on() || !this.pending || this.timer) return;
@@ -156,7 +184,10 @@ const AutoUpd = {
     const D = window.groDesktop; if (!D || !D.update || /^#win=/.test(location.hash)) return;
     ['pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, () => { this.lastInput = Date.now(); }, { capture: true, passive: true }));
     D.update.onUpdated(v => this.ready(v));
-    setTimeout(() => this.check(), 10000); setInterval(() => this.check(), 15 * 60000);
+    D.update.info().then(i => { this.running = (i || {}).version || ''; this.check(); });
+    // GitHub allows 60 looks an hour without signing in, so: every 90 seconds, and when you come back to the window.
+    setInterval(() => this.check(), 90000);
+    addEventListener('focus', () => { if (Date.now() - this.checkedAt > 45000) this.check(); });
   }
 };
 setTimeout(() => AutoUpd.start(), 0);
@@ -175,7 +206,8 @@ function updatesPanel() {
     card('',
       el('div', { class: 'supd' },
         el('div', { class: 'grow' }, el('b', {}, 'Automatic updates'),
-          el('div', { class: 'hint' }, AutoUpd.on() ? 'GRO saves your data and restarts by itself when a new version arrives.' : 'You choose when to restart into a new version.')),
+          el('div', { class: 'hint' }, AutoUpd.on() ? 'GRO saves your data and restarts by itself when a new version arrives.' : 'You choose when to restart into a new version.'),
+          AutoUpd.on() && AutoUpd.checkedAt ? el('div', { class: 'hint' }, el('span', {}, 'Last checked'), ' ', el('span', { 'data-user': '1' }, new Date(AutoUpd.checkedAt).toLocaleTimeString(LC(), { hour: '2-digit', minute: '2-digit' }))) : null),
         el('div', { class: 'seg', role: 'group', 'aria-label': 'Update mode' }, [[false, 'Manual'], [true, 'Auto']].map(([v, label]) => el('button', { class: AutoUpd.on() === v ? 'on' : '', 'aria-pressed': String(AutoUpd.on() === v), onclick: () => { AutoUpd.set(v); App.render(); } }, label))))),
     fold('upd', 'Advanced',
       el('div', { class: 'srow' }, el('button', { disabled: U.busy, onclick: () => run(D.update.installFile()) }, 'Install update from file…')),
