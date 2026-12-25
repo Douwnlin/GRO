@@ -866,7 +866,10 @@ const PACK_ROWS_3 = [
   ["Turn off sync", "Synchronisation ausschalten", "Desactivar sincronización", "Désactiver la synchro", "Disattiva sincronizzazione", "Desativar sincronização", "Выключить синхронизацию", "关闭同步"],
   ["Turn off and delete server copy", "Ausschalten und Serverkopie löschen", "Desactivar y borrar la copia del servidor", "Désactiver et supprimer la copie serveur", "Disattiva ed elimina la copia sul server", "Desativar e apagar a cópia do servidor", "Выключить и удалить копию на сервере", "关闭并删除服务器副本"],
   ["Use the same address and passphrase on every device. A forgotten passphrase cannot be recovered.", "Nutze auf jedem Gerät dieselbe Adresse und Passphrase. Eine vergessene Passphrase kann nicht wiederhergestellt werden.", "Usa la misma dirección y frase en todos los dispositivos. Una frase olvidada no se puede recuperar.", "Utilisez la même adresse et phrase sur chaque appareil. Une phrase oubliée est irrécupérable.", "Usa lo stesso indirizzo e passphrase su ogni dispositivo. Una passphrase dimenticata non si recupera.", "Use o mesmo endereço e frase em todos os dispositivos. Uma frase esquecida não se recupera.", "Используйте один адрес и фразу на всех устройствах. Забытую фразу восстановить нельзя.", "所有设备使用相同的地址和密码短语。忘记后无法恢复。"],
-  ["Turn on sync", "Synchronisation einschalten", "Activar sincronización", "Activer la synchro", "Attiva sincronizzazione", "Ativar sincronização", "Включить синхронизацию", "开启同步"]
+  ["Turn on sync", "Synchronisation einschalten", "Activar sincronización", "Activer la synchro", "Attiva sincronizzazione", "Ativar sincronização", "Включить синхронизацию", "开启同步"],
+  ["Pause animation", "Animation anhalten", "Pausar animación", "Mettre l'animation en pause", "Metti in pausa", "Pausar animação", "Остановить анимацию", "暂停动画"],
+  ["Resume animation", "Animation fortsetzen", "Reanudar animación", "Reprendre l'animation", "Riprendi animazione", "Retomar animação", "Возобновить анимацию", "继续动画"],
+  ["Agents", "Agenten", "Agentes", "Agents", "Agenti", "Agentes", "Агенты", "代理"]
 ];
 PACK_ROWS_3.forEach(r => ['de', 'es', 'fr', 'it', 'pt', 'ru', 'zh'].forEach((c, i) => { PACKS[c][r[0]] = r[i + 1]; }));
 // --- end PACK_ROWS_3 ---

@@ -591,3 +591,9 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .sadd { align-self:flex-start; }
 .lang .lb { font-size:16px; }
 .sbody .sec-row { display:flex; gap:10px; align-items:center; } .sbody .sec-list { display:flex; flex-direction:column; gap:6px; }
+/* Anna: painted orrery */
+.space .annabtns .round { font-size:12px; }
+.gtip { position:absolute; z-index:5; max-width:240px; padding:8px 12px; pointer-events:none; background:rgba(10,9,28,.94); border:1px solid #c9a46a; border-radius:var(--rb); font-size:13px; } .gtip[hidden] { display:none; }
+.gtip b { display:block; color:#ffdf9e; } .gtip span { color:#d8d3e8; }
+.gkeys { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; padding:0; list-style:none; }
+.galaxy:focus-visible { outline:2px solid #ffdf9e; outline-offset:-3px; }
