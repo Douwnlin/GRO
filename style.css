@@ -635,3 +635,6 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .sans ul { list-style:none; margin:0; padding:0; } .sans li { display:flex; justify-content:space-between; gap:12px; padding:3px 0; font-size:14px; } .sans li .at { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sans li small { flex:none; display:flex; gap:6px; margin-left:auto; color:#a9a5c6; } .sans li small:first-child { flex:1; justify-content:space-between; } .sans p { margin:6px 0; }
 .sans li.more small { justify-content:flex-start; }
+.space .annabtns { flex-direction:column; }
+.space .spanel { right:74px; }   /* room for the button column */
+@media (max-width:640px) { .space .spanel { bottom:78px; } .space .sans { left:12px; transform:none; width:calc(100% - 86px); } }
