@@ -130,14 +130,6 @@ function drawBall(ctx, tex, x, y, r, spin, light, emissive, dpr) {
   }
   B.c.putImageData(B.img, 0, 0); ctx.drawImage(B.cv, x - r, y - r, r * 2, r * 2);
 }
-// invented little glyphs: straight strokes and dots on a 3x3 grid, one per agent (so colour is not the only difference)
-function glyph(c, seed, x, y, s, colour) {
-  const r = seedRand(seed * 7 + 3), pt = n => [x + (n % 3 - 1) * s / 2, y + ((n / 3 | 0) - 1) * s / 2];
-  c.strokeStyle = c.fillStyle = colour; c.lineWidth = Math.max(1, s / 9); c.lineCap = 'round';
-  let at = (r() * 9) | 0; c.beginPath(); c.moveTo(...pt(at));
-  for (let i = 0; i < 4; i++) { at = (at + 1 + ((r() * 7) | 0)) % 9; c.lineTo(...pt(at)); }
-  c.stroke(); c.beginPath(); c.arc(...pt((r() * 9) | 0), s / 8, 0, 7); c.fill();
-}
 function makeArt() {
   // the sun's painted skin
   const sun = paper(512, 256), c = sun.getContext('2d'), q = seedRand(5); c.fillStyle = '#ff8f26'; c.fillRect(0, 0, 512, 256);
@@ -267,14 +259,13 @@ function startGalaxy(cv, getW, tip) {
       labels.push({ g, i, x: p.x, y: p.y + r * (i % 6 === 1 ? 1.25 : 1) + 8, off, on });
       Galaxy.hits.push({ id: g.id, x: p.x, y: p.y, r: Math.max(18, r + 6) });
     });
-    // name plates last, so they stay readable
+    // name plates last, so they stay readable; only for the planet under the pointer or with keyboard focus
     ctx.font = '600 12.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    labels.forEach(l => {
-      const text = l.g.name, w = ctx.measureText(text).width + 30, x = Math.max(4, Math.min(cv.clientWidth - w - 4, l.x - w / 2));
+    labels.filter(l => l.g.id === act).forEach(l => {
+      const text = l.g.name, w = ctx.measureText(text).width + 24, x = Math.max(4, Math.min(cv.clientWidth - w - 4, l.x - w / 2));
       ctx.fillStyle = 'rgba(8,8,26,.82)'; ctx.strokeStyle = l.on ? '#ffdf9e' : 'rgba(201,164,106,.45)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(x + 6, l.y); ctx.lineTo(x + w - 6, l.y); ctx.lineTo(x + w, l.y + 10); ctx.lineTo(x + w - 6, l.y + 20); ctx.lineTo(x + 6, l.y + 20); ctx.lineTo(x, l.y + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
-      glyph(ctx, hashOf(l.g.id) % 997, x + 13, l.y + 10, 9, l.off ? '#8d93b0' : shade(l.g.color || '#4a90e2', 0.45));
-      ctx.fillStyle = l.off ? '#9aa0bd' : '#f6efe0'; ctx.fillText(text, x + 23, l.y + 10.5);
+      ctx.fillStyle = l.off ? '#9aa0bd' : '#f6efe0'; ctx.fillText(text, x + 12, l.y + 10.5);
     });
     // a request travelling from the sun to the agent it was given to
     if (lit) { const b = bodies.find(x => x.g && x.g.id === lit), f = (Date.now() - AnnaUI.litAt) / 1200; if (b && f < 1) { const x = sun.x + (b.p.x - sun.x) * f, y = sun.y + (b.p.y - sun.y) * f;
