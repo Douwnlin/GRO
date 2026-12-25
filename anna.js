@@ -258,8 +258,9 @@ function drawSun(ctx, x, y, R, time, dpr) {
     const o = m[i], nx = m[i + 1], ny = m[i + 2], nz = m[i + 3];
     const wx = mx[0] * nx + my[0] * ny + mz[0] * nz, wy = mx[1] * nx + my[1] * ny + mz[1] * nz, wz = mx[2] * nx + my[2] * ny + mz[2] * nz;
     let ax = wx * wx, ay = wy * wy, az = wz * wz; ax *= ax; ay *= ay; az *= az; const sum = ax + ay + az; ax /= sum; ay /= sum; az /= sum;
-    const i1 = at(wz, wy), i2 = at(wx, wz), i3 = at(wx, wy), f2 = 0.9 + 0.16 * nz;
-    for (let c = 0; c < 3; c++) out[o + c] = (tex[i1 + c] * ax + tex[i2 + c] * ay + tex[i3 + c] * az) * f2 + (1 - nz) * (c === 0 ? 70 : c === 1 ? 44 : 8);
+    const i1 = at(wz, wy), i2 = at(wx, wz), i3 = at(wx, wy);
+    // blended towards a warm gold, so the dark swirls stay soft and the whole face glows
+    for (let c = 0; c < 3; c++) out[o + c] = ((tex[i1 + c] * ax + tex[i2 + c] * ay + tex[i3 + c] * az) * 0.62 + (c === 0 ? 255 : c === 1 ? 188 : 72) * 0.38) * (0.97 + 0.07 * nz) + (1 - nz) * (c === 0 ? 40 : c === 1 ? 34 : 14);
     out[o + 3] = 255 * m[i + 6];
   }
   B.c.putImageData(B.img, 0, 0); ctx.drawImage(B.cv, x - R, y - R, R * 2, R * 2);
