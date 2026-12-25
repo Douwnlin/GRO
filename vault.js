@@ -5,10 +5,10 @@
   if (window.top !== window.self) { document.body.textContent = 'GRO cannot run inside another page.'; return; }
   const KEY = 'myhub-v2', LEGACY = 'myhub-v1', VKEY = 'gro-vault', CFG = 'gro-vault-cfg';
   const ITER = 600000;
-  const SCRIPTS = ['parse', 'calc', 'planner', 'store', 'tasks', 'today', 'notes', 'money', 'food', 'track', 'mail', 'anna', 'look', 'lang', 'settings', 'app', 'sync', 'pwa'];
+  const SCRIPTS = ['parse', 'calc', 'planner', 'store', 'tasks', 'today', 'notes', 'money', 'food', 'track', 'mail', 'anna', 'look', 'lang', 'settings', 'app', 'backup', 'sync', 'pwa'];
   const LS = window.localStorage, gi = Storage.prototype.getItem, si = Storage.prototype.setItem, ri = Storage.prototype.removeItem;
   const raw = { get: k => gi.call(LS, k), set: (k, v) => si.call(LS, k, v), del: k => ri.call(LS, k) };
-  const HASHES = /*INTEGRITY*/{"parse": "647fd6f262b148df7c87ec3d0f9c94460d102aa5f84beaf107c54f7a1a0dba7d", "calc": "a10e92f4f8bb85a30d53ea6071ec8bc8cab931b34dde28cb06d89db3a869f8d7", "planner": "738b13a6443b8eda5dc000c958e6e0749fb853c62e23c1c2ac1d5c6e07ee4181", "store": "4f885bdc8cf5f4c0a4e104b1e52d637cd66bc050f4314adf4173fd7bf0310431", "tasks": "fd57934879a65a21f1caa1ed90ced11947a3d71c7cd8e12f96aa2ab555557296", "today": "3ad2eccb2bdf67217048cb7c9f5b2f424da8e94a2d0448bcdfe2d857f946ea0b", "notes": "89977437876b83ceb1056f3c66cc0f4757a255ee861fbb72add72fa76b35e5fb", "money": "58c0fbf0f7161c5996204fe22876ca0fc29154ebcdc8464d9c3aed3df5bb2f28", "food": "57c085182be3e7c270672f22996943c15efac416c971dcc77ec786b40bf48caa", "track": "4c4139c9eaeb8f8855b8ddd15d806ac8db73faffaa17cd80e1fb82c6cbfa90f9", "mail": "dc3d05b62b410c3bc1a00c7c608b77858b45afd56db3f2a39b92e5bb92f2498e", "anna": "23d8498f48c429dd0259ed66d851699c7cee5e79a3ce666c3678ea1764dc53ad", "look": "3798c3cb1b4c06a8851b6676a1ff26f073fa2c13c2d5f4cdd02d302c1db4e96d", "lang": "7183e7e0d25d7825e30c2f1903975fc7c735b9a518be311134e4b3147cdf8b81", "settings": "943f4040df4aa5d6b7fc4e221baae2169b8a23c1e96cf985e0accc7007ca7324", "app": "f0d4cb9d315f813c7330fed53e223bf3c906a21f9dbfb95ab29eee9c18e3b8dc", "sync": "a43bbf74cb9da68a4900fe8c66a5ce5a03101bbc45caaa1b1f265cb566cf1203", "pwa": "54419e7eea74ba5b3cd9e7c771bbaf1e7efa707f08eff4498365ea7e985b792b"}/*END*/; // SHA-256 of every app file, filled in when the package is built
+  const HASHES = /*INTEGRITY*/{"parse": "647fd6f262b148df7c87ec3d0f9c94460d102aa5f84beaf107c54f7a1a0dba7d", "calc": "a10e92f4f8bb85a30d53ea6071ec8bc8cab931b34dde28cb06d89db3a869f8d7", "planner": "738b13a6443b8eda5dc000c958e6e0749fb853c62e23c1c2ac1d5c6e07ee4181", "store": "4f885bdc8cf5f4c0a4e104b1e52d637cd66bc050f4314adf4173fd7bf0310431", "tasks": "fd57934879a65a21f1caa1ed90ced11947a3d71c7cd8e12f96aa2ab555557296", "today": "3ad2eccb2bdf67217048cb7c9f5b2f424da8e94a2d0448bcdfe2d857f946ea0b", "notes": "89977437876b83ceb1056f3c66cc0f4757a255ee861fbb72add72fa76b35e5fb", "money": "58c0fbf0f7161c5996204fe22876ca0fc29154ebcdc8464d9c3aed3df5bb2f28", "food": "57c085182be3e7c270672f22996943c15efac416c971dcc77ec786b40bf48caa", "track": "4c4139c9eaeb8f8855b8ddd15d806ac8db73faffaa17cd80e1fb82c6cbfa90f9", "mail": "dc3d05b62b410c3bc1a00c7c608b77858b45afd56db3f2a39b92e5bb92f2498e", "anna": "23d8498f48c429dd0259ed66d851699c7cee5e79a3ce666c3678ea1764dc53ad", "look": "3798c3cb1b4c06a8851b6676a1ff26f073fa2c13c2d5f4cdd02d302c1db4e96d", "lang": "c6e22e557370327b1b03335cee206ba220efb3d51b20638f43fec90983bb7083", "settings": "32069d6ea739738bb9d538feed96e42bfb2caf18ace908c0dce701c97d224ac5", "app": "f0d4cb9d315f813c7330fed53e223bf3c906a21f9dbfb95ab29eee9c18e3b8dc", "backup": "1c4c07c90fa741c9c8b3e2397537f3c3e796ffc09b9f7f16c1cde5c586c05dc2", "sync": "a43bbf74cb9da68a4900fe8c66a5ce5a03101bbc45caaa1b1f265cb566cf1203", "pwa": "54419e7eea74ba5b3cd9e7c771bbaf1e7efa707f08eff4498365ea7e985b792b"}/*END*/; // SHA-256 of every app file, filled in when the package is built
   let integrity = { ok: null, bad: [], count: 0 };
   const LOGK = 'gro-vault-log', FAILK = 'gro-vault-fail';
   const logRead = () => { try { return JSON.parse(raw.get(LOGK)) || []; } catch (e) { return []; } };
@@ -151,7 +151,7 @@
   }
   function unlock(blob) {
     const erase = document.createElement('button'); erase.type = 'button'; erase.className = 'vlink'; erase.textContent = t('Forgot the passphrase? Erase everything');
-    erase.onclick = () => { if (prompt(t('This permanently deletes all GRO data on this device. Type ERASE to confirm.')) === 'ERASE') { logAdd('erase'); raw.del(VKEY); raw.del(KEY); raw.del(LEGACY); location.reload(); } };
+    erase.onclick = () => { if (prompt(t('This permanently deletes all GRO data on this device. Type ERASE to confirm.')) === 'ERASE') { logAdd('erase'); raw.del(VKEY); raw.del(KEY); raw.del(LEGACY); raw.del('gro-backups'); location.reload(); } };
     screen(t('GRO is locked'), [t('Enter your passphrase to open your data.')], [[t('Passphrase'), 'current-password']], t('Unlock'), erase, async ([p], say) => {
       const fl = failRead(), wait = fl.until - Date.now(); if (wait > 0) return say(t('Wait {0} s before trying again.', Math.ceil(wait / 1000)));
       const o = JSON.parse(blob), sl = unb64(o.s);
@@ -170,13 +170,19 @@
     clearLog: () => raw.del(LOGK),
     integrity: () => integrity,
     getBlur: () => !!cfg().blur,
+    seal, open: b => open(b, cryptoKey),
     setBlur: v => { raw.set(CFG, JSON.stringify(Object.assign(cfg(), { blur: !!v }))); },
     getLock: () => cfg().lock,
     setLock: m => { raw.set(CFG, JSON.stringify(Object.assign(cfg(), { lock: +m }))); armIdle(); },
     async change(oldP, newP) {
       if (newP.length < 10) throw new Error(t('Use at least 10 characters.'));
       try { await open(raw.get(VKEY), await derive(oldP, salt, ITER)); } catch (e) { throw new Error('The current passphrase is wrong.'); }
+      // Backups are re-encrypted with the new passphrase too.
+      let copies = []; try { copies = JSON.parse(raw.get('gro-backups')) || []; } catch (e) {}
+      for (const c of copies) { if (c.enc) { try { c.plain = await open(c.data, cryptoKey); } catch (e) {} } }
       const sl = crypto.getRandomValues(new Uint8Array(16)); cryptoKey = await derive(newP, sl, ITER); salt = sl;
+      for (const c of copies) { if (c.plain !== undefined) { c.data = await seal(c.plain); delete c.plain; } }
+      if (copies.length) raw.set('gro-backups', JSON.stringify(copies));
       await persist(true); logAdd('change');
     },
     backup() { logAdd('backup'); const blob = new Blob([raw.get(VKEY) || ''], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'GRO-encrypted-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }

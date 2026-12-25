@@ -225,7 +225,7 @@ function syncPanel() {
 
 Views.settings = {
   render(root) {
-    const panels = { appearance: lookPanel, language: languagePanel, connectors: connectorsPanel, security: securityPanel, sync: typeof syncPanel === 'function' ? syncPanel : null, updates: updatesPanel };
+    const panels = { appearance: lookPanel, language: languagePanel, connectors: connectorsPanel, security: securityPanel, sync: typeof syncPanel === 'function' ? syncPanel : null, updates: updatesPanel, backups: typeof backupPanel === 'function' ? backupPanel : null };
     if (!panels[SetUI.sub]) SetUI.sub = 'appearance';
     root.replaceChildren(el('div', { class: 'settings' },
       el('aside', { class: 'side' }, el('h2', { class: 'sh' }, 'Settings'),

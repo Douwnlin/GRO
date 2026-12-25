@@ -618,3 +618,5 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .fbar { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:12px; padding:7px 0; font-size:13px; } .fbar > span { color:var(--muted); } .fbar b { text-align:right; min-width:88px; } .fbar .bar { margin:0; }
 .fbar.neg b { color:var(--bad); } .fbar.neg .bar i { background:var(--bad); }
 @media (max-width:820px) { .page.money { grid-template-columns:minmax(0,1fr); } .calnav .seg { margin-left:0; width:100%; } .calnav .seg button { flex:1; } .mbal b { font-size:28px; } }
+.bkrow { display:flex; align-items:center; gap:12px; padding:10px 0; } .bkrow + .bkrow { border-top:1px solid var(--line); }
+.bkrow small { margin-left:8px; color:var(--muted); } .bkcounts { display:flex; flex-wrap:wrap; gap:12px; color:var(--muted); font-size:12px; }
