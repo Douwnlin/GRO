@@ -1,0 +1,147 @@
+// GRO desktop app: the main window, pages dragged out into their own windows, and updates of the page files.
+const { app, BrowserWindow, ipcMain, screen, dialog, net } = require('electron');
+const path = require('path'), fs = require('fs');
+const AdmZip = require('adm-zip');
+
+const PAGES = ['anna', 'today', 'mail', 'notes', 'tasks', 'track', 'money'];
+const NATIVE = 1;                       // what this app's shell can do; an update package may ask for more
+const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false };
+const pops = {};                        // page id -> its window
+let main = null;
+
+// ---- which copy of the page files to run: the bundled one, or a newer one installed by an update ----
+const userDir = () => app.getPath('userData');
+const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
+const cmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; } return 0; };
+const bundled = () => (readJson(path.join(__dirname, 'version.json')) || { version: '1.0.0' }).version;
+function webRoot() {
+  const dir = path.join(userDir(), 'web'), v = readJson(path.join(dir, 'version.json'));
+  if (v && cmp(v.version, bundled()) > 0 && (v.native || 1) <= NATIVE && fs.existsSync(path.join(dir, 'index.html'))) return { dir, version: v.version, source: 'update' };
+  return { dir: __dirname, version: bundled(), source: 'bundled' };
+}
+const settingsFile = () => path.join(userDir(), 'update-settings.json');
+const getUrl = () => (readJson(settingsFile()) || {}).url || '';
+
+// ---- updates: a zip of the page files, from a file or from a web address you set ----
+const ALLOWED = /\.(js|html|css|json|txt|png|svg|ico)$/i;
+function installZip(zipPath) {
+  const zip = new AdmZip(zipPath), entries = zip.getEntries().filter(e => !e.isDirectory), names = entries.map(e => e.entryName);
+  if (!names.includes('index.html') || !names.includes('version.json')) throw new Error('This is not a GRO update package.');
+  const meta = JSON.parse(zip.readAsText('version.json'));
+  if (!/^\d+\.\d+\.\d+$/.test(meta.version || '')) throw new Error('The update has no valid version number.');
+  if ((meta.native || 1) > NATIVE) throw new Error('This update needs a newer GRO installer.');
+  if (cmp(meta.version, webRoot().version) <= 0) return { status: 'none', message: 'You already have version ' + webRoot().version + '.' };
+  const next = path.join(userDir(), 'web-next'), live = path.join(userDir(), 'web');
+  fs.rmSync(next, { recursive: true, force: true }); fs.mkdirSync(next, { recursive: true });
+  for (const e of entries) {
+    const target = path.resolve(next, e.entryName);
+    if (!target.startsWith(path.resolve(next) + path.sep) || !ALLOWED.test(e.entryName)) { fs.rmSync(next, { recursive: true, force: true }); throw new Error('The update contains a file that is not allowed: ' + e.entryName); }
+    fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, e.getData());
+  }
+  fs.rmSync(live, { recursive: true, force: true }); fs.renameSync(next, live);
+  return { status: 'installed', version: meta.version, message: 'Version ' + meta.version + ' is installed. Restart GRO to use it.' };
+}
+const urlOk = u => /^https:\/\//i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(u);   // plain http only for testing on this computer
+async function download(url, maxMB) {
+  const res = await net.fetch(url); if (!res.ok) throw new Error('The download answered ' + res.status + '.');
+  const buf = Buffer.from(await res.arrayBuffer()); if (buf.length > maxMB * 1024 * 1024) throw new Error('The download is too large.');
+  return buf;
+}
+let checking = false;
+async function checkOnline() {
+  const url = getUrl(); if (!url) return { status: 'error', message: 'Set an update address first.' };
+  if (!urlOk(url)) return { status: 'error', message: 'The update address must start with https://' };
+  if (checking) return { status: 'none', message: 'Already checking.' };
+  checking = true;
+  try {
+    const m = JSON.parse((await download(url, 1)).toString('utf8'));
+    const rel = u => { try { return new URL(u, url).href; } catch (e) { return ''; } };   // addresses in the list may be relative to the list itself
+    if (m && m.url) m.url = rel(m.url);
+    if (m && m.installer && m.installer.url) m.installer.url = rel(m.installer.url);
+    const ok = v => /^\d+\.\d+\.\d+$/.test(v || '');
+    if (!m || !ok(m.version)) throw new Error('The update address does not hold a valid update list.');
+    // A new program (installer) for things the page files cannot change: Electron itself, windows, the updater.
+    const inst = m.installer;
+    if (inst && ok(inst.version) && cmp(inst.version, app.getVersion()) > 0 && /^[a-f0-9]{64}$/i.test(inst.sha256 || '') && urlOk(inst.url || '') && process.platform === 'win32') {
+      const buf = await download(inst.url, 300);
+      if (require('crypto').createHash('sha256').update(buf).digest('hex').toLowerCase() !== inst.sha256.toLowerCase()) throw new Error('The installer download is damaged.');
+      const exe = path.join(app.getPath('temp'), 'GRO-Update-' + inst.version + '.exe'); fs.writeFileSync(exe, buf);
+      require('child_process').spawn(exe, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+      setTimeout(() => app.quit(), 500);
+      return { status: 'installer', version: inst.version, message: 'Installing GRO ' + inst.version + '. GRO will restart.' };
+    }
+    if (cmp(m.version, webRoot().version) <= 0) return { status: 'none', message: 'You are up to date (version ' + webRoot().version + ').' };
+    if (!urlOk(m.url || '')) throw new Error('The update list has no valid download address.');
+    const buf = await download(m.url, 200);
+    if (/^[a-f0-9]{64}$/i.test(m.sha256 || '') && require('crypto').createHash('sha256').update(buf).digest('hex').toLowerCase() !== m.sha256.toLowerCase()) throw new Error('The update download is damaged.');
+    const tmp = path.join(app.getPath('temp'), 'gro-update.zip'); fs.writeFileSync(tmp, buf);
+    try { return installZip(tmp); } finally { fs.rmSync(tmp, { force: true }); }
+  } finally { checking = false; }
+}
+const wrap = fn => async () => { try { return await fn(); } catch (e) { return { status: 'error', message: String(e && e.message || e) }; } };
+
+// ---- windows ----
+// Size, position and maximised state are remembered between starts, for the main window and each dragged-out page.
+const stateFile = () => path.join(userDir(), 'window-state.json');
+const onScreen = b => screen.getAllDisplays().some(({ workArea: a }) =>
+  Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x) >= 100 && b.y >= a.y - 20 && b.y <= a.y + a.height - 40);
+function savedState(key) {
+  const s = (readJson(stateFile()) || {})[key];
+  return s && [s.x, s.y, s.width, s.height].every(Number.isFinite) && s.width >= 300 && s.height >= 200 ? s : null;
+}
+function keepState(win, key) {
+  let timer = null;
+  const store = () => {
+    clearTimeout(timer);
+    if (win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+    const all = readJson(stateFile()) || {};
+    all[key] = { ...win.getNormalBounds(), max: win.isMaximized() };
+    try { fs.writeFileSync(stateFile(), JSON.stringify(all)); } catch (e) {}
+  };
+  const later = () => { clearTimeout(timer); timer = setTimeout(store, 400); };
+  ['resize', 'move', 'maximize', 'unmaximize'].forEach(ev => win.on(ev, later));
+  win.on('close', store);
+  win.store = store;
+}
+function openPage(id) {
+  if (!PAGES.includes(id)) return false;
+  if (pops[id] && !pops[id].isDestroyed()) { pops[id].show(); pops[id].focus(); return true; }
+  const p = screen.getCursorScreenPoint(), d = screen.getDisplayNearestPoint(p).workArea;
+  const last = savedState('page:' + id);                 // same size as last time, opened where it was dropped
+  const w = Math.min(last ? last.width : 980, d.width), h = Math.min(last ? last.height : 700, d.height);
+  const x = Math.max(d.x, Math.min(p.x - 300, d.x + d.width - w)), y = Math.max(d.y, Math.min(p.y - 16, d.y + d.height - h));
+  const win = new BrowserWindow({ width: w, height: h, x, y, autoHideMenuBar: true, backgroundColor: '#1f2430', webPreferences: prefs });
+  win.loadFile(path.join(webRoot().dir, 'index.html'), { hash: 'win=' + id });
+  pops[id] = win;
+  keepState(win, 'page:' + id);
+  win.on('closed', () => { delete pops[id]; if (main && !main.isDestroyed()) main.webContents.send('gro:closed', id); });
+  return true;
+}
+
+app.whenReady().then(() => {
+  const st = savedState('main');
+  const place = st && onScreen(st) ? { x: st.x, y: st.y, width: st.width, height: st.height } : st ? { width: st.width, height: st.height } : { width: 1100, height: 800 };
+  main = new BrowserWindow({ ...place, autoHideMenuBar: true, webPreferences: prefs });
+  if (st && st.max) main.maximize();
+  keepState(main, 'main');
+  main.loadFile(path.join(webRoot().dir, 'index.html'));
+  main.on('closed', () => { Object.values(pops).forEach(w => { if (!w.isDestroyed()) w.destroy(); }); main = null; });
+  const fromMain = e => main && e.sender === main.webContents;
+  ipcMain.handle('gro:pop', (e, id) => fromMain(e) && openPage(id));
+  ipcMain.on('gro:focus', (e, id) => { const w = pops[id]; if (w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  ipcMain.handle('gro:list', () => Object.keys(pops));
+  ipcMain.handle('gro:update:info', e => fromMain(e) ? { version: webRoot().version, source: webRoot().source, shell: app.getVersion(), url: getUrl() } : null);
+  ipcMain.handle('gro:update:setUrl', (e, url) => { if (!fromMain(e)) return false; url = url.trim(); if (url && !urlOk(url)) return false; fs.writeFileSync(settingsFile(), JSON.stringify({ url })); return true; });
+  ipcMain.handle('gro:update:check', (e) => fromMain(e) ? wrap(checkOnline)() : { status: 'error', message: 'Not allowed.' });
+  ipcMain.handle('gro:update:file', async e => {
+    if (!fromMain(e)) return { status: 'error', message: 'Not allowed.' };
+    const r = await dialog.showOpenDialog(main, { title: 'Choose a GRO update (zip)', filters: [{ name: 'GRO update', extensions: ['zip'] }], properties: ['openFile'] });
+    if (r.canceled || !r.filePaths[0]) return { status: 'none', message: '' };
+    return wrap(() => installZip(r.filePaths[0]))();
+  });
+  ipcMain.on('gro:relaunch', e => { if (fromMain(e)) { BrowserWindow.getAllWindows().forEach(w => w.store && w.store()); app.relaunch(); app.exit(0); } });
+  // Quiet check at start-up when an update address is set; the page is told if one was installed.
+  const auto = () => { if (getUrl()) wrap(checkOnline)().then(r => { if (r.status === 'installed' && main && !main.isDestroyed()) main.webContents.send('gro:updated', r.version); }); };
+  setTimeout(auto, 4000); setInterval(auto, 3 * 3600 * 1000);   // at start, then every 3 hours while GRO is open
+});
+app.on('window-all-closed', () => app.quit());
