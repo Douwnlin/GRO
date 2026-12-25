@@ -229,12 +229,12 @@ const Brain = (() => {
   }
   function card(onClose) {
     setTimeout(scrollDown, 0);
-    return [el('div', { class: 'ahead' }, el('b', { 'data-user': '' }, anna().name),
+    return [el('div', { class: 'abody chatlog' }, chat().map(bubble),
+        busy ? el('div', { class: 'msg her' }, el('p', { id: 'annalive', 'data-user': live ? '' : null, 'data-wait': live ? null : '1' }, live || 'Thinking…')) : null),
+      el('div', { class: 'ahead afoot' },
         el('button', { class: 'ghost small', onclick: memoryDialog }, 'Memory'),
         el('button', { class: 'ghost small', onclick: () => { if (ctl) ctl.abort(); anna().chat = []; save(); onClose(); } }, 'Clear chat'),
-        el('button', { class: 'ghost', title: 'Close', 'aria-label': 'Close', onclick: onClose }, '✕')),
-      el('div', { class: 'abody chatlog' }, chat().map(bubble),
-        busy ? el('div', { class: 'msg her' }, el('p', { id: 'annalive', 'data-user': live ? '' : null, 'data-wait': live ? null : '1' }, live || 'Thinking…')) : null)];
+        el('button', { class: 'ghost', title: 'Close', 'aria-label': 'Close', onclick: onClose }, '✕'))];
   }
 
   // ---- the memory: everything can be read, changed and deleted ----
