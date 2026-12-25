@@ -1,4 +1,4 @@
-const V='gro-1.11.0';
+const V='gro-1.12.0';
 const FILES=['vault.js','food.js','fooddata.js','zxing.js','sync.js','track.js','pwa.js','anna.js', 'app.js', 'calc.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'lang.js', 'look.js', 'mail.js', 'manifest.json', 'money.js', 'notes.js', 'parse.js', 'planner.js', 'settings.js', 'store.js', 'style.css', 'tasks.js', 'today.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(['./','index.html',...FILES])));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});

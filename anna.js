@@ -180,12 +180,6 @@ function galaxyPointer(cv, onSelect, onSun, onMoved) {
   cv.onkeydown = e => { const k = { ArrowLeft: () => Galaxy.yaw -= 0.1, ArrowRight: () => Galaxy.yaw += 0.1, ArrowUp: () => Galaxy.pitch = Math.max(0.05, Galaxy.pitch - 0.08), ArrowDown: () => Galaxy.pitch = Math.min(1.45, Galaxy.pitch + 0.08),
     '+': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '=': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '-': () => Galaxy.zoom = Math.max(0.45, Galaxy.zoom / 1.1) }[e.key]; if (k) { e.preventDefault(); k(); } };
 }
-function optimizeLayout() {
-  const a = anna(), use = g => a.log.filter(r => r.agent === g.id).length * 3 + agentCount(g.id), on = a.agents.filter(g => g.enabled).sort((x, y) => use(y) - use(x));
-  on.forEach((g, i) => { g.priority = Math.min(5, 1 + Math.floor(i * 5 / Math.max(on.length, 1))); }); a.agents.filter(g => !g.enabled).forEach(g => { g.priority = 5; });
-  save(); toast('Busiest agents moved closer to ' + a.name + '.');
-}
-
 Views.anna = {
   render(root) {
     const a = anna();
@@ -201,26 +195,22 @@ Views.anna = {
         el('button', { class: 'round', id: 'annamic', title: 'Voice input (push to talk)', 'aria-label': 'Voice input', onclick: () => { setOpen(true); toggleListening(input); } }, icon('mic')),
         el('button', { class: 'round', title: 'Settings', 'aria-label': 'Anna settings', onclick: annaSettings }, icon('gear'))));
     const cv = el('canvas', { class: 'galaxy', tabindex: 0, 'aria-label': 'Galaxy of agents. Arrow keys rotate, plus and minus zoom.' });
-    const panel = el('aside', { class: 'spanel', hidden: true }), chips = el('div', { class: 'schips' }), prop = el('div', { class: 'sprop', hidden: true });
+    const panel = el('aside', { class: 'spanel', hidden: true }), prop = el('div', { class: 'sprop', hidden: true });
     const space = el('div', { class: 'space' }, cv,
-      el('div', { class: 'stool' }, chips, el('div', { class: 'srow' },
-        el('button', { class: 'small', title: 'Move the busiest agents closer to the sun', onclick: () => { optimizeLayout(); drawPanel(); } }, 'Optimise layout'),
-        el('button', { class: 'small', onclick: () => { Galaxy.yaw = 0.6; Galaxy.pitch = 0.5; Galaxy.zoom = 1; } }, 'Reset view'))),
       panel, prop,
       bar);
-    function drawChips() { fill(chips, a.agents.map(g => el('button', { class: 'chipA' + (AnnaUI.sel === g.id ? ' on' : '') + (g.enabled ? '' : ' off'), onclick: () => { AnnaUI.sel = g.id; drawChips(); drawPanel(); } }, el('i', { style: `background:${g.color}` }), g.name))); }
     function drawPanel() {
       const g = a.agents.find(x => x.id === AnnaUI.sel); if (!g) { panel.hidden = true; return; }
       const row = (label, ctl, hint) => el('label', { class: 'frow' }, el('span', {}, label), ctl, hint ? el('small', {}, hint) : null);
       const prio = el('input', { type: 'range', min: 1, max: 5, step: 1, value: g.priority, oninput: e => { g.priority = +e.target.value; save(); prioOut.textContent = g.priority; } }), prioOut = el('b', {}, String(g.priority));
       const pace = el('input', { type: 'range', min: 0.3, max: 2, step: 0.1, value: g.pace || 1, oninput: e => { g.pace = +e.target.value; save(); } });
       fill(panel, el('div', { class: 'sph' }, el('i', { style: `background:${g.color}` }), el('h3', {}, g.name), el('span', { class: 'grow' }),
-          el('label', { class: 'switch', title: g.enabled ? 'Switch off' : 'Switch on' }, el('input', { type: 'checkbox', checked: g.enabled, onchange: e => { g.enabled = e.target.checked; save(); drawChips(); } }), el('span', {}, g.enabled ? 'On' : 'Off')),
-          el('button', { class: 'ghost', title: 'Close', onclick: () => { AnnaUI.sel = ''; panel.hidden = true; drawChips(); } }, '✕')),
+          el('label', { class: 'switch', title: g.enabled ? 'Switch off' : 'Switch on' }, el('input', { type: 'checkbox', checked: g.enabled, onchange: e => { g.enabled = e.target.checked; save(); } }), el('span', {}, g.enabled ? 'On' : 'Off')),
+          el('button', { class: 'ghost', title: 'Close', onclick: () => { AnnaUI.sel = ''; panel.hidden = true; } }, '✕')),
         el('p', { class: 'hint' }, agentStat(g.id) + ' · ' + a.log.filter(r => r.agent === g.id).length + ' requests routed'),
         row('Priority ', el('div', { class: 'inline' }, prio, prioOut), '1 = closest to the sun: asked first and given work first.'),
         row('Pace', pace, 'Slow = thorough, fast = quick answers. Shown as orbit speed.'),
-        row('Colour', el('input', { type: 'color', value: g.color, oninput: e => { g.color = e.target.value; save(); drawChips(); } })),
+        row('Colour', el('input', { type: 'color', value: g.color, oninput: e => { g.color = e.target.value; save(); } })),
         row('Role', el('input', { value: g.role, onchange: e => { g.role = e.target.value; save(); } })),
         row('Instructions', el('textarea', { rows: 4, placeholder: 'How this agent should behave (used when an LLM is connected)', value: g.instructions, onchange: e => { g.instructions = e.target.value; save(); } })));
       panel.hidden = false;
@@ -233,8 +223,8 @@ Views.anna = {
     }
     space.prepend(head);
     root.replaceChildren(el('div', { class: 'page anna' }, space));
-    drawChips(); drawPanel(); drawProp();
-    galaxyPointer(cv, id => { AnnaUI.sel = id; drawChips(); drawPanel(); }, annaSettings, id => { AnnaUI.sel = id; drawChips(); drawPanel(); });
+    drawPanel(); drawProp();
+    galaxyPointer(cv, id => { AnnaUI.sel = id; drawPanel(); }, annaSettings, id => { AnnaUI.sel = id; drawPanel(); });
     startGalaxy(cv);
   }
 };
