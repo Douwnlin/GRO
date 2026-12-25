@@ -1012,6 +1012,7 @@ const PACK_ROWS_3 = [
   ["Web search failed.", "Websuche fehlgeschlagen.", "La búsqueda web falló.", "La recherche web a échoué.", "Ricerca web non riuscita.", "A pesquisa web falhou.", "Ошибка веб-поиска.", "网络搜索失败。"],
   ["Answer", "Antwort", "Respuesta", "Réponse", "Risposta", "Resposta", "Ответ", "回答"],
   ["Error", "Fehler", "Error", "Erreur", "Errore", "Erro", "Ошибка", "错误"],
+  ["Your town (used for weather)", "Dein Ort (für das Wetter)", "Tu localidad (para el tiempo)", "Votre ville (pour la météo)", "La tua città (per il meteo)", "A sua localidade (para o tempo)", "Ваш город (для погоды)", "你的城镇（用于天气）"],
   ["Auto-lock", "Automatisch sperren", "Bloqueo automático", "Verrouillage auto", "Blocco automatico", "Bloqueio automático", "Автоблокировка", "自动锁定"],
   ["Lock when I switch away", "Beim Wechseln sperren", "Bloquear al cambiar de ventana", "Verrouiller quand je change de fenêtre", "Blocca quando cambio finestra", "Bloquear ao mudar de janela", "Блокировать при переключении", "切换窗口时锁定"],
   ["Security checks ✓", "Sicherheitsprüfungen ✓", "Comprobaciones de seguridad ✓", "Contrôles de sécurité ✓", "Controlli di sicurezza ✓", "Verificações de segurança ✓", "Проверки безопасности ✓", "安全检查 ✓"],
