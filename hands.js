@@ -120,6 +120,7 @@ const Hands = (() => {
       'look.set{key:theme|size|density|radius|font|accent,value}: theme auto|light|dark; size small|default|large; density compact|default|roomy; radius sharp|default|round; font default|serif|mono; accent "" or #1a9a9a|#2fa866|#e07b1a|#e0457b|#8b5cf6|#64748b'].join('\n'),
       parameters: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'], additionalProperties: true } } }, required: ['changes'] } } }
   ];
-  const WEB = { type: 'function', function: { name: 'web_search', description: 'Search the internet for current or unknown facts.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } } };
+  // no arguments on purpose: the model decides whether to search, never what is sent
+  const WEB = { type: 'function', function: { name: 'web_search', description: 'Search the internet for what the person asked, using their own words.', parameters: { type: 'object', properties: {} } } };
   return { TOOLS, WEB, read, propose, run, undo, canUndo: act => undos.has(act.id) };
 })();
