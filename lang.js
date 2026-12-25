@@ -334,6 +334,9 @@ const PACK_ROWS_RZ = [
 ];
 PACK_ROWS.forEach(r => ['de', 'es', 'fr', 'it', 'pt'].forEach((c, i) => { PACKS[c][r[0]] = r[i + 1]; }));
 PACK_ROWS_RZ.forEach(r => { PACKS.ru[r[0]] = r[1]; PACKS.zh[r[0]] = r[2]; });
+// --- Anna's answers: English | de | es | fr | it | pt | ru | zh ---
+const PACK_ROWS_ASK = [["more", "weitere", "más", "de plus", "altri", "mais", "ещё", "更多"], ["I found nothing for that on any page.", "Dazu habe ich auf keiner Seite etwas gefunden.", "No encontré nada sobre eso en ninguna página.", "Je n’ai rien trouvé à ce sujet sur les pages.", "Non ho trovato nulla in nessuna pagina.", "Não encontrei nada sobre isso em nenhuma página.", "Ни на одной странице ничего не найдено.", "所有页面中都没有找到相关内容。"], ["Balance", "Kontostand", "Saldo", "Solde", "Saldo", "Saldo", "Баланс", "余额"], ["today", "heute", "hoy", "aujourd’hui", "oggi", "hoje", "сегодня", "今天"]];
+PACK_ROWS_ASK.forEach(r => ['de', 'es', 'fr', 'it', 'pt', 'ru', 'zh'].forEach((c, i) => { PACKS[c][r[0]] = PACKS[c][r[0]] || r[i + 1]; }));
 // --- PACK_ROWS_3 (generated): English | de | es | fr | it | pt | ru | zh ---
 const PACK_ROWS_3 = [
   ["Click to open. Drag out to pop into a window.", "Klicken zum Öffnen. Herausziehen für ein eigenes Fenster.", "Haz clic para abrir. Arrastra fuera para abrir una ventana.", "Cliquer pour ouvrir. Glisser dehors pour ouvrir une fenêtre.", "Clicca per aprire. Trascina fuori per aprire una finestra.", "Clique para abrir. Arraste para fora para abrir uma janela.", "Нажмите, чтобы открыть. Перетащите наружу, чтобы открыть в окне.", "点击打开。拖出可在单独窗口中打开。"],

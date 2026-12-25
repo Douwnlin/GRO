@@ -8,7 +8,7 @@ const DEFAULT_AGENTS = () => [
   { id: 'money', name: 'Money', enabled: true, role: 'Tracks income, bills and the forecast.', instructions: '' },
   { id: 'mediator', name: 'Language mediator', enabled: false, role: 'Rewrites and translates messages so they land the way you mean them.', instructions: '' }
 ];
-const AnnaUI = { sel: '', open: false, draft: '', lit: '', litAt: 0, listening: false, rec: null };
+const AnnaUI = { ask: '', sel: '', open: false, draft: '', lit: '', litAt: 0, listening: false, rec: null };
 
 function anna() {
   S.anna = S.anna || {};
@@ -36,8 +36,117 @@ function routeRequest(text) {
   const hit = Object.keys(KEYWORDS).find(k => on.includes(k) && KEYWORDS[k].test(text));
   return hit || (on.includes('tasks') ? 'tasks' : on[0] || '');
 }
+// ---- questions: Anna reads every page and answers on this device; nothing is sent anywhere ----
+const isQuestion = t => /\?\s*$/.test(t) || /^(what|whats|what's|when|where|who|which|how|do i|did i|am i|have i|is there|are there|any|show|list|find|search|look for|tell me|brief|summary|summar|overview)\b/i.test(t);
+const ASK_TOPICS = {
+  tasks: /\b(tasks?|to-?dos?|over ?due|due|finish)\b/i, calendar: /\b(calendar|schedule|meetings?|appointments?|events?|planned)\b/i,
+  mail: /\b(e-?mails?|mails?|inbox|unread|messages?)\b/i, notes: /\b(notes?|ideas?)\b/i,
+  money: /\b(money|bills?|pay(ments?)?|balance|spend(ing)?|owe|income|budget|rent|subscriptions?|afford)\b/i,
+  food: /\b(calories?|kcal|eat|ate|eaten|food|water|work ?outs?|exercise)\b/i,
+  routines: /\b(routines?|habits?)\b/i, streaks: /\b(streaks?|since|quit|sober)\b/i, weight: /\b(weigh|weight|waist|measurements?)\b/i
+};
+const FILLER = new Set('a an the is are am was were do did does have has had i my me we you your of on in at to for from about with any anything some there what whats when where who which how much many show list find search look tell give please brief summary overview today tomorrow yesterday week this next all everything and or it its going up'.split(' '));
+const shortDay = d => new Date(d + 'T00:00').toLocaleDateString(LC(), { weekday: 'short', day: 'numeric', month: 'short' });
+
+// Returns [{ page, label, rows: [[text, detail parts…]] }]. Parts are kept apart so fixed words translate.
+function askAnna(q) {
+  const t0 = today(), low = q.toLowerCase().replace(/['’]s\b/g, '').replace(/['’]/g, '');
+  const week = /\b(this week|next week|7 days|coming days|upcoming)\b/i.test(q);
+  const from = /\btomorrow\b/i.test(q) ? shiftDay(t0, 1) : /\byesterday\b/i.test(q) ? shiftDay(t0, -1) : t0;
+  const days = [...Array(week ? 7 : 1)].map((_, i) => shiftDay(from, i)), to = days[days.length - 1];
+  const T = TK(), diary = T.diary || {};
+  // named in full, or by a word that starts the same way ("meditate" finds "Meditation")
+  const stems = low.split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 5 && !FILLER.has(w)).map(w => w.slice(0, 6));
+  const named = [...T.routines, ...T.timers, ...T.metrics].filter(x => x.name && (low.includes(x.name.toLowerCase()) || x.name.toLowerCase().split(/\s+/).some(n => n.length >= 5 && stems.some(w => n.startsWith(w) || w.startsWith(n.slice(0, 6))))));
+  let topics = Object.keys(ASK_TOPICS).filter(k => ASK_TOPICS[k].test(q));
+  if (named.some(x => T.routines.includes(x))) topics.push('routines');
+  if (named.some(x => T.timers.includes(x))) topics.push('streaks');
+  if (named.some(x => T.metrics.includes(x))) topics.push('weight');
+  topics = [...new Set(topics)];
+  const words = low.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w && !FILLER.has(w));
+  const searching = /^(find|search|look for)\b|\babout\b/i.test(q) && words.length;
+  const overview = !searching && (!topics.length && (!words.length || /\b(brief|summary|overview|my day|everything|what'?s up)\b/i.test(q)));
+  if (!searching && !topics.length && !overview) return { term: words, groups: searchAll(words) };
+  if (searching) { const about = low.split(/\babout\b/)[1], w = about ? about.split(/\s+/).map(x => x.replace(/[^\p{L}\p{N}-]/gu, '')).filter(x => x && !FILLER.has(x)) : words.filter(x => !Object.values(ASK_TOPICS).some(r => r.test(x))); return { term: w, groups: searchAll(w.length ? w : words) }; }
+  const want = k => overview || topics.includes(k), groups = [], overdueOnly = /over ?due/i.test(q);
+  const add = (page, label, rows, keep) => {   // a daily overview stays short: a few lines per page, then how many are left
+    if (overview && rows.length > 4) rows = [...rows.slice(0, 3), ['', '+' + (rows.length - 3), 'more']];
+    if (rows.length || keep) groups.push({ page, label, rows }); };
+  const asked = k => topics.includes(k);   // asked for by name: say so even when there is nothing
+
+  if (!overdueOnly && (want('calendar') || want('tasks'))) {
+    const timed = new Set(days.flatMap(d => S.tasks.filter(t => t.time && occursOn(t, d)).map(t => t.id)));
+    const rows = [];
+    days.forEach(d => S.tasks.filter(t => !t.done && t.time && occursOn(t, d)).sort((a, b) => a.time.localeCompare(b.time))
+      .forEach(t => rows.push([t.title, week ? shortDay(d) + ' ' + t.time : t.time])));
+    add('today', 'Calendar', rows, asked('calendar'));
+    const open = S.tasks.filter(t => !t.done && !timed.has(t.id) && t.due && t.due <= to && (t.due >= from || t.due < t0));
+    add('tasks', 'Tasks', open.sort((a, b) => a.due.localeCompare(b.due)).map(t => [t.title, t.due < t0 ? 'Overdue' : shortDay(t.due)]), asked('tasks'));
+  }
+  if (overdueOnly) add('tasks', 'Tasks', S.tasks.filter(t => !t.done && t.due && t.due < t0).sort((a, b) => a.due.localeCompare(b.due)).map(t => [t.title, shortDay(t.due)]), true);
+  if (want('mail')) {
+    const unread = (S.mail || []).filter(m => m.folder === 'inbox' && !m.read);
+    add('mail', 'Mail', unread.map(m => [m.subject, m.from]), asked('mail'));
+  }
+  if (asked('notes')) add('notes', 'Notes', S.notes.filter(n => !n.trashed).sort((a, b) => b.created - a.created).slice(0, 5).map(n => [n.title || n.body.slice(0, 60) || (n.items || []).map(i => i.t).join(', '), '']), true);
+  if (want('money')) {
+    const end = asked('money') && !week ? shiftDay(t0, 30) : shiftDay(from, 6);
+    const due = Calc.occurrences(S.money.items || [], new Date(from + 'T00:00'), new Date(end + 'T00:00'));
+    const rows = due.filter(o => asked('money') || o.amount < 0).map(o => [o.item.name, shortDay(Parse.ymd(o.date)) + ' · ' + moneyFmt(o.amount)]);
+    if (asked('money')) rows.unshift(['', 'Balance', moneyFmt(S.money.balance)]);
+    add('money', 'Money', rows, asked('money'));
+  }
+  if (want('food')) {
+    const d = from > t0 ? t0 : from, day = dayOf(d), g = goals(), rows = [];
+    if (day.food.length || day.ex.length || day.water || asked('food')) {
+      rows.push(['', 'Calories', show(total(day.food, 'kcal')) + (g.kcal ? ' / ' + show(g.kcal) : '') + ' kcal']);
+      rows.push(['', 'Water', day.water + ' / ' + g.water]);
+      day.food.slice(-6).forEach(f => rows.push([f.name, show(total([f], 'kcal')) + ' kcal']));
+      day.ex.forEach(x => rows.push([x.name || '', x.kcal ? show(x.kcal) + ' kcal' : '']));
+    }
+    add('track', 'Food', rows);
+  }
+  if (want('routines')) {
+    const list = named.filter(x => T.routines.includes(x));
+    add('track', 'Routines', (list.length ? list : T.routines).map(r => { const a = periodStart(Date.now(), r.period); return [r.name, countIn(r, a, periodNext(a, r.period)) + ' / ' + r.target, PERIOD_LABEL[r.period]]; }), asked('routines'));
+  }
+  if (want('streaks')) {
+    const list = named.filter(x => T.timers.includes(x));
+    add('track', 'Streaks', (list.length ? list : T.timers).map(x => [x.name, fmtElapsed(Date.now() - x.start)]), asked('streaks'));
+  }
+  if (asked('weight')) {
+    const list = named.filter(x => T.metrics.includes(x));
+    add('track', 'Measurements', (list.length ? list : T.metrics).map(m => { const p = daily(m).pop(); return [m.name, p ? p.v + ' ' + m.unit : '', p ? tkShort(p.t) : '']; }), true);
+  }
+  return { term: [], groups };
+}
+// every word has to appear somewhere in the item
+function searchAll(words) {
+  if (!words.length) return [];
+  const has = s => { const l = String(s || '').toLowerCase(); return words.every(w => l.includes(w)); };
+  const T = TK(), groups = [], add = (page, label, rows) => { if (rows.length) groups.push({ page, label, rows: rows.slice(0, 8) }); };
+  add('tasks', 'Tasks', S.tasks.filter(t => has(t.title + ' ' + t.desc + ' ' + t.project + ' ' + t.labels.join(' '))).sort((a, b) => a.done - b.done).map(t => [t.title, t.done ? 'Completed' : t.due ? shortDay(t.due) + (t.time ? ' ' + t.time : '') : '']));
+  add('notes', 'Notes', S.notes.filter(n => !n.trashed && has(noteText(n))).map(n => [n.title || n.body.slice(0, 60) || (n.items || []).map(i => i.t).join(', '), '']));
+  add('mail', 'Mail', (S.mail || []).filter(m => m.folder !== 'trash' && has(m.subject + ' ' + m.from + ' ' + m.addr + ' ' + m.body)).map(m => [m.subject, m.from]));
+  add('money', 'Money', (S.money.items || []).filter(i => has(i.name + ' ' + i.cat)).map(i => [i.name, moneyFmt(i.kind === 'in' ? i.amount : -i.amount)]));
+  add('track', 'Track', [...T.routines, ...T.timers, ...T.metrics].filter(x => has(x.name)).map(x => [x.name, '']));
+  const food = []; Object.keys(T.diary || {}).sort().reverse().forEach(d => (T.diary[d].food || []).forEach(f => { if (has(f.name)) food.push([f.name, shortDay(d)]); }));
+  add('track', 'Food', food);
+  return groups;
+}
+function answerCard(q, onClose) {
+  const { term, groups } = askAnna(q);
+  const row = ([text, ...parts]) => el('li', { class: parts[1] === 'more' ? 'more' : null }, text ? el('span', { class: 'at', 'data-user': '1' }, text) : null,
+    el('small', {}, parts.filter(Boolean).map(p => el('span', {}, p))));
+  return [el('div', { class: 'ahead' }, el('b', { 'data-user': '1' }, q), el('button', { class: 'ghost', title: 'Close', 'aria-label': 'Close', onclick: onClose }, '✕')),
+    el('div', { class: 'abody' }, groups.length ? groups.map(g => el('section', {},
+      el('button', { class: 'ago', title: 'Open', onclick: () => { location.hash = '#' + g.page; } }, el('span', {}, g.label), el('i', {}, '›')),
+      g.rows.length ? el('ul', {}, g.rows.map(row)) : el('p', { class: 'hint' }, 'Nothing here.'))) : el('p', { class: 'hint' }, term.length ? 'I found nothing for that on any page.' : 'Nothing here.'))];
+}
 function submitRequest(text) {
   text = text.trim(); if (!text) return;
+  if (isQuestion(text)) { AnnaUI.ask = text; const hit = Object.keys(ASK_TOPICS).find(k => ASK_TOPICS[k].test(text)); if (anna().agents.some(x => x.id === hit)) { AnnaUI.lit = hit; AnnaUI.litAt = Date.now(); } App.render(); return; }
+  AnnaUI.ask = '';
   const agent = routeRequest(text), a = anna();
   a.log.unshift({ id: uid(), text, agent, at: Date.now(), status: agent ? 'proposed' : 'unrouted' });
   a.log = a.log.slice(0, 40); AnnaUI.lit = agent; AnnaUI.litAt = Date.now(); commit();
@@ -514,9 +623,9 @@ Views.anna = {
     const toggle = id => { if (AnnaUI.sel === id) return close(); AnnaUI.sel = id; drawPanel(); };
     const keys = el('ul', { class: 'gkeys', 'aria-label': 'Agents' }, a.agents.map(g => el('li', {}, el('button', {
       'data-user': '1', onfocus: () => { Galaxy.focus = g.id; }, onblur: () => { Galaxy.focus = ''; }, onclick: () => toggle(g.id) }, g.name + ': ' + g.role + (g.enabled ? '' : ' (off)')))));
-    const panel = el('aside', { class: 'spanel', hidden: true }), prop = el('div', { class: 'sprop', hidden: true });
+    const panel = el('aside', { class: 'spanel', hidden: true }), prop = el('div', { class: 'sprop', hidden: true }), ans = el('div', { class: 'sans', hidden: true, role: 'status' });
     const space = el('div', { class: 'space' }, cv,
-      tip, keys, panel, prop,
+      tip, keys, panel, prop, ans,
       bar);
     function drawPanel() {
       const g = a.agents.find(x => x.id === AnnaUI.sel); if (!g) { panel.hidden = true; return; }
@@ -543,8 +652,10 @@ Views.anna = {
     space.prepend(head);
     root.replaceChildren(el('div', { class: 'page anna' }, space));
     drawPanel(); drawProp();
+    const closeAns = () => { AnnaUI.ask = ''; ans.hidden = true; };
+    if (AnnaUI.ask) { fill(ans, answerCard(AnnaUI.ask, closeAns)); ans.hidden = false; }
     galaxyPointer(cv, toggle, annaSettings, () => { if (AnnaUI.sel) drawPanel(); }, close);   // moving a planet doesn't open its panel
-    space.onkeydown = e => { if (e.key === 'Escape' && !panel.hidden) close(); };
+    space.onkeydown = e => { if (e.key === 'Escape') { if (!panel.hidden) close(); closeAns(); } };
     Galaxy.focus = Galaxy.hover = '';
     startGalaxy(cv, null, tip);
   }
