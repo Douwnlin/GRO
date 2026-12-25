@@ -955,6 +955,8 @@ const PACK_ROWS_3 = [
   ["Archive email", "E-Mail archivieren", "Archivar correo", "Archiver l’e-mail", "Archivia email", "Arquivar e-mail", "Архивировать письмо", "归档邮件"],
   ["Delete email", "E-Mail löschen", "Borrar correo", "Supprimer l’e-mail", "Elimina email", "Apagar e-mail", "Удалить письмо", "删除邮件"],
   ["Change appearance", "Aussehen ändern", "Cambiar apariencia", "Modifier l’apparence", "Modifica aspetto", "Alterar aparência", "Изменить вид", "修改外观"],
+  ["Search the web when needed", "Bei Bedarf im Web suchen", "Buscar en la web cuando haga falta", "Chercher sur le web si besoin", "Cerca sul web quando serve", "Pesquisar na web quando preciso", "Искать в интернете при необходимости", "需要时搜索网络"],
+  ["Searching the web…", "Suche im Web …", "Buscando en la web…", "Recherche sur le web…", "Ricerca sul web…", "A pesquisar na web…", "Ищу в интернете…", "正在搜索网络…"],
   ["Auto-lock", "Automatisch sperren", "Bloqueo automático", "Verrouillage auto", "Blocco automatico", "Bloqueio automático", "Автоблокировка", "自动锁定"],
   ["Lock when I switch away", "Beim Wechseln sperren", "Bloquear al cambiar de ventana", "Verrouiller quand je change de fenêtre", "Blocca quando cambio finestra", "Bloquear ao mudar de janela", "Блокировать при переключении", "切换窗口时锁定"],
   ["Security checks ✓", "Sicherheitsprüfungen ✓", "Comprobaciones de seguridad ✓", "Contrôles de sécurité ✓", "Controlli di sicurezza ✓", "Verificações de segurança ✓", "Проверки безопасности ✓", "安全检查 ✓"],

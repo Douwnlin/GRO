@@ -92,7 +92,7 @@ const Hands = (() => {
   }
   function undo(act) { const f = undos.get(act.id); if (!f) return; f(); undos.delete(act.id); act.state = 'undone'; save(); }
   // Turns what the model asked for into changes; some run at once, the rest wait for the person.
-  function propose(changes, sawMail) {
+  function propose(changes, outside) {
     const acts = [], results = [], mode = anna().autonomy;
     (Array.isArray(changes) ? changes : []).slice(0, 20).forEach(c => {
       const def = c && OPS[c.op];
@@ -102,8 +102,8 @@ const Hands = (() => {
       const args = Object.assign({}, c); delete args.op;
       const act = { id: uid(), op: c.op, args, label: def[0], detail: detail(c.op, c), state: 'wait' };
       acts.push(act);
-      // Mail is written by other people, so nothing runs by itself in an answer that read mail.
-      if (mode === 'auto' && !def[3] && !sawMail) results.push({ op: c.op, result: run(act) ? 'done' : 'failed: ' + act.why });
+      // Mail and web pages are written by other people, so nothing runs by itself in an answer that read them.
+      if (mode === 'auto' && !def[3] && !outside) results.push({ op: c.op, result: run(act) ? 'done' : 'failed: ' + act.why });
       else results.push({ op: c.op, result: 'shown to the person, waiting for them to allow it' });
     });
     return { acts, results };
@@ -120,5 +120,6 @@ const Hands = (() => {
       'look.set{key:theme|size|density|radius|font|accent,value}: theme auto|light|dark; size small|default|large; density compact|default|roomy; radius sharp|default|round; font default|serif|mono; accent "" or #1a9a9a|#2fa866|#e07b1a|#e0457b|#8b5cf6|#64748b'].join('\n'),
       parameters: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'], additionalProperties: true } } }, required: ['changes'] } } }
   ];
-  return { TOOLS, read, propose, run, undo, canUndo: act => undos.has(act.id) };
+  const WEB = { type: 'function', function: { name: 'web_search', description: 'Search the internet for current or unknown facts.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } } };
+  return { TOOLS, WEB, read, propose, run, undo, canUndo: act => undos.has(act.id) };
 })();
