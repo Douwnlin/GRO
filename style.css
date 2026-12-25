@@ -704,3 +704,14 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .gmail-form { display:flex; flex-direction:column; gap:10px; min-width:0; } .gmail-form label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); } .gmail-form input { width:100%; box-sizing:border-box; color:var(--ink); }
 .mtext { overflow-wrap:anywhere; }
 #vault .vbox input[type=text] { width:100%; box-sizing:border-box; height:46px; padding:0 16px; font-size:16px; text-align:center; color:#fff; background:#12142a; border:1px solid rgba(255,255,255,.14); border-radius:12px; }
+
+/* Settings: every control has the same width, with equal boxes, so rows line up on both edges */
+.scard .lrow > .seg, .scard .lrow > select, .scard .lrow > .swatches { width:100%; max-width:348px; justify-self:start; box-sizing:border-box; }
+.scard .lrow:not(.check) > .seg { display:flex; }
+.scard .lrow:not(.check) > .seg button { flex:1 1 0; min-width:0; min-height:34px; padding:6px 4px; text-align:center; justify-content:center; white-space:normal; overflow-wrap:anywhere; }
+.scard .lrow > .seg button + button { border-left:1px solid var(--line); }
+.scard .lrow > .swatches { justify-content:space-between; flex-wrap:nowrap; gap:4px; padding:0 2px; }
+.scard .swatches input[type=color] { width:26px; height:26px; flex:none; border-radius:50%; overflow:hidden; cursor:pointer; }
+.scard .swatches input[type=color]::-webkit-color-swatch-wrapper { padding:0; }
+.scard .swatches input[type=color]::-webkit-color-swatch { border:0; border-radius:50%; }
+@media (max-width:820px) { .scard .lrow > .seg, .scard .lrow > select, .scard .lrow > .swatches { max-width:none; } .scard .lrow > .swatches { flex-wrap:wrap; } }
