@@ -216,7 +216,7 @@ function updatesPanel() {
 }
 
 // ---- Security (only where the vault is active) ----
-const EV = { unlock: 'Unlocked', lock: 'Locked', idle: 'Locked (idle)', blur: 'Locked (left the page)', panic: 'Locked (Ctrl+Shift+L)', fail: 'Wrong passphrase', change: 'Passphrase changed', backup: 'Backup downloaded', erase: 'All data erased' };
+const EV = { unlock: 'Unlocked', lock: 'Locked', idle: 'Locked (idle)', expired: 'Signed out after 30 days', blur: 'Locked (left the page)', panic: 'Locked (Ctrl+Shift+L)', fail: 'Wrong passphrase', change: 'Passphrase changed', backup: 'Backup downloaded', erase: 'All data erased' };
 function securityPanel() {
   const V = window.GROVault, st = SetUI.sec = SetUI.sec || { msg: '' };
   const say = (m) => { st.msg = m; App.render(); };
@@ -225,14 +225,14 @@ function securityPanel() {
   const mins = el('select', { onchange: e => { V.setLock(e.target.value); say('Saved.'); } },
     [[5, '5 minutes'], [15, '15 minutes'], [60, '1 hour'], [0, 'Never']].map(([v, l]) => el('option', { value: v, selected: V.getLock() === v }, l)));
   const bad = (S.connectors || []).filter(c => !/^https:/i.test(c.url) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(c.url)).length;
-  const it = V.integrity();
+  const it = V.integrity(), signed = V.signedUntil ? V.signedUntil() : 0;
   const checks = [
     [true, 'Data is encrypted on this device (AES-256-GCM)'],
     [window.isSecureContext, 'Page is served over a secure connection (https)'],
     [!!document.querySelector('meta[http-equiv="Content-Security-Policy"]'), 'Content security policy blocks scripts from other sites'],
     [window.top === window.self, 'Page is not embedded in another site (clickjacking guard)'],
     [it.ok === true ? true : it.ok === false ? false : null, it.ok === null ? 'App file integrity not checked in this build' : 'All ' + it.count + ' app files match their fingerprints at start'],
-    [V.getLock() > 0, 'Locks automatically when idle'],
+    [signed ? null : V.getLock() > 0, 'Locks automatically when idle'],
     [bad === 0, bad ? bad + ' connector(s) do not use https' : 'All connectors use https']
   ];
   const log = V.getLog().slice(-12).reverse();
@@ -241,6 +241,7 @@ function securityPanel() {
     card('',
       el('div', { class: 'supd' }, el('div', { class: 'grow' }, el('b', {}, 'Encrypted on this device')),
         el('button', { class: 'primary', title: 'Ctrl+Shift+L', onclick: () => V.lock('lock') }, 'Lock now')),
+      signed ? el('p', { class: 'hint' }, el('span', {}, 'Signed in on this device until'), ' ', el('span', { 'data-user': '' }, new Date(signed).toLocaleDateString(LC())), '. ', el('span', {}, 'Auto-lock is paused. Lock now signs you out.')) : null,
       el('div', { class: 'lrow' }, el('span', {}, 'Auto-lock'), mins),
       el('label', { class: 'lrow check' }, el('span', {}, 'Lock when I switch away'), el('input', { type: 'checkbox', checked: V.getBlur(), onchange: e => { V.setBlur(e.target.checked); say('Saved.'); } })),
       el('div', { class: 'srow' }, el('button', { onclick: () => V.backup() }, 'Download encrypted backup'))),

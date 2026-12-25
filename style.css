@@ -656,3 +656,4 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .sec-dot{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;background:#8a8f9c33}
 .sec-row.ok .sec-dot{background:#2e9e5b;color:#fff}.sec-row.bad .sec-dot{background:#d64545;color:#fff}
 .sec-log{display:flex;flex-direction:column;gap:2px;font-size:13px}.sec-log .bad{color:#d64545}.sec-log span{opacity:.65}
+#vault .vkeep { display:flex; align-items:center; justify-content:center; gap:8px; font-size:13px; color:#aeb1cc; cursor:pointer; } #vault .vkeep input { width:16px; height:16px; flex:none; margin:0; padding:0; accent-color:#8ab4ff; }
