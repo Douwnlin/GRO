@@ -892,7 +892,14 @@ const PACK_ROWS_3 = [
   ["Backup restored.", "Sicherung wiederhergestellt.", "Copia restaurada.", "Sauvegarde restaurée.", "Backup ripristinato.", "Backup restaurado.", "Копия восстановлена.", "备份已恢复。"],
   ["This backup cannot be opened.", "Diese Sicherung kann nicht geöffnet werden.", "No se puede abrir esta copia.", "Impossible d'ouvrir cette sauvegarde.", "Impossibile aprire questo backup.", "Não é possível abrir este backup.", "Не удаётся открыть эту копию.", "无法打开此备份。"],
   ["Edit folder", "Ordner bearbeiten", "Editar carpeta", "Modifier le dossier", "Modifica cartella", "Editar pasta", "Изменить папку", "编辑文件夹"],
-  ["No colour", "Keine Farbe", "Sin color", "Sans couleur", "Nessun colore", "Sem cor", "Без цвета", "无颜色"]
+  ["No colour", "Keine Farbe", "Sin color", "Sans couleur", "Nessun colore", "Sem cor", "Без цвета", "无颜色"],
+  ["Automatic updates", "Automatische Updates", "Actualizaciones automáticas", "Mises à jour automatiques", "Aggiornamenti automatici", "Atualizações automáticas", "Автоматические обновления", "自动更新"],
+  ["Manual", "Manuell", "Manual", "Manuel", "Manuale", "Manual", "Вручную", "手动"],
+  ["Auto", "Auto", "Auto", "Auto", "Auto", "Auto", "Авто", "自动"],
+  ["Update mode", "Update-Modus", "Modo de actualización", "Mode de mise à jour", "Modalità di aggiornamento", "Modo de atualização", "Режим обновления", "更新模式"],
+  ["GRO saves your data and restarts by itself when a new version arrives.", "GRO speichert deine Daten und startet bei einer neuen Version selbst neu.", "GRO guarda tus datos y se reinicia solo cuando llega una versión nueva.", "GRO enregistre vos données et redémarre tout seul quand une nouvelle version arrive.", "GRO salva i dati e si riavvia da solo quando arriva una nuova versione.", "O GRO guarda os dados e reinicia sozinho quando chega uma nova versão.", "GRO сохраняет данные и сам перезапускается при выходе новой версии.", "有新版本时，GRO 会保存数据并自动重启。"],
+  ["You choose when to restart into a new version.", "Du entscheidest, wann für eine neue Version neu gestartet wird.", "Tú eliges cuándo reiniciar para usar una versión nueva.", "Vous choisissez quand redémarrer sur une nouvelle version.", "Scegli tu quando riavviare con una nuova versione.", "Escolhe quando reiniciar para uma nova versão.", "Вы сами выбираете, когда перезапустить с новой версией.", "由你决定何时重启到新版本。"],
+  ["Update ready. GRO restarts when you pause.", "Update bereit. GRO startet neu, sobald du pausierst.", "Actualización lista. GRO se reiniciará cuando hagas una pausa.", "Mise à jour prête. GRO redémarrera quand vous ferez une pause.", "Aggiornamento pronto. GRO si riavvia quando fai una pausa.", "Atualização pronta. O GRO reinicia quando fizer uma pausa.", "Обновление готово. GRO перезапустится, когда вы сделаете паузу.", "更新已就绪。GRO 将在你暂停操作时重启。"]
 ];
 PACK_ROWS_3.forEach(r => ['de', 'es', 'fr', 'it', 'pt', 'ru', 'zh'].forEach((c, i) => { PACKS[c][r[0]] = r[i + 1]; }));
 // --- end PACK_ROWS_3 ---

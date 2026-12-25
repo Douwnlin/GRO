@@ -125,11 +125,46 @@ async function checkRepo(D, saved) {
   } catch (e) { return { status: 'error', message: 'Could not check for updates.' }; }
   finally { await D.update.setUrl(updList('main')); }   // the automatic checks keep following the newest version
 }
+// Auto update: kept per device (not synced). In auto mode GRO saves and restarts by itself once you have been idle for a moment.
+const AutoUpd = {
+  pending: '', lastInput: Date.now(), timer: null, going: false,
+  on: () => { try { return localStorage.getItem('gro-update-mode') === 'auto'; } catch (e) { return false; } },
+  set(v) { try { localStorage.setItem('gro-update-mode', v ? 'auto' : 'manual'); } catch (e) {} if (v) { this.check(); this.plan(); } },
+  async check() {
+    const D = window.groDesktop; if (!this.on() || this.pending || this.going) return;
+    try { const i = await D.update.info(); const r = await checkRepo(D, (i || {}).url || ''); if (r.status === 'installed') this.ready(r.version); } catch (e) {}
+  },
+  ready(version) { this.pending = version || 'new'; this.plan(); },
+  busy() {
+    const a = document.activeElement;
+    return Date.now() - this.lastInput < 15000 || dialogOpen() || (a && (a.isContentEditable || ((a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !!a.value && a.value !== a.defaultValue)));
+  },
+  plan() {
+    if (!this.on() || !this.pending || this.timer) return;
+    toast('Update ready. GRO restarts when you pause.');
+    this.timer = setInterval(() => this.go(), 3000);
+  },
+  async go() {
+    if (!this.on()) { clearInterval(this.timer); this.timer = null; return; }
+    if (this.going || this.busy()) return;
+    this.going = true; save();
+    try { if (window.GROSync) await window.GROSync.syncNow(); } catch (e) {}
+    // Give the app time to write the saved data to disk before it closes.
+    setTimeout(() => { if (this.busy()) { this.going = false; return; } save(); window.groDesktop.update.relaunch(); }, 6000);
+  },
+  start() {
+    const D = window.groDesktop; if (!D || !D.update || /^#win=/.test(location.hash)) return;
+    ['pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, () => { this.lastInput = Date.now(); }, { capture: true, passive: true }));
+    D.update.onUpdated(v => this.ready(v));
+    setTimeout(() => this.check(), 10000); setInterval(() => this.check(), 15 * 60000);
+  }
+};
+setTimeout(() => AutoUpd.start(), 0);
 function updatesPanel() {
   const D = window.groDesktop, U = SetUI.upd;
   if (!D || !D.update) return el('div', { class: 'sblock' }, card('', el('p', {}, 'The web app is always up to date.')));
   if (!U.info) { D.update.info().then(async i => { U.info = i || {}; if (/githubusercontent\.com\/Douwnlin\/GRO\/[0-9a-f]{40}\//i.test(U.info.url || '')) { U.info.url = updList('main'); await D.update.setUrl(U.info.url); } if (SetUI.sub === 'updates') App.render(); }); return el('p', { class: 'hint' }, '…'); }
-  const run = p => { U.busy = true; U.msg = ''; App.render(); p.then(r => { U.busy = false; U.msg = r.message || ''; if (r.status === 'installed') { U.ready = true; U.info = null; } App.render(); }); };
+  const run = p => { U.busy = true; U.msg = ''; App.render(); p.then(r => { U.busy = false; U.msg = r.message || ''; if (r.status === 'installed') { U.ready = true; U.info = null; AutoUpd.ready(r.version); } App.render(); }); };
   const url = el('input', { type: 'url', placeholder: 'https://…/gro-update.json', value: U.info.url || '', spellcheck: false });
   return el('div', { class: 'sblock' },
     card('',
@@ -137,6 +172,11 @@ function updatesPanel() {
         U.ready ? el('button', { class: 'primary', onclick: () => D.update.relaunch() }, 'Restart GRO now')
           : el('button', { class: 'primary', disabled: U.busy, onclick: () => { const saved = U.info.url; run(checkRepo(D, saved).then(r => { U.info = null; return r; })); } }, 'Check for updates')),
       U.msg ? el('p', { class: 'hint' }, U.msg) : null),
+    card('',
+      el('div', { class: 'supd' },
+        el('div', { class: 'grow' }, el('b', {}, 'Automatic updates'),
+          el('div', { class: 'hint' }, AutoUpd.on() ? 'GRO saves your data and restarts by itself when a new version arrives.' : 'You choose when to restart into a new version.')),
+        el('div', { class: 'seg', role: 'group', 'aria-label': 'Update mode' }, [[false, 'Manual'], [true, 'Auto']].map(([v, label]) => el('button', { class: AutoUpd.on() === v ? 'on' : '', 'aria-pressed': String(AutoUpd.on() === v), onclick: () => { AutoUpd.set(v); App.render(); } }, label))))),
     fold('upd', 'Advanced',
       el('div', { class: 'srow' }, el('button', { disabled: U.busy, onclick: () => run(D.update.installFile()) }, 'Install update from file…')),
       el('label', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Update address'), url,
