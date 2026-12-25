@@ -1,10 +1,14 @@
 // Cloudflare Worker: one Durable Object (with its own small SQLite database) per sync id.
-import { handle, route, hello, notFound, cors } from './core.js';
+import { handle, liveAuth, route, hello, notFound, cors } from './core.js';
 
 const CHUNK = 900000;   // a stored value may not be larger than 2 MB, so long blobs are split
 
 export class SyncBox {
-  constructor(ctx) { this.ctx = ctx; }
+  constructor(ctx) {
+    this.ctx = ctx; this.queue = Promise.resolve();
+    // Keep-alive pings are answered without waking the object.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
   store() {
     const st = this.ctx.storage;
     return {
@@ -23,7 +27,26 @@ export class SyncBox {
       del: () => st.deleteAll()
     };
   }
-  fetch(request) { return handle(request, this.store()); }
+  // One request at a time, so two devices cannot both pass the same version check.
+  one(fn) { const run = this.queue.then(fn, fn); this.queue = run.catch(() => {}); return run; }
+  async fetch(request) {
+    if (new URL(request.url).pathname.endsWith('/live')) {
+      if (request.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      if (!(await this.one(() => liveAuth(request.headers.get('sec-websocket-protocol'), this.store())))) return new Response('unauthorized', { status: 401 });
+      const pair = new WebSocketPair();
+      this.ctx.acceptWebSocket(pair[1]);
+      return new Response(null, { status: 101, webSocket: pair[0], headers: { 'sec-websocket-protocol': 'gro' } });
+    }
+    const res = await this.one(() => handle(request, this.store()));
+    if (res.ok && (request.method === 'PUT' || request.method === 'DELETE')) {
+      const { ver = 0 } = await res.clone().json();
+      for (const ws of this.ctx.getWebSockets()) { try { ws.send(JSON.stringify({ ver })); } catch (e) {} }
+    }
+    return res;
+  }
+  webSocketMessage() {}
+  webSocketClose(ws) { try { ws.close(); } catch (e) {} }
+  webSocketError() {}
 }
 
 export default {

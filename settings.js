@@ -108,10 +108,31 @@ function connectorsPanel() {
 }
 
 // ---- Updates (Windows app only) ----
+// GitHub Pages and the raw file links are cached for a few minutes. So a click asks GitHub for the newest commit and
+// reads the update list from exactly that commit, which is never stale.
+const UPD_REPO = 'Douwnlin/GRO';
+const updList = ref => `https://raw.githubusercontent.com/${UPD_REPO}/${ref}/desktop/update.json`;
+const ownRepo = u => !u || /^https:\/\/(douwnlin\.github\.io\/GRO\/|raw\.githubusercontent\.com\/Douwnlin\/GRO\/)/i.test(u);
+async function checkRepo(D, saved) {
+  if (!ownRepo(saved)) return D.update.check();   // a different update address that you chose
+  let ref = 'main', note = '';
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(`https://api.github.com/repos/${UPD_REPO}/commits/main`, { cache: 'no-store', credentials: 'omit', signal: ctl.signal });
+    if (r.ok) { const j = await r.json(); if (/^[0-9a-f]{40}$/.test(j.sha)) { ref = j.sha; note = String((j.commit || {}).message || '').split('\n')[0].slice(0, 120); } }
+  } catch (e) {} finally { clearTimeout(to); }
+  try {
+    await D.update.setUrl(updList(ref));
+    const res = await D.update.check();
+    if (note && res.status === 'installed') res.message += ' (' + note + ')';
+    return res;
+  } catch (e) { return { status: 'error', message: 'Could not check for updates.' }; }
+  finally { await D.update.setUrl(updList('main')); }   // the automatic checks keep following the newest version
+}
 function updatesPanel() {
   const D = window.groDesktop, U = SetUI.upd;
   if (!D || !D.update) return el('div', { class: 'sblock' }, el('p', { class: 'hint' }, 'Updates are handled by the Windows app. You are using GRO in a web page, which always shows the newest published version.'));
-  if (!U.info) { D.update.info().then(i => { U.info = i || {}; if (SetUI.sub === 'updates') App.render(); }); return el('p', { class: 'hint' }, '…'); }
+  if (!U.info) { D.update.info().then(async i => { U.info = i || {}; if (/githubusercontent\.com\/Douwnlin\/GRO\/[0-9a-f]{40}\//i.test(U.info.url || '')) { U.info.url = updList('main'); await D.update.setUrl(U.info.url); } if (SetUI.sub === 'updates') App.render(); }); return el('p', { class: 'hint' }, '…'); }
   const run = p => { U.busy = true; U.msg = ''; App.render(); p.then(r => { U.busy = false; U.msg = r.message || ''; if (r.status === 'installed') { U.ready = true; U.info = null; } App.render(); }); };
   const url = el('input', { type: 'url', placeholder: 'https://…/gro-update.json', value: U.info.url || '', spellcheck: false });
   return el('div', { class: 'sblock' },
@@ -119,7 +140,7 @@ function updatesPanel() {
     el('p', { class: 'hint' }, 'Updates keep all your data. With an update address GRO updates itself; otherwise install an update file you got from Claude.'),
     el('div', { class: 'srow' },
       el('button', { class: 'primary', disabled: U.busy, onclick: () => run(D.update.installFile()) }, 'Install update from file…'),
-      el('button', { disabled: U.busy, onclick: () => run(D.update.check()) }, 'Check for updates')),
+      el('button', { disabled: U.busy, onclick: () => { const saved = U.info.url; run(checkRepo(D, saved).then(r => { U.info = null; return r; })); } }, 'Check for updates')),
     el('label', { class: 'cform' }, el('span', { class: 'hint wide' }, 'Update address (optional). GRO checks it when it starts and every 3 hours, and installs new versions by itself.'), url,
       el('div', { class: 'srow' }, el('button', { type: 'button', onclick: () => D.update.setUrl(url.value).then(ok => { U.msg = ok ? 'Saved.' : 'The address must start with https://'; U.info = null; App.render(); }) }, 'Save address'))),
     U.msg ? el('p', { class: 'hint' }, U.msg) : null,
@@ -175,7 +196,7 @@ function syncPanel() {
     return el('div', { class: 'sblock' },
       el('p', { class: 'hint' }, 'Your data is encrypted on this device before it is sent. The server stores only unreadable data and never receives your passphrase.'),
       el('div', { class: 'sec-list' },
-        el('div', { class: 'sec-row ' + (c.err ? 'bad' : 'ok') }, el('span', { class: 'sec-dot' }, c.err ? '!' : '✓'), c.err ? c.err : (c.busy ? 'Syncing…' : 'Up to date')),
+        el('div', { class: 'sec-row ' + (c.err ? 'bad' : 'ok') }, el('span', { class: 'sec-dot' }, c.err ? '!' : '✓'), c.err ? c.err : (c.busy ? 'Syncing…' : c.live ? 'Live: changes show up right away' : 'Up to date (checking every few seconds)')),
         el('div', { class: 'sec-row na' }, el('span', { class: 'sec-dot' }, '·'), 'Server: ', el('span', { 'data-user': '1' }, c.url)),
         el('div', { class: 'sec-row na' }, el('span', { class: 'sec-dot' }, '·'), 'Last sync: ', el('span', { 'data-user': '1' }, when))),
       el('div', { class: 'srow' },
