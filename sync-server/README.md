@@ -50,3 +50,5 @@ The Worker can read food photos and recipes with Workers AI for people who have 
 ## Automatic deploys
 
 With Workers Builds connected (root directory `sync-server`, deploy command `npx wrangler deploy`), every push to `main` redeploys `gro-sync`.
+
+The build settings for `gro-sync` must use root directory `sync-server`, otherwise the web app is deployed over the sync server.
