@@ -795,3 +795,6 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .aplan label { display:flex; flex-direction:column; gap:2px; font-size:11px; color:#a9a5c6; } .aplan input[type=number] { width:62px; } .aplan input[type=date] { width:132px; } .aplan input[type=time] { width:96px; }
 .aplan label.check { flex-direction:row; align-items:center; gap:6px; font-size:13px; }
 .aplan .act { border-top:0; margin-top:0; }
+/* the chat box keeps its rounded gold edge where the scroll bar is */
+.space .sans { overflow:hidden; }
+.sans .abody { scrollbar-width:thin; scrollbar-color:rgba(201,164,106,.55) transparent; margin:6px 4px 0 0; }
