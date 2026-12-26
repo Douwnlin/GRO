@@ -177,13 +177,14 @@ const UP_MAX = 3650; // Upcoming keeps loading days as you scroll, up to ten yea
 // ---- view definitions ----
 function viewData(view) {
   const t0 = today(), open = S.tasks.filter(t => !t.done);
-  const overdue = { title: 'Overdue', cls: 'overdue', tasks: topLevel(open.filter(t => t.due && t.due < t0)), reschedule: true };
+  const loose = open.filter(t => !t.project);   // a project's tasks are listed in the project only
+  const overdue = { title: 'Overdue', cls: 'overdue', tasks: topLevel(loose.filter(t => t.due && t.due < t0)), reschedule: true };
   if (view === 'inbox') return { title: 'Inbox', sections: [{ key: 'top', tasks: topLevel(open.filter(t => !t.project)), def: {} }] };
-  if (view === 'today') return { title: 'Today', sub: true, sections: [overdue, { key: 'top', title: dayHead(t0), tasks: topLevel(open.filter(t => t.due === t0)), def: { due: t0 } }], hideDue: true };
+  if (view === 'today') return { title: 'Today', sub: true, sections: [overdue, { key: 'top', title: dayHead(t0), tasks: topLevel(loose.filter(t => t.due === t0)), def: { due: t0 } }], hideDue: true };
   if (view === 'upcoming') {
     const N = Math.min(TaskUI.upDays, UP_MAX), days = [...Array(N)].map((_, i) => Parse.ymd(Parse.addDays(new Date(), i)));
-    const later = [...new Set(open.filter(t => t.due > days[N - 1]).map(t => t.due))].sort();
-    return { title: 'Upcoming', sections: [overdue, ...[...days, ...later].map(d => ({ key: 'day:' + d, title: dayHead(d), tasks: topLevel(open.filter(t => t.due === d)), def: { due: d }, hideEmpty: false }))], hideDue: true };
+    const later = [...new Set(loose.filter(t => t.due > days[N - 1]).map(t => t.due))].sort();
+    return { title: 'Upcoming', sections: [overdue, ...[...days, ...later].map(d => ({ key: 'day:' + d, title: dayHead(d), tasks: topLevel(loose.filter(t => t.due === d)), def: { due: d }, hideEmpty: false }))], hideDue: true };
   }
   if (view === 'done') {
     const done = S.tasks.filter(t => t.done && t.doneAt && t.doneAt >= Date.now() - 7 * 864e5).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)), g = {};
@@ -232,7 +233,7 @@ Views.tasks = {
     const side = el('aside', { class: 'side' },
       el('button', { class: 'snav addtask', onclick: () => quickAddDialog(TaskUI.view === 'today' ? { due: t0 } : TaskUI.view.startsWith('project:') ? { project: TaskUI.view.slice(8) } : {}) }, el('span', { class: 'plusc' }, plus()), 'Add task'),
       nav('search', 'Search', '', '🔍'),
-      nav('today', 'Today', open.filter(t => t.due && t.due <= t0 && !t.parent).length, '📅'),
+      nav('today', 'Today', open.filter(t => t.due && t.due <= t0 && !t.parent && !t.project).length, '📅'),
       nav('upcoming', 'Upcoming', '', '🗓'),
       nav('done', 'Completed', '', '✔'),
       el('div', { class: 'sh' }, 'Labels', el('button', { class: 'ghost', title: 'Add label', onclick: () => { TaskUI.addingLabel = true; commit(); } }, plus())),
