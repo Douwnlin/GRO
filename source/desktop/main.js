@@ -9,6 +9,8 @@ const ICON = path.join(__dirname, 'icon.ico');   // GRO's own icon on every wind
 const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false };
 const pops = {};                        // page id -> its window
 let main = null;
+// Windows names notifications after this id; the installer registers "GRO" and its icon for it
+if (process.platform === 'win32') app.setAppUserModelId('app.gro.desktop');
 
 // ---- which copy of the page files to run: the bundled one, or a newer one installed by an update ----
 const userDir = () => app.getPath('userData');
