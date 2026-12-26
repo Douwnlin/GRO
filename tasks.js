@@ -5,6 +5,11 @@ const TaskUI = { view: 'upcoming', adding: null, collapsed: {}, addingLabel: fal
 const PCOL = { 1: 'var(--p1)', 2: 'var(--p2)', 3: 'var(--p3)', 4: 'var(--p4)' };
 const PALETTE = ['#d1453b', '#eb8909', '#2a9d5c', '#246fe0', '#884dff', '#e05194', '#14aaf5'];
 const REPEATS = [['', 'Does not repeat'], ['day', 'Every day'], ['weekday', 'Every weekday'], ['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year']];
+// reminders are set per task, in minutes before it starts; a task with a date but no time counts from 09:00
+const REMINDS = [['', 'No reminder'], ['0', 'At the time'], ['5', '5 minutes before'], ['10', '10 minutes before'], ['30', '30 minutes before'], ['60', '1 hour before'], ['1440', '1 day before']];
+const hasRemind = v => typeof v === 'number';
+const remindText = v => (REMINDS.find(r => r[0] === String(v)) || ['', 'Reminder'])[1];
+const remindSel = (v, cb) => sel(REMINDS, hasRemind(v) ? String(v) : '', { onchange: e => { const n = e.target.value === '' ? null : +e.target.value; if (n !== null) Remind.ask(); cb(n); } });
 
 const kids = t => S.tasks.filter(x => x.parent === t.id);
 const projOf = name => S.projects.find(p => p.name === name);
@@ -33,7 +38,7 @@ const allLabels = () => { S.tasks.forEach(t => t.labels.forEach(n => ensureLabel
 const labelColor = n => (S.labels.find(l => l.name === n) || {}).color || 'var(--accent)';
 function createTask(f) {
   (f.labels || []).forEach(n => ensureLabel(n));
-  const t = { id: uid(), title: f.title, desc: f.desc || '', due: f.due || '', time: f.time || '', repeat: f.repeat || null, deadline: '', priority: f.priority || 4,
+  const t = { id: uid(), title: f.title, desc: f.desc || '', due: f.due || '', time: f.time || '', repeat: f.repeat || null, remind: hasRemind(f.remind) ? f.remind : null, deadline: '', priority: f.priority || 4,
     project: ensureProject(f.project) || '', section: f.section || '', parent: f.parent || '', labels: f.labels || [], comments: [], mins: f.mins || 30, done: false, created: Date.now() };
   S.tasks.push(t); return t;
 }
@@ -96,7 +101,7 @@ function labelPop(anchor, cur, cb) {
 
 // ---- add form (inline, board column, Quick Add and sub-task all use this) ----
 function addForm(def, opts = {}) {
-  const f = { due: def.due || '', time: '', repeat: null, priority: def.priority || 4, labels: [], project: def.project || '' };
+  const f = { due: def.due || '', time: '', repeat: null, remind: null, priority: def.priority || 4, labels: [], project: def.project || '' };
   const title = el('input', { class: 'af-title', placeholder: 'Task name', autocomplete: 'off' });
   const desc = el('textarea', { class: 'af-desc', rows: 1, placeholder: 'Description' });
   const chips = el('div', { class: 'af-chips' });
@@ -105,7 +110,7 @@ function addForm(def, opts = {}) {
   const submit = () => {
     const v = m(); if (!v.p.title) return;
     const t = createTask({ title: v.p.title, desc: desc.value.trim(), due: v.due, time: v.time, repeat: v.repeat, priority: v.priority, labels: v.labels, project: v.project,
-      section: def.section, parent: def.parent, mins: v.p.mins });
+      section: def.section, parent: def.parent, mins: v.p.mins, remind: f.remind });
     if (opts.after) opts.after(t);
   };
   const draw = () => {
@@ -114,6 +119,8 @@ function addForm(def, opts = {}) {
     const di = dueInfo(v.due);
     fill(chips,
       btn(di ? 'set ' + di.cls : '', '📅 ' + (di ? dueText(v) + (v.repeat ? ' ↻' : '') : 'Date'), b => datePop(b, v, patch => { Object.assign(f, patch); draw(); })),
+      btn(hasRemind(f.remind) ? 'set' : '', hasRemind(f.remind) ? '🔔 ' + remindText(f.remind) : '🔔 Reminder', b => popover(b, close => el('div', { class: 'popin' }, REMINDS.map(([val, label]) =>
+        el('button', { class: 'pi' + (String(f.remind ?? '') === val ? ' on' : ''), type: 'button', onclick: () => { f.remind = val === '' ? null : +val; if (val !== '') { Remind.ask(); if (!v.due) f.due = today(); } close(); draw(); } }, label))))),
       btn(v.priority < 4 ? 'set' : '', el('b', { style: `color:${PCOL[v.priority]}` }, '⚑'), b => priPop(b, v.priority, n => { f.priority = n; draw(); })),
       btn(v.labels.length ? 'set' : '', v.labels.length ? v.labels.map(l => '@' + l).join(' ') : '🏷 Labels', b => labelPop(b, v.labels, l => { f.labels = l; draw(); })));
     go.disabled = !v.p.title;
@@ -155,6 +162,7 @@ function taskRow(t, opts = {}) {
       t.desc && X('tasks', 'showDesc', true) ? el('div', { class: 'tdesc' }, t.desc.split('\n')[0]) : null,
       el('div', { class: 'tmeta' },
         di && !opts.hideDue ? el('span', { class: 'due ' + di.cls }, '📅 ' + dueText(t) + (t.repeat ? ' ↻' : '')) : null,
+        hasRemind(t.remind) ? el('span', { title: remindText(t.remind) }, '🔔') : null,
         t.deadline ? el('span', { class: 'due ' + (t.deadline < today() ? 'overdue' : '') }, '⚑ ' + dueInfo(t.deadline).label) : null,
         X('tasks', 'showDuration', false) ? el('span', {}, '⏱ ' + fmtMins(t.mins || 30)) : null,
         hasKids ? el('span', {}, `☰ ${ks.length - openKs.length}/${ks.length}`) : null,
@@ -361,6 +369,8 @@ function openTask(id) {
             t.repeat ? el('small', { class: 'hint' }, 'Repeats ' + repeatText(t.repeat) + '. Shows on the Calendar on each of those days.') : null)),
           field('Time', el('input', { type: 'time', value: t.time || '', onchange: e => patch({ time: e.target.value, due: t.due || (e.target.value ? today() : '') }) })),
           t.time ? el('small', { class: 'hint' }, 'On the Calendar: ' + t.time + '–' + hhmm(Math.min(1440, toMin(t.time) + (t.mins || 30)))) : el('small', { class: 'hint' }, 'No time set: the Calendar plans this task into a free slot, using this duration.'),
+          field('Reminder', remindSel(t.remind, n => patch({ remind: n, due: t.due || (n === null ? '' : today()) }))),
+          hasRemind(t.remind) && !t.time ? el('small', { class: 'hint' }, 'No time set: reminds from 09:00.') : null,
           field('Priority', priBtn), field('Labels', labBtn),
           el('div', { class: 'grow' }),
           el('button', { class: 'danger', onclick: () => { const gone = new Set([t.id, ...kids(t).map(k => k.id)]); S.tasks = S.tasks.filter(x => !gone.has(x.id)); S.blocks = S.blocks.filter(b => !gone.has(b.taskId)); close(); commit(); toast('Task deleted'); } }, 'Delete task'),

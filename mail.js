@@ -244,8 +244,20 @@ function dayLabel(iso) {
   const n = Math.round((new Date(today() + 'T00:00') - new Date(Parse.ymd(new Date(iso)) + 'T00:00')) / 864e5);
   return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? 'This week' : 'Earlier';
 }
+// Google does not allow a sign-in from the Windows app, so mail arrives there through sync from the web or phone app.
+function syncBar() {
+  const fetch_ = async b => {
+    const G = window.GROSync;
+    if (!G || !G.status().on) return toast('Turn on sync to get mail in the Windows app.');
+    b.disabled = true; await G.syncNow(); b.disabled = false;
+    if (G.status().err) return toast(G.status().err);
+    drawMail(); toast('Mail updated from sync.');
+  };
+  return el('div', { class: 'gbar' }, el('span', { class: 'grow' }, 'Mail comes from your web or phone app.'),
+    el('button', { class: 'ghost', onclick: e => fetch_(e.currentTarget) }, 'Refresh'));
+}
 function gmailBar() {
-  if (!Gmail.supported()) return null;
+  if (!Gmail.supported()) return window.groDesktop ? syncBar() : null;
   const g = Gmail.status();
   if (!Gmail.linked()) return el('div', { class: 'gbar' }, el('span', { class: 'grow' }, 'Show your real mail here.'), el('button', { class: 'primary', onclick: () => { if (S.gmailClient) Gmail.connect(); else { SetUI.sub = 'connectors'; location.hash = '#settings'; } } }, 'Connect Gmail'));
   const live = !!Gmail.token();
