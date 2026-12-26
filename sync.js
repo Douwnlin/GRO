@@ -81,7 +81,7 @@
     const c = Object.assign({}, S); delete c.sync; delete c.wins; delete c.calMode;
     c.connectors = (S.connectors || []).map(x => Object.assign({}, x, { key: '' }));
     if (c.anna && c.anna.llm) { const llm = Object.assign({}, c.anna.llm); delete llm.key; delete llm.saved; c.anna = Object.assign({}, c.anna, { llm }); }
-    if (c.anna) { c.anna = Object.assign({}, c.anna); delete c.anna.memory; delete c.anna.chat; }   // Anna's memory and chat stay on this device
+    if (c.anna) { c.anna = Object.assign({}, c.anna); delete c.anna.memory; delete c.anna.chat; delete c.anna.actlog; }   // Anna's memory, chat and activity log stay on this device
     if (c.photoAI) { c.photoAI = Object.assign({}, c.photoAI); delete c.photoAI.key; }
     if (c.money) { c.money = Object.assign({}, c.money); delete c.money.bank; }   // the bank connector password stays on this device
     return c;
@@ -89,8 +89,10 @@
   const payload = () => stable(shared());
   const devId = () => { let v = localStorage.getItem('gro-device'); if (!v) { v = hex(crypto.getRandomValues(new Uint8Array(12))); localStorage.setItem('gro-device', v); } return v; };
   const devName = () => window.groDesktop ? 'Windows app' : /Android/.test(navigator.userAgent) ? 'Android phone' : /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone or iPad' : 'Web browser';
+  // The server's address is not secret: it is remembered on this device so it need not be typed again.
+  const keepUrl = () => { try { if (S.sync && S.sync.url) localStorage.setItem('gro-sync-url', S.sync.url); } catch (e) {} };
   // Sync stops on this device when another one removed it or moved to a new passphrase.
-  function cutOff(text) { S.sync = null; aesKey = null; hangUp(); clearInterval(tick); clearTimeout(pushT); save(); notify(); toast(text); }
+  function cutOff(text) { keepUrl(); S.sync = null; aesKey = null; hangUp(); clearInterval(tick); clearTimeout(pushT); save(); notify(); toast(text); }
   async function call(method, body, query) {
     const c = S.sync, ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
     try {
@@ -251,6 +253,7 @@
   }
 
   window.GROSync = {
+    lastUrl: () => (S.sync && S.sync.url) || localStorage.getItem('gro-sync-url') || '',
     status: () => { const c = S.sync || {}; return { on: !!c.on, url: c.url || '', at: c.at || 0, ver: c.ver || 0, busy: st.busy, err: st.err, conflict: !!st.conflict, live: st.live }; },
     onChange: f => { listeners.push(f); },
     cleanUrl,
@@ -262,7 +265,7 @@
       const r = await call('GET');
       if (r.status === 401) { S.sync = null; save(); throw new Error('That passphrase does not match the account on this server.'); }
       if (r.status !== 200 && r.status !== 404) { S.sync = null; save(); throw new Error('The server answered ' + r.status + '. Is the address right?'); }
-      S.sync.on = true; save();
+      S.sync.on = true; save(); keepUrl();
       if (r.status === 404) { await run(push); start(); notify(); return 'new'; }
       if (isEmpty()) {   // this device has nothing yet: take what the account holds
         const theirs = JSON.parse(await open(r.j.blob)), mine = payload();
@@ -272,8 +275,11 @@
     },
     async disable(wipe) {
       const c = S.sync; if (!c) return;
-      if (wipe) { try { await call('DELETE'); } catch (e) {} }
-      S.sync = null; aesKey = null; hangUp(); clearInterval(tick); clearTimeout(pushT); st.err = ''; st.conflict = null; save(); notify();
+      if (wipe) {
+        let done = false; try { done = (await call('DELETE')).status === 200; } catch (e) {}
+        if (!done) throw new Error('The server copy could not be deleted. Sync is still on.');
+      }
+      keepUrl(); S.sync = null; aesKey = null; hangUp(); clearInterval(tick); clearTimeout(pushT); st.err = ''; st.conflict = null; save(); notify();
     },
     async devices() {
       const r = await call('GET', null, '?devices=1'); if (r.status !== 200 || !Array.isArray(r.j.devices)) throw new Error('The server cannot list devices yet.');

@@ -72,11 +72,11 @@ const Hands = (() => {
   }
 
   // ---- changes: each one checks its values, and returns how to undo it ----
-  const restore = (list, item) => () => { if (!list().includes(item)) list().push(item); };
+  const restore = (list, item, at) => () => { if (!list().includes(item)) list().splice(at, 0, item); };
   const edit = (obj, patch) => { const old = {}; for (const k in patch) old[k] = obj[k]; Object.assign(obj, patch); return () => Object.assign(obj, old); };
   const pick = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
   const added = (list, item) => { list().push(item); return () => { const i = list().indexOf(item); if (i >= 0) list().splice(i, 1); }; };
-  const removed = (list, id) => { const item = by(list(), id), i = list().indexOf(item); list().splice(i, 1); return restore(list, item); };
+  const removed = (list, id) => { const item = by(list(), id), i = list().indexOf(item); list().splice(i, 1); return restore(list, item, i); };
   const tasks = () => S.tasks, notes = () => S.notes, money = () => (S.money.items = S.money.items || []);
   const mail = (id, patch) => { const m = by(S.mail, id), undo = edit(m, patch); if (m.gmail) Gmail.changed(); return () => { undo(); if (m.gmail) Gmail.changed(); }; };
   const taskFields = a => pick({ title: a.title === undefined ? undefined : need(cut(a.title, 200), 'title'), due: a.due === undefined ? undefined : ymd(a.due), time: a.time === undefined ? undefined : hm(a.time),

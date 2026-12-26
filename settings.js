@@ -345,10 +345,10 @@ function syncPanel() {
         el('p', { class: 'hint', 'data-user': '1' }, c.url),
         el('div', { class: 'srow' },
           el('button', { onclick: () => G.disable(false).then(() => say('Sync is off on this device.')) }, 'Turn off sync'),
-          el('button', { class: 'danger', onclick: () => { if (confirm('This also deletes the encrypted copy on the server, so your other devices stop syncing. Continue?')) G.disable(true).then(() => say('Sync is off and the server copy was deleted.')); } }, 'Turn off and delete server copy'))),
+          el('button', { class: 'danger', onclick: () => { if (confirm('This also deletes the encrypted copy on the server, so your other devices stop syncing. Continue?')) G.disable(true).then(() => say('Sync is off and the server copy was deleted.'), e => say(e.message)); } }, 'Turn off and delete server copy'))),
       u.msg ? el('p', { class: 'hint' }, u.msg) : null);
   }
-  const url = el('input', { type: 'url', placeholder: 'https://gro-sync.your-name.workers.dev', spellcheck: false, autocomplete: 'off', 'data-user': '1' });
+  const url = el('input', { type: 'url', placeholder: 'https://gro-sync.your-name.workers.dev', value: G.lastUrl(), spellcheck: false, autocomplete: 'off', 'data-user': '1' });
   const pw = el('input', { type: 'password', placeholder: 'Sync passphrase (12+ characters)', autocomplete: 'new-password', 'data-user': '1' });
   const pw2 = el('input', { type: 'password', placeholder: 'Repeat sync passphrase', autocomplete: 'new-password', 'data-user': '1' });
   return el('div', { class: 'sblock' },

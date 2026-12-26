@@ -20,7 +20,8 @@
   const failWrite = f => { try { raw.set(k('gro-vault-fail'), JSON.stringify(f)); } catch (e) {} };
   const hex = buf => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   async function verifyFiles() {
-    const names = location.protocol === 'file:' ? [] : Object.keys(HASHES); // the Windows app checks each update's fingerprint when it installs it integrity = { ok: true, bad: [], count: names.length };
+    const names = location.protocol === 'file:' ? [] : Object.keys(HASHES); // the Windows app checks each update's fingerprint when it installs it
+    integrity = { ok: true, bad: [], count: names.length };
     if (!names.length) { integrity.ok = null; return; }
     await Promise.all(names.map(async n => {
       try { const r = await fetch(n + '.js', { cache: 'no-cache' }); const h = hex(await crypto.subtle.digest('SHA-256', await r.arrayBuffer())); if (h !== HASHES[n]) throw 0; }
@@ -57,9 +58,22 @@
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv), additionalData: enc.encode('gro1') }, key, unb64(o.ct));
     return dec.decode(pt);
   }
+  // Saving must not fail quietly: when the device's storage is full, the oldest backups make room for the data itself.
+  let warned = 0;
+  function keep(sealed) {
+    for (;;) {
+      try { raw.set(k('gro-vault'), sealed); return; } catch (e) {
+        let copies = []; try { copies = JSON.parse(raw.get(k('gro-backups'))) || []; } catch (x) {}
+        if (!copies.length) break;
+        copies.pop();
+        try { if (copies.length) raw.set(k('gro-backups'), JSON.stringify(copies)); else raw.del(k('gro-backups')); } catch (x) { raw.del(k('gro-backups')); }
+      }
+    }
+    if (Date.now() - warned > 30000 && typeof toast === 'function') { warned = Date.now(); toast('This device is out of storage, so the last change was not saved.'); }
+  }
   function persist(now) {
     clearTimeout(timer);
-    const run = () => { const my = ++ver, text = mem; writing = writing.then(async () => { if (my !== ver || !cryptoKey || text == null) return; try { raw.set(k('gro-vault'), await seal(text)); } catch (e) {} }); return writing; };
+    const run = () => { const my = ++ver, text = mem; writing = writing.then(async () => { if (my !== ver || !cryptoKey || text == null) return; try { keep(await seal(text)); } catch (e) {} }); return writing; };
     if (now) return run();
     timer = setTimeout(run, window.groDesktop ? 30 : 200);
   }

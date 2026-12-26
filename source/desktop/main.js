@@ -1,5 +1,5 @@
 // GRO desktop app: the main window, pages dragged out into their own windows, and updates of the page files.
-const { app, BrowserWindow, ipcMain, screen, dialog, net, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog, net, shell, session } = require('electron');
 const path = require('path'), fs = require('fs');
 const AdmZip = require('adm-zip');
 
@@ -135,8 +135,27 @@ function openPage(id) {
   return true;
 }
 
+// GRO's own windows never leave GRO: web and mail links open in your normal browser. (The empty window the bank sign-in
+// opens is left alone, without GRO's bridge.)
+const outside = url => { if (/^(https:|mailto:)/i.test(url)) shell.openExternal(url); };
+const ours = wc => wc.getURL().startsWith('file:');
+app.on('web-contents-created', (e, wc) => {
+  wc.setWindowOpenHandler(({ url }) => {
+    if (url === '' || url === 'about:blank') return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { preload: undefined, contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    outside(url); return { action: 'deny' };
+  });
+  wc.on('will-navigate', (ev, url) => {
+    if (!ours(wc)) return;
+    const same = url.startsWith('file:') && new URL(url).pathname === new URL(wc.getURL()).pathname;
+    if (!same) { ev.preventDefault(); outside(url); }
+  });
+});
+
 app.whenReady().then(() => {
   markShortcuts();
+  // only what GRO uses: the microphone and camera, notifications, copying and full screen
+  const MAY = ['media', 'notifications', 'clipboard-sanitized-write', 'fullscreen'];
+  session.defaultSession.setPermissionRequestHandler((wc, what, give) => give(ours(wc) && MAY.includes(what)));
   const st = savedState('main');
   const place = st && onScreen(st) ? { x: st.x, y: st.y, width: st.width, height: st.height } : st ? { width: st.width, height: st.height } : { width: 1100, height: 800 };
   main = new BrowserWindow({ ...place, autoHideMenuBar: true, icon: ICON, webPreferences: prefs });
