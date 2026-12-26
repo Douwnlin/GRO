@@ -775,6 +775,12 @@ function annaSettings() {
         ['deepseek', 'local'].includes(a.llm.provider) ? Brain.settings(draw) : el('p', { class: 'hint' }, 'Chat works with DeepSeek or a local model. The key stays on this device and is never synced.'),
         el('h4', {}, 'Voice'),
         el('label', {}, 'Dictation language', sel([['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], a.voice.lang, { onchange: e => { a.voice.lang = e.target.value; save(); } })),
+        el('label', {}, 'English voice', sel(Speech.voices(), Speech.englishVoice(), { onchange: e => { a.voice.en = e.target.value; save(); } })),
+        (() => {
+          const shown = el('b', {}, Speech.speed().toFixed(2) + '×');
+          return el('label', {}, 'Speaking speed', el('div', { class: 'inline' }, el('input', { type: 'range', min: 0.8, max: 1.2, step: 0.05, value: Speech.speed(), class: 'grow', 'aria-label': 'Speaking speed', oninput: e => { a.voice.speed = +e.target.value; shown.textContent = Speech.speed().toFixed(2) + '×'; save(); } }), shown));
+        })(),
+        el('button', { class: 'small', onclick: () => { Speech.unlock(); Speech.say('Hello, I am Anna. You have three tasks today, and the first one starts at nine. Shall we look at it together?'); } }, 'Hear it'),
         (() => {
           const now = a.voice.volume === undefined ? 100 : Math.round(a.voice.volume * 100), shown = el('b', {}, now + ' %');
           return el('label', {}, 'Voice volume', el('div', { class: 'inline' }, el('input', { type: 'range', min: 0, max: 100, step: 5, value: now, class: 'grow', 'aria-label': 'Voice volume', oninput: e => { a.voice.volume = e.target.value / 100; shown.textContent = e.target.value + ' %'; Speech.setVolume(); save(); } }), shown));

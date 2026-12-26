@@ -2,7 +2,12 @@
 // reads Anna's replies aloud. Nothing leaves this computer. Without a running server the browser's own ways are used.
 const Speech = (() => {
   const STT = 'Systran/faster-whisper-small';
-  const VOICES = { de: ['speaches-ai/piper-de_DE-kerstin-low', 'kerstin'], en: ['speaches-ai/piper-en_GB-alba-medium', 'alba'] };
+  const KOKORO = 'speaches-ai/Kokoro-82M-v1.0-ONNX';
+  // the English voices to choose from: what is shown, and the model and voice behind it
+  const ENGLISH = { bf_emma: ['Emma (British)', KOKORO], bf_isabella: ['Isabella (British)', KOKORO], bf_alice: ['Alice (British)', KOKORO], bf_lily: ['Lily (British)', KOKORO],
+    af_heart: ['Heart (American)', KOKORO], af_bella: ['Bella (American)', KOKORO], alba: ['Alba (Scottish)', 'speaches-ai/piper-en_GB-alba-medium'] };
+  const englishVoice = () => (ENGLISH[anna().voice.en] ? anna().voice.en : 'bf_emma');
+  const speed = () => Math.max(0.8, Math.min(1.2, +anna().voice.speed || 1));
   let checked = 0, up = false, live = null, waiting = false, audio = null, playing = null, turn = 0, meter = null, wave = null, beat = 0, glow = 0, seen = 0, marks = [], own = null, gain = null;
   // only ever an address on this computer
   const base = () => {
@@ -178,12 +183,12 @@ const Speech = (() => {
     const rest = from => list.slice(from).map(x => x.text).join(' ');
     const whole = list.reduce((t, x) => t + x.text.length, 0), part = count => list.slice(0, count).reduce((t, x) => t + x.text.length, 0) / whole;
     if (!(await available())) { if (mine === turn) await ownVoice(rest(0), lang, 0); return; }
-    const [model, voice] = VOICES[lang];
+    const [model, voice] = lang === 'de' ? ['speaches-ai/piper-de_DE-kerstin-low', 'kerstin'] : [ENGLISH[englishVoice()][1], englishVoice()];
     let n = 0, when = 0, last = null;
     try {
       // each sentence is fetched while the one before is playing, so she starts sooner too
       for (; n < list.length; n++) {
-        const r = await ask('/v1/audio/speech', model, () => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, voice, input: list[n].text, response_format: 'wav' }) }));
+        const r = await ask('/v1/audio/speech', model, () => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, voice, input: list[n].text, response_format: 'wav', speed: speed() }) }));
         audio = audio || new AudioContext(); await audio.resume();
         const sound = stretch(await audio.decodeAudioData(await r.arrayBuffer()), list[n].text);
         if (mine !== turn) return;   // you started talking again, or a newer reply came
@@ -202,5 +207,6 @@ const Speech = (() => {
     }
     await last; if (mine === turn) AnnaUI.speaking = false;
   }
-  return { available, record, cancel, unlock, say, hush, level, progress, setVolume };
+  const voices = () => Object.entries(ENGLISH).map(([id, v]) => [id, v[0]]);
+  return { voices, englishVoice, speed, available, record, cancel, unlock, say, hush, level, progress, setVolume };
 })();
