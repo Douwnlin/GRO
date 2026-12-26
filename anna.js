@@ -512,13 +512,13 @@ function project(x, y, z, W, H) {
 const ROCK_TINTS = [['#5d5248', '#b3a28a'], ['#4b4a52', '#9d9ba6'], ['#6a4f3c', '#c29a74'], ['#55504a', '#d0c4ac']];
 const BELT = (() => {
   const rand = seedRand(404), bell = () => (rand() + rand() + rand()) / 3;   // thickest in the middle, thinning to both sides
-  const make = (kind, i) => ({ kind, th: rand() * Math.PI * 2, out: (bell() - 0.5) * (kind < 0 ? 1.45 : 1.15) + 0.5, lift: (bell() - 0.5) * (kind < 0 ? 60 : 44), speed: 0.011 + rand() * 0.007,
-    size: kind === 2 ? 6 + rand() * 6 : kind === 1 ? 2.2 + rand() * 2.6 : kind === 0 ? 0.6 + rand() * 1.3 : kind === -1 ? 0.5 + rand() * 0.9 : 34 + rand() * 40,
+  const make = (kind, i) => ({ kind, th: rand() * Math.PI * 2, out: (bell() - 0.5) * (kind < 0 ? 1.45 : 1.15) * (rand() < 0.3 ? 2 : 1) + 0.5,   /* some stray well off, so it has no edge */ lift: (bell() - 0.5) * (kind < 0 ? 60 : 44), speed: 0.011 + rand() * 0.007,
+    size: kind === 2 ? 6 + rand() * 6 : kind === 1 ? 2.2 + rand() * 2.6 : kind === 0 ? 0.6 + rand() * 1.3 : kind === -1 ? 0.5 + rand() * 0.9 : 110 + rand() * 130,
     shade: kind === -2 ? 0.016 + rand() * 0.018 : kind === -1 ? 0.076 + rand() * 0.104 : 0.45 + rand() * 0.45,
     tint: (rand() * 4) | 0, spin: (rand() - 0.5) * 0.7, shape: kind > 0 ? Array.from({ length: 8 }, () => 0.62 + rand() * 0.6) : null });
   const many = (n, kind) => Array.from({ length: n }, (_, i) => make(kind, i));
   // patches of haze, fine dust, gravel, stones and a few boulders
-  return [...many(150, -2), ...many(2200, -1), ...many(1900, 0), ...many(300, 1), ...many(28, 2)];
+  return [...many(300, -2), ...many(3600, -1), ...many(2400, 0), ...many(300, 1), ...many(28, 2)];
 })();
 let hazeArt = null;
 const haze = () => {
@@ -535,9 +535,9 @@ function beltRocks(time, W, H, sun) {
   // the long axis runs across a wide screen and into the depth of a tall one, as the view starts out
   const across = W >= H ? 1.15 : 1, deep = W >= H ? 1 : 1.35, c = Math.cos(0.6), s = Math.sin(0.6), o = ORBITS[5];
   return BELT.map(a => {
-    const R = inner + a.out * 180, th = a.th + time * a.speed, u = Math.cos(th) * R * across, v = Math.sin(th) * R * deep;
+    const R = inner + a.out * 800, th = a.th + time * a.speed, u = Math.cos(th) * R * across, v = Math.sin(th) * R * deep;
     const x = u * c + v * s, z = v * c - u * s, y = (x * Math.sin(o.n) + z * Math.cos(o.n)) * Math.tan(o.inc);
-    const p = project(x, y + a.lift, z, W, H);
+    const p = project(x, y + a.lift * 4, z, W, H);
     return { a, p, time, sun, grow: W >= H ? 1.38 : 1 };
   }).filter(r => r.p.x > -20 && r.p.x < W + 20 && r.p.y > -20 && r.p.y < H + 20).sort((x, y) => x.p.z - y.p.z);
 }
