@@ -195,7 +195,7 @@ function orbitPoint(d, th) {
 }
 const AGENT_DEFAULTS = { tasks: { priority: 1, color: '#4a90e2' }, calendar: { priority: 2, color: '#e2a04a' }, mail: { priority: 3, color: '#e24a6f' },
   notes: { priority: 4, color: '#8ae24a' }, money: { priority: 4, color: '#4ae2b5' }, mediator: { priority: 5, color: '#a04ae2' } };
-const Galaxy = { vel: [0, 0], sunTex: null, clock: [0, 0.4, 2.8, 5.0, 1.5, 3.7], yaw: 0.6, pitch: 0.55, roll: -0.2, zoom: 0.84, planets: {}, tex: {}, art: null, sky: null, raf: 0, drag: null, hits: [], gt: 0, last: 0, hover: '', focus: '' };
+const Galaxy = { vel: [0, 0], sunTex: null, clock: [0, 0.4, 2.8, 5.0, 1.5, 3.7], yaw: 0.6, pitch: 0.55, roll: -0.2, zoom: 0.66, planets: {}, tex: {}, art: null, sky: null, raf: 0, drag: null, hits: [], gt: 0, last: 0, hover: '', focus: '' };
 
 function seedRand(seed) { let s = (seed % 2147483646) + 1; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 const hashOf = t => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7);
@@ -456,7 +456,7 @@ function project(x, y, z, W, H) {
   return { x: (Galaxy.cx || W / 2) + sx * cr - sy2 * sr, y: H / 2 + sx * sr + sy2 * cr, k, z: z2, v: [x1, y1, z2] };
 }
 
-// ---- the asteroid belt: outside the outermost orbit, on the same ellipse and tilt, so it keeps clear of every planet ----
+// ---- the asteroid belt: an ellipse round the sun, wholly outside the outermost orbit and in its tilt, so it keeps clear of every planet ----
 const ROCK_TINTS = [['#5d5248', '#b3a28a'], ['#4b4a52', '#9d9ba6'], ['#6a4f3c', '#c29a74'], ['#55504a', '#d0c4ac']];
 const BELT = (() => {
   const rand = seedRand(404);
@@ -469,11 +469,14 @@ const BELT = (() => {
 })();
 function beltRocks(time, W, H, sun) {
   // the gap covers the largest planet, its moon and rings; on small screens bodies are drawn relatively larger, so it grows
-  const fit = Math.max(0.28, Math.min(1.6, Math.min(W / 1300, H / 740))), outer = RINGS[5];
-  const gap = 80 * Math.max(0.55, fit * 1.05) / fit + 20;
+  const fit = Math.max(0.28, Math.min(1.6, Math.min(W / 1300, H / 740)));
+  const inner = RINGS[5] + 80 * Math.max(0.55, fit * 1.05) / fit + 20;   // the short half-axis, and never less than this
+  // the long axis runs across a wide screen and into the depth of a tall one, as the view starts out
+  const across = W >= H ? 1.2 : 1, deep = W >= H ? 1 : 1.35, c = Math.cos(0.6), s = Math.sin(0.6), o = ORBITS[5];
   return BELT.map(a => {
-    const s = (outer + gap + a.out * 120) / outer, q = ringPoint(5, a.th + time * a.speed);
-    const p = project(q[0] * s, q[1] * s + a.lift, q[2] * s, W, H);
+    const R = inner + a.out * 90, th = a.th + time * a.speed, u = Math.cos(th) * R * across, v = Math.sin(th) * R * deep;
+    const x = u * c + v * s, z = v * c - u * s, y = (x * Math.sin(o.n) + z * Math.cos(o.n)) * Math.tan(o.inc);
+    const p = project(x, y + a.lift, z, W, H);
     return { a, p, time, sun };
   }).filter(r => r.p.x > -20 && r.p.x < W + 20 && r.p.y > -20 && r.p.y < H + 20).sort((x, y) => x.p.z - y.p.z);
 }
@@ -634,7 +637,7 @@ function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
         Galaxy.clock[n] = pl.angle - 2 * ORBITS[n].e * Math.sin(pl.angle) - mates.indexOf(g) / mates.length * Math.PI * 2;
         save(); onMoved(d.id); } else onSelect(d.id); }
     else if (!d.moved && d.id === 'sun') onSun(); else if (!d.moved && !d.id) onBlank(); };
-  cv.ondblclick = e => { if (!hit(pos(e))) Object.assign(Galaxy, { yaw: 0.6, pitch: 0.55, zoom: 0.84, vel: [0, 0] }); };
+  cv.ondblclick = e => { if (!hit(pos(e))) Object.assign(Galaxy, { yaw: 0.6, pitch: 0.55, zoom: 0.66, vel: [0, 0] }); };
   cv.onwheel = e => { e.preventDefault(); Galaxy.zoom = Math.max(0.45, Math.min(2.6, Galaxy.zoom * Math.exp(-e.deltaY * 0.0012))); };
   cv.onkeydown = e => { const k = { ArrowLeft: () => Galaxy.yaw -= 0.1, ArrowRight: () => Galaxy.yaw += 0.1, ArrowUp: () => Galaxy.pitch = Galaxy.pitch - 0.1, ArrowDown: () => Galaxy.pitch = Galaxy.pitch + 0.1,
     '+': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '=': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '-': () => Galaxy.zoom = Math.max(0.45, Galaxy.zoom / 1.1) }[e.key]; if (k) { e.preventDefault(); k(); } };
