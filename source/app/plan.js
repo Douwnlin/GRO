@@ -10,8 +10,39 @@ const Plan = (() => {
   const minutes = t => Math.max(15, Math.ceil(t.hours / t.people * 4) * 15);
   const hhm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 
+  // the length of a work day for plans: preset in Anna's settings, or what the person said for this job
+  const workDay = v => Math.max(1, Math.min(16, num(v) || num(Brain.options().workHours) || 7));
+
+  // A finish date written in a message or email: "by 15th of January", "deadline 15.01.", "bis zum 15. Januar".
+  const MONTHS = [/^jan/, /^(feb)/, /^(mar|mär|mae)/, /^apr/, /^(may|mai)$/, /^(jun|june|juni)/, /^(jul)/, /^aug/, /^sep/, /^(oct|okt)/, /^nov/, /^(dec|dez)/];
+  const CUE = /\b(?:by|before|until|till|deadline|due|finish(?:ed)?|complete[d]?|done|no later than|ready|bis(?: zum| spätestens)?|spätestens|fertig)\b/gi;
+  function findDeadline(source) {
+    const s = String(source || ''), now = today();
+    const at = (y, m, d) => {
+      let year = y ? (y < 100 ? 2000 + y : y) : +now.slice(0, 4);
+      const make = () => { const x = new Date(year, m, d); return x.getMonth() === m && x.getDate() === d ? Parse.ymd(x) : ''; };
+      let out = make(); if (out && !y && out < now) { year++; out = make(); }
+      return out >= now ? out : '';
+    };
+    const month = w => MONTHS.findIndex(r => r.test(w.toLowerCase()));
+    let cue; CUE.lastIndex = 0;
+    while ((cue = CUE.exec(s))) {
+      const near = s.slice(cue.index, cue.index + 70);
+      const found = [];
+      let m = /\b(\d{4})-(\d\d)-(\d\d)\b/.exec(near); if (m) found.push([m.index, at(+m[1], m[2] - 1, +m[3])]);
+      m = /\b(\d{1,2})\.(\d{1,2})\.(\d{4}|\d\d)?/.exec(near); if (m) found.push([m.index, at(+m[3] || 0, m[2] - 1, +m[1])]);
+      for (const r of [/\b(\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:of\s+)?([A-Za-zä]{3,9})\b,?\s*(\d{4})?/g, /\b([A-Za-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?\b,?\s*(\d{4})?/g]) {
+        let x; while ((x = r.exec(near))) { const dayFirst = /\d/.test(x[1]), mo = month(dayFirst ? x[2] : x[1]); if (mo >= 0) { found.push([x.index, at(+x[3] || 0, mo, +(dayFirst ? x[1] : x[2]))]); break; } }
+      }
+      const hit = found.filter(f => f[1]).sort((x, y) => x[0] - y[0])[0];
+      if (hit) return hit[1];
+    }
+    return '';
+  }
+
   // Turns what the model asked for into a draft, or says what is missing so it asks instead of guessing.
-  function draft(a) {
+  // "said" is what the person wrote and "mails" the emails read for this job, newest first.
+  function draft(a, said = [], mails = []) {
     const list = Array.isArray(a.tasks) ? a.tasks.slice(0, 25) : [];
     const project = text(a.project, 40);
     if (!project || !list.length) return { error: 'A plan needs a project name and at least one task.' };
@@ -19,36 +50,38 @@ const Plan = (() => {
     const bad = tasks.filter(t => !t.title || !(t.hours > 0 && t.hours <= 2000) || !(t.people >= 1 && t.people <= 50));
     if (bad.length) return { error: 'Hours and people are missing for: ' + bad.map(t => t.title || '?').join(', ') + '. Ask the person for the sizes, work rates or team size. Do not guess.' };
     if (typeof a.weekends !== 'boolean') return { error: 'Ask the person whether work may be planned on weekends, then call again with weekends true or false. Do not decide it for them.' };
-    const plan = { id: uid(), weekends: a.weekends, project, summary: text(a.summary, 400), start: day(a.start), questions: (Array.isArray(a.questions) ? a.questions : []).map(q => text(q, 200)).filter(Boolean).slice(0, 5), tasks, state: 'wait' };
+    const finishBy = said.map(findDeadline).find(Boolean) || (day(a.finishBy) >= today() ? a.finishBy : '') || mails.map(findDeadline).find(Boolean) || '';
+    const plan = { id: uid(), weekends: a.weekends, hoursPerDay: workDay(a.hoursPerDay), finishBy, project, summary: text(a.summary, 400), start: day(a.start), questions: (Array.isArray(a.questions) ? a.questions : []).map(q => text(q, 200)).filter(Boolean).slice(0, 5), tasks, state: 'wait' };
     schedule(plan);
     return { plan };
   }
 
-  // Calendar slots: working hours from the calendar settings, weekends only if the person wants them, around what is already timed, in the order given.
-  // Work longer than a day is split into parts.
+  // Calendar slots: each day is filled up to the work day's length, starting when the calendar day starts, around what is
+  // already timed, in the order given, weekends only if the person wants them. So a short job and the start of the next share a day.
   function schedule(plan) {
-    const open = S.dayStart || 540, close = Math.max(open + 60, S.dayEnd || 1080), length = close - open;
+    const cap = Math.round(workDay(plan.hoursPerDay) * 60), open = S.dayStart || 540, close = Math.min(1440, Math.max(S.dayEnd || 1080, open + cap));
     const busy = {}, on = d => busy[d] || (busy[d] = [...timedFor(d).filter(x => !x.done)].map(x => [x.start, x.end]));
+    const used = {};
     let d = plan.start && plan.start >= today() ? plan.start : addDay(today(), 1), at = open;
     plan.parts = [];
     for (const t of plan.tasks) {
-      let left = minutes(t); const n = t.due ? 1 : Math.ceil(left / length);
-      if (t.due) { plan.parts.push({ of: t.id, due: t.due, time: t.time, mins: Math.min(left, 1440) }); if (t.time) on(t.due).push([toMin(t.time), toMin(t.time) + left]); continue; }
-      for (let k = 1; k <= n; k++) {
-        const size = Math.min(left, length);
-        for (let tries = 0; tries < 400; tries++) {
-          if (plan.weekends || !weekend(d)) {
-            const clash = on(d).filter(([s, e]) => s < at + size && e > at).sort((x, y) => y[1] - x[1])[0];
-            if (!clash && at + size <= close) break;
-            if (clash && clash[1] + size <= close) { at = clash[1]; continue; }
-          }
-          d = addDay(d, 1); at = open;
-        }
-        plan.parts.push({ of: t.id, due: d, time: hhm(at), mins: size, part: n > 1 ? `${k}/${n}` : '' });
-        on(d).push([at, at + size]); at += size; left -= size;
+      let left = minutes(t);
+      if (t.due) { plan.parts.push({ of: t.id, due: t.due, time: t.time, mins: Math.min(left, 1440) }); used[t.due] = (used[t.due] || 0) + left; if (t.time) on(t.due).push([toMin(t.time), toMin(t.time) + left]); continue; }
+      const mine = [];
+      for (let tries = 0; left > 0 && tries < 2000; tries++) {
+        const room = cap - (used[d] || 0);
+        if ((!plan.weekends && weekend(d)) || room < 15 || at >= close) { d = addDay(d, 1); at = open; continue; }
+        const times = on(d).slice().sort((x, y) => x[0] - y[0]);
+        times.forEach(([s, e]) => { if (s <= at && e > at) at = e; });
+        const next = times.find(([s]) => s > at), size = Math.min(left, room, (next ? Math.min(next[0], close) : close) - at);
+        if (size < Math.min(30, left, room)) { at = next ? next[1] : close; continue; }   // too small a gap to start in
+        mine.push({ of: t.id, due: d, time: hhm(at), mins: size });
+        on(d).push([at, at + size]); used[d] = (used[d] || 0) + size; at += size; left -= size;
       }
+      mine.forEach((p, k) => { p.part = mine.length > 1 ? `${k + 1}/${mine.length}` : ''; plan.parts.push(p); });
     }
   }
+  const lastDay = plan => plan.parts.reduce((m, p) => (p.due > m ? p.due : m), '');
 
   function create(plan) {
     if (Brain.options().off) return toast('Anna is switched off.');
@@ -86,6 +119,9 @@ const Plan = (() => {
           el('div', { class: 'aplan-line' }, el('label', {}, 'Hours', input(t, 'hours', { type: 'number', step: '0.5', min: 0.25 })), el('label', {}, 'People', input(t, 'people', { type: 'number', min: 1 })), el('label', {}, 'Date', input(t, 'due', { type: 'date' })), el('label', {}, 'Time', input(t, 'time', { type: 'time' })))]
           : el('b', { 'data-user': '' }, t.title),
         el('small', { 'data-user': '' }, [when(t), t.basis].filter(Boolean).join(' · ')))),
+      wait ? el('div', { class: 'aplan-line' }, el('label', {}, 'Hours a day', el('input', { type: 'number', step: '0.5', min: 1, max: 16, value: plan.hoursPerDay || workDay(), onchange: e => { plan.hoursPerDay = workDay(e.target.value); redo(); } })),
+        el('label', {}, 'Finish by', el('input', { type: 'date', value: plan.finishBy || '', onchange: e => { plan.finishBy = day(e.target.value); redo(); } }))) : null,
+      plan.finishBy && lastDay(plan) > plan.finishBy ? el('p', { class: 'hint err' }, 'This runs past the finish date. Add hours, people or weekends.') : null,
       wait ? el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: plan.weekends, onchange: e => { plan.weekends = e.target.checked; redo(); } }), 'Include weekends') : null,
       plan.questions.length ? el('div', { class: 'aplan-q' }, el('small', {}, 'Still unclear'), plan.questions.map(q => el('p', { 'data-user': '' }, q))) : null,
       el('div', { class: 'act' },
@@ -95,11 +131,12 @@ const Plan = (() => {
   }
 
   const TOOL = { type: 'function', function: { name: 'propose_plan', description: 'Show the person a draft project plan that they edit and confirm. Use it to turn a job (from an email or message) into tasks. Only when every size, work rate and team size is known from them, the email or memory; otherwise ask first.', parameters: { type: 'object', properties: {
-    project: { type: 'string' }, summary: { type: 'string', description: 'client, place, deadline' }, start: { type: 'string', description: 'first possible day YYYY-MM-DD' },
+    project: { type: 'string' }, summary: { type: 'string', description: 'client, place, deadline' },
+    finishBy: { type: 'string', description: 'the date the job must be finished YYYY-MM-DD, taken from the email or the person' }, hoursPerDay: { type: 'number', description: 'only if the person gave a work day length for this job; otherwise the preset is used' }, start: { type: 'string', description: 'first possible day YYYY-MM-DD' },
     weekends: { type: 'boolean', description: 'may work be planned on Saturday and Sunday; only as the person said, otherwise ask first' },
     tasks: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, hours: { type: 'number', description: 'total work hours for this task' }, people: { type: 'integer' }, due: { type: 'string', description: 'only if a fixed day was given' }, time: { type: 'string' }, notes: { type: 'string' }, basis: { type: 'string', description: 'how the hours were worked out, e.g. 80 m2 / 10 m2 per hour' } }, required: ['title', 'hours', 'people'] } },
     questions: { type: 'array', items: { type: 'string' }, description: 'things still unclear that do not change the hours' } }, required: ['project', 'tasks', 'weekends'] } } };
-  return { draft, schedule, create, undo, card, TOOL };
+  return { findDeadline, draft, schedule, create, undo, card, TOOL };
 })();
 
 // ---- "Hey Anna": off unless switched on. It listens only while GRO is open and on screen. ----
