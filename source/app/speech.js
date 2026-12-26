@@ -5,7 +5,8 @@ const Speech = (() => {
   const KOKORO = 'speaches-ai/Kokoro-82M-v1.0-ONNX';
   // the English voices to choose from: what is shown, and the model and voice behind it
   const ENGLISH = { bf_emma: ['Emma (British)', KOKORO], bf_isabella: ['Isabella (British)', KOKORO], bf_alice: ['Alice (British)', KOKORO], bf_lily: ['Lily (British)', KOKORO],
-    af_heart: ['Heart (American)', KOKORO], af_bella: ['Bella (American)', KOKORO], alba: ['Alba (Scottish)', 'speaches-ai/piper-en_GB-alba-medium'] };
+    af_heart: ['Heart (American)', KOKORO], af_bella: ['Bella (American)', KOKORO], alba: ['Alba (Scottish)', 'speaches-ai/piper-en_GB-alba-medium'],
+    chatterbox: ['Alba with emotion (Chatterbox)', ''] };
   const englishVoice = () => (ENGLISH[anna().voice.en] ? anna().voice.en : 'alba');
   const speed = () => Math.max(0.8, Math.min(1.2, +anna().voice.speed || 1));
   let checked = 0, up = false, live = null, waiting = false, audio = null, playing = null, turn = 0, meter = null, wave = null, beat = 0, glow = 0, seen = 0, marks = [], own = null, gain = null;
@@ -177,18 +178,47 @@ const Speech = (() => {
     if (audio) for (const m of marks) if (audio.currentTime >= m.at) p = m.from + (m.to - m.from) * Math.min(1, (audio.currentTime - m.at) / m.length);
     return p;
   }
+  // ---- Chatterbox: a second server on this computer that copies a voice and speaks it with feeling ----
+  const CBX = 'http://localhost:8004', SAMPLE = 'gro-alba.wav';
+  const emotion = () => Math.max(0.3, Math.min(1, +anna().voice.emotion || 0.6));
+  async function chatterbox() {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+    try { return (await fetch(CBX + '/api/model-info', { signal: stop.signal })).ok; } catch (e) { return false; } finally { clearTimeout(timer); }
+  }
+  // the voice it copies is a few sentences spoken by Alba, made once on this computer and handed over
+  async function giveSample() {
+    if (!(await available())) throw new Error('Speaches is needed once, to record the Alba sample');
+    const model = ENGLISH.alba[1], text = 'Hello there. It is lovely to talk with you today. I have looked through your plans, and I think we can get everything done. Shall we start with the first one, and see how far we get before lunch?';
+    const r = await ask('/v1/audio/speech', model, () => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, voice: 'alba', input: text, response_format: 'wav' }) }));
+    const form = new FormData(); form.append('files', await r.blob(), SAMPLE);
+    const sent = await fetch(CBX + '/upload_reference', { method: 'POST', body: form });
+    if (!sent.ok) throw new Error('sample ' + sent.status);
+  }
+  async function expressive(text) {
+    const make = () => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: SAMPLE, output_format: 'wav', exaggeration: emotion(), cfg_weight: 0.4, speed_factor: speed() }) });
+    let r = await fetch(CBX + '/tts', make());
+    if (r.status === 404) { await giveSample(); r = await fetch(CBX + '/tts', make()); }
+    if (!r.ok) throw new Error('answer ' + r.status);
+    return r;
+  }
   async function say(reply) {
     const list = pieces(reply); if (!list.length) return;
     hush(); marks = []; own = null; const mine = turn, lang = german(list.map(x => x.text).join(' ')) ? 'de' : 'en';
     const rest = from => list.slice(from).map(x => x.text).join(' ');
     const whole = list.reduce((t, x) => t + x.text.length, 0), part = count => list.slice(0, count).reduce((t, x) => t + x.text.length, 0) / whole;
-    if (!(await available())) { if (mine === turn) await ownVoice(rest(0), lang, 0); return; }
-    const [model, voice] = lang === 'de' ? ['speaches-ai/piper-de_DE-kerstin-low', 'kerstin'] : [ENGLISH[englishVoice()][1], englishVoice()];
+    const chosen = englishVoice();
+    let feeling = lang === 'en' && chosen === 'chatterbox' && (await chatterbox());
+    if (lang === 'en' && chosen === 'chatterbox' && !feeling) toast('Chatterbox is not running, so Alba speaks without it.');
+    if (!feeling && !(await available())) { if (mine === turn) await ownVoice(rest(0), lang, 0); return; }
+    const [model, voice] = lang === 'de' ? ['speaches-ai/piper-de_DE-kerstin-low', 'kerstin'] : chosen === 'chatterbox' ? [ENGLISH.alba[1], 'alba'] : [ENGLISH[chosen][1], chosen];
+    const usual = text => ask('/v1/audio/speech', model, () => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, voice, input: text, response_format: 'wav', speed: speed() }) }));
     let n = 0, when = 0, last = null;
     try {
       // each sentence is fetched while the one before is playing, so she starts sooner too
       for (; n < list.length; n++) {
-        const r = await ask('/v1/audio/speech', model, () => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, voice, input: list[n].text, response_format: 'wav', speed: speed() }) }));
+        let r = null;
+        if (feeling) { try { r = await expressive(list[n].text); } catch (e) { feeling = false; toast('Chatterbox could not speak, so Alba speaks without it.'); } }
+        r = r || await usual(list[n].text);
         audio = audio || new AudioContext(); await audio.resume();
         const sound = stretch(await audio.decodeAudioData(await r.arrayBuffer()), list[n].text);
         if (mine !== turn) return;   // you started talking again, or a newer reply came
@@ -208,5 +238,5 @@ const Speech = (() => {
     await last; if (mine === turn) AnnaUI.speaking = false;
   }
   const voices = () => Object.entries(ENGLISH).map(([id, v]) => [id, v[0]]);
-  return { voices, englishVoice, speed, available, record, cancel, unlock, say, hush, level, progress, setVolume };
+  return { voices, englishVoice, speed, emotion, available, record, cancel, unlock, say, hush, level, progress, setVolume };
 })();
