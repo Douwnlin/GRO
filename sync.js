@@ -160,6 +160,8 @@
     for (let round = 0; round < 4; round++) {
       const c = cfg(); if (!c || st.conflict) return;
       const r = await fetchRemote();
+      // A copy this device had synced with is gone: another device deleted it on purpose, so it is not put back.
+      if (r.status === 404 && c.ver && r.j.error === 'empty') { cutOff('The server copy was deleted. Sync is off on this device.'); return; }
       if (r.status === 404) { c.ver = 0; c.base = ''; }
       else if (r.j.ver < c.ver) { c.base = ''; c.ver = 0; continue; }   // the server holds an older copy: combine, delete nothing
       else if (r.j.ver !== c.ver && r.j.blob !== undefined) {
@@ -264,6 +266,7 @@
       S.sync = { on: false, url: u, id: d.id, tok: d.tok, key: d.key, ver: 0, base: '', at: 0 };
       const r = await call('GET');
       if (r.status === 401) { S.sync = null; save(); throw new Error('That passphrase does not match the account on this server.'); }
+      if (r.status === 403 && r.j.error === 'closed') { S.sync = null; save(); throw new Error('This server takes no new accounts. Check the passphrase for a typo.'); }
       if (r.status !== 200 && r.status !== 404) { S.sync = null; save(); throw new Error('The server answered ' + r.status + '. Is the address right?'); }
       S.sync.on = true; save(); keepUrl();
       if (r.status === 404) { await run(push); start(); notify(); return 'new'; }
@@ -292,8 +295,8 @@
       if (d.id === old.id) throw new Error('Choose a passphrase you have not used before.');
       await syncNow(); if (st.err) throw new Error(st.err);
       S.sync = Object.assign({}, old, { id: d.id, tok: d.tok }); let free; try { free = await call('GET'); } finally { S.sync = old; }
-      if (free.status !== 404) throw new Error('Choose a passphrase you have not used before.');
-      const r = await call('DELETE', null, '?retire=1'); if (r.status !== 200 || !r.j.retired) throw new Error('The server answered ' + r.status + '.');
+      if (free.status !== 404 && !(free.status === 403 && free.j.error === 'closed')) throw new Error('Choose a passphrase you have not used before.');
+      const r = await call('DELETE', null, '?retire=1&next=' + d.id); if (r.status !== 200 || !r.j.retired) throw new Error('The server answered ' + r.status + '.');
       S.sync = null; aesKey = null; hangUp(); clearInterval(tick); clearTimeout(pushT); save();
       await this.enable(url, pass);
     },

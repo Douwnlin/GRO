@@ -41,7 +41,12 @@ the lock passphrase, window layout.
 ## Limits
 
 One account per passphrase, up to 8 MB of data. The server checks a hash of a sign-in token, so only someone who knows the
-passphrase can read or replace the copy. There is no rate limit built in: use a long passphrase.
+passphrase can read or replace the copy. Use a long passphrase.
+
+The first account claims the server: after that it takes no new accounts, so strangers cannot use it. Changing your
+passphrase with "lost device" still works. To add another account (a second user, or a new passphrase after deleting the
+server copy), add the secret `ALLOW_NEW` with the value `yes` (Cloudflare: the `gro-sync` Worker, Settings, Variables and
+Secrets; Docker: an environment variable), turn sync on in GRO, then remove it again.
 
 ## Food photos (Cloudflare only)
 

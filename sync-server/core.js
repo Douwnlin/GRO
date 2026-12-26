@@ -26,9 +26,18 @@ export async function liveAuth(protocols, store) {
   return !!rec && same(await sha256(token), rec.tok);
 }
 
+// Who may open a new account. The first account claims the server; after that it takes no strangers. list: { get(), put(ids) }.
+// open() is true while the owner has set ALLOW_NEW=yes, to add an account.
+export function gatekeeper(list, open) {
+  return {
+    may: async id => open() || (await list.get()).length === 0 || (await list.get()).includes(id),
+    keep: async id => { const ids = await list.get(); if (!ids.includes(id) && ids.length < 50) await list.put(ids.concat(id)); }
+  };
+}
+
 // store: { get() -> {tok, ver, blob, at} | null, put(rec), del() }, one store per sync id.
 // Callers run one request at a time per id (see worker.js / node-server.js), so a version check and its write stay together.
-export async function handle(request, store) {
+export async function handle(request, store, gate) {
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
@@ -37,6 +46,8 @@ export async function handle(request, store) {
   const rec = await store.get();
   const tok = await sha256(auth);
   if (rec && !same(tok, rec.tok)) return json({ error: 'unauthorized' }, 401);
+  const id = route(url.pathname);
+  if (rec && gate) await gate.keep(id);   // accounts that exist are always let in
   // meta: the devices seen, and whether this account was closed because a device was lost.
   const meta = (await store.meta.get()) || { devices: {} };
   if (meta.retired) return same(tok, meta.tok) ? json({ error: 'retired' }, 410) : json({ error: 'unauthorized' }, 401);
@@ -52,11 +63,14 @@ export async function handle(request, store) {
     d.removed = true; await store.meta.put(meta); return json({ ok: true, ver: rec.ver });
   }
   if (request.method === 'DELETE' && url.searchParams.has('retire')) {
+    if (!rec) return json({ error: 'empty' }, 404);
+    const next = url.searchParams.get('next') || '';   // the account that takes over after a lost device
+    if (gate && /^[0-9a-f]{32}$/.test(next)) await gate.keep(next);
     await store.del(); await store.meta.put({ devices: {}, retired: true, tok }); return json({ ok: true, retired: true });
   }
 
   if (request.method === 'GET') {
-    if (!rec) return json({ error: 'empty' }, 404);
+    if (!rec) return gate && !(await gate.may(id)) ? json({ error: 'closed' }, 403) : json({ error: 'empty' }, 404);
     if (url.searchParams.get('since') === String(rec.ver)) return json({ ver: rec.ver, same: true });
     return json({ ver: rec.ver, blob: rec.blob, at: rec.at });
   }
@@ -66,8 +80,10 @@ export async function handle(request, store) {
     if (!b || typeof b.blob !== 'string' || !Number.isInteger(b.ifVer) || b.blob.length > MAX) return json({ error: 'bad request' }, 400);
     const cur = rec ? rec.ver : 0;
     if (b.ifVer !== cur) return json({ error: 'conflict', ver: cur }, 409);
+    if (!rec && gate && !(await gate.may(id))) return json({ error: 'closed' }, 403);
     const next = { tok, ver: cur + 1, blob: b.blob, at: Date.now() };
     await store.put(next);
+    if (!rec && gate) await gate.keep(id);
     return json({ ver: next.ver, at: next.at });
   }
   if (request.method === 'DELETE') {

@@ -1,5 +1,5 @@
 // Cloudflare Worker: one Durable Object (with its own small SQLite database) per sync id.
-import { handle, liveAuth, limiter, route, hello, notFound, cors, reply } from './core.js';
+import { handle, gatekeeper, liveAuth, limiter, route, hello, notFound, cors, reply } from './core.js';
 import { vision, PER_DAY } from './vision.js';
 import { bank } from './bank.js';
 
@@ -32,6 +32,20 @@ export class SyncBox {
   }
   // One request at a time, so two devices cannot both pass the same version check.
   one(fn) { const run = this.queue.then(fn, fn); this.queue = run.catch(() => {}); return run; }
+  // The list of accounts lives in one shared box; each account asks it, and remembers once it is on it.
+  gate() {
+    const box = this.env.BOX.get(this.env.BOX.idFromName('accounts'));
+    const ask = async (what, id) => { const r = await box.fetch('https://box/gate?' + what + '=' + id); return r.status === 204; };
+    return {
+      may: id => ask('may', id),
+      keep: async id => { const k = 'listed-' + id; if (!(await this.ctx.storage.get(k)) && await ask('keep', id)) await this.ctx.storage.put(k, true); }
+    };
+  }
+  async answerGate(url) {
+    const st = this.ctx.storage, g = gatekeeper({ get: async () => (await st.get('ids')) || [], put: ids => st.put('ids', ids) }, () => this.env.ALLOW_NEW === 'yes');
+    if (url.searchParams.has('keep')) { await g.keep(url.searchParams.get('keep')); return new Response(null, { status: 204 }); }
+    return new Response(null, { status: (await g.may(url.searchParams.get('may'))) ? 204 : 403 });
+  }
   // Counts photos per day, in one shared box.
   async spend() {
     const day = new Date().toISOString().slice(0, 10), used = (await this.ctx.storage.get('ai')) || {};
@@ -44,6 +58,7 @@ export class SyncBox {
     const path = new URL(request.url).pathname;
     if (path === '/spend') return new Response(null, { status: (await this.one(() => this.spend())) ? 204 : 429 });
     if (!this.allow()) return reply({ error: 'slow down' }, 429);
+    if (path === '/gate') return this.one(() => this.answerGate(new URL(request.url)));
     if (path === '/bank' || path.startsWith('/bank/')) return this.one(() => bank(request, this.ctx.storage, this.env));
     if (path.endsWith('/vision')) {
       const budget = this.env.BOX.get(this.env.BOX.idFromName('ai-budget'));
@@ -56,7 +71,7 @@ export class SyncBox {
       this.ctx.acceptWebSocket(pair[1]);
       return new Response(null, { status: 101, webSocket: pair[0], headers: { 'sec-websocket-protocol': 'gro' } });
     }
-    const res = await this.one(() => handle(request, this.store()));
+    const res = await this.one(() => handle(request, this.store(), this.gate()));
     if (res.ok && (request.method === 'PUT' || request.method === 'DELETE')) {
       const { ver = 0 } = await res.clone().json();
       for (const ws of this.ctx.getWebSockets()) { try { ws.send(JSON.stringify({ ver })); } catch (e) {} }

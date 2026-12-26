@@ -3,7 +3,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { handle, liveAuth, limiter, route, hello, notFound, cors, reply } from './core.js';
+import { handle, gatekeeper, liveAuth, limiter, route, hello, notFound, cors, reply } from './core.js';
 
 const PORT = +process.env.PORT || 8787, DIR = process.env.DATA_DIR || './data', LIMIT = 9 * 1024 * 1024;
 await fs.mkdir(DIR, { recursive: true });
@@ -19,6 +19,8 @@ const storeFor = id => {
     del: async () => { await fs.rm(file, { force: true }); await fs.rm(side, { force: true }); }
   };
 };
+const ACCOUNTS = path.join(DIR, 'accounts.json');
+const gate = gatekeeper({ get: async () => { try { return JSON.parse(await fs.readFile(ACCOUNTS, 'utf8')); } catch (e) { return []; } }, put: ids => fs.writeFile(ACCOUNTS, JSON.stringify(ids)) }, () => process.env.ALLOW_NEW === 'yes');
 const body = req => new Promise((ok, no) => { const a = []; let n = 0; req.on('data', c => { n += c.length; if (n > LIMIT) { no(new Error('large')); req.destroy(); } else a.push(c); }); req.on('end', () => ok(Buffer.concat(a))); req.on('error', no); });
 const brakes = new Map();
 const allow = id => { if (!brakes.has(id)) { if (brakes.size > 1000) brakes.clear(); brakes.set(id, limiter()); } return brakes.get(id)(); };
@@ -40,7 +42,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.endsWith('/vision')) return send(res, reply({ error: 'no ai' }, 501));
     const buf = ['GET', 'HEAD'].includes(req.method) ? null : await body(req);
     const r = new Request('http://x' + req.url, { method: req.method, headers: req.headers, body: buf && buf.length ? buf : undefined });
-    const out = await lock(id, () => handle(r, storeFor(id)));
+    const out = await lock(id, () => handle(r, storeFor(id), gate));
     if (out.ok && (req.method === 'PUT' || req.method === 'DELETE')) announce(id, (await out.clone().json()).ver || 0);
     await send(res, out);
   } catch (e) { res.writeHead(400, cors); res.end('{"error":"bad request"}'); }
