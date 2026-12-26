@@ -477,7 +477,7 @@ const BELT = (() => {
   const rand = seedRand(404), bell = () => (rand() + rand() + rand()) / 3;   // thickest in the middle, thinning to both sides
   const make = (kind, i) => ({ kind, th: rand() * Math.PI * 2, out: (bell() - 0.5) * (kind < 0 ? 1.45 : 1.15) + 0.5, lift: (bell() - 0.5) * (kind < 0 ? 60 : 44), speed: 0.011 + rand() * 0.007,
     size: kind === 2 ? 6 + rand() * 6 : kind === 1 ? 2.2 + rand() * 2.6 : kind === 0 ? 0.6 + rand() * 1.3 : kind === -1 ? 0.5 + rand() * 0.9 : 34 + rand() * 40,
-    shade: kind === -2 ? 0.04 + rand() * 0.045 : kind === -1 ? 0.19 + rand() * 0.26 : 0.45 + rand() * 0.45,
+    shade: kind === -2 ? 0.016 + rand() * 0.018 : kind === -1 ? 0.076 + rand() * 0.104 : 0.45 + rand() * 0.45,
     tint: (rand() * 4) | 0, spin: (rand() - 0.5) * 0.7, shape: kind > 0 ? Array.from({ length: 8 }, () => 0.62 + rand() * 0.6) : null });
   const many = (n, kind) => Array.from({ length: n }, (_, i) => make(kind, i));
   // patches of haze, fine dust, gravel, stones and a few boulders
@@ -576,8 +576,11 @@ function startGalaxy(cv, getW, tip) {
         const k = sun.k * (1 + 0.012 * Math.sin(time * 1.1)), R = 54 * k * (W >= H ? 1.38 : 1);   // wide screens: bodies a little larger, as the view is further out
         ctx.globalCompositeOperation = 'lighter';
         [[2.4, 'rgba(255,150,60,.28)'], [6.5, 'rgba(190,85,55,.11)']].forEach(([m, col]) => { const gr = ctx.createRadialGradient(sun.x, sun.y, R * 0.9, sun.x, sun.y, R * m); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,100,40,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sun.x, sun.y, R * m, 0, 7); ctx.fill(); });
+        const voice = Speech.level(), halo = (m, a) => { const gr = ctx.createRadialGradient(sun.x, sun.y, R * 0.8, sun.x, sun.y, R * m); gr.addColorStop(0, `rgba(255,196,110,${a})`); gr.addColorStop(1, 'rgba(255,120,40,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sun.x, sun.y, R * m, 0, 7); ctx.fill(); };
+        if (voice) halo(2 + voice * 2.6, voice * 0.75);   // Anna's voice: the louder, the brighter and wider
         ctx.globalCompositeOperation = 'source-over';
         drawSun(ctx, sun.x, sun.y, R, time, dpr);
+        if (voice) { ctx.globalCompositeOperation = 'lighter'; halo(1.35, voice * 0.4); ctx.globalCompositeOperation = 'source-over'; }   // the face lights up too
         Galaxy.hits.push({ id: 'sun', x: sun.x, y: sun.y, r: R });
         if (act === 'sun') labels.push({ g: { id: 'sun', name: a.name }, x: sun.x, y: sun.y + R + 10, on: true });
         return;

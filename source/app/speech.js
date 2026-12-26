@@ -3,7 +3,7 @@
 const Speech = (() => {
   const STT = 'Systran/faster-whisper-small';
   const VOICES = { de: ['speaches-ai/piper-de_DE-kerstin-low', 'kerstin'], en: ['speaches-ai/piper-en_GB-alba-medium', 'alba'] };
-  let checked = 0, up = false, live = null, waiting = false, audio = null, playing = null, turn = 0;
+  let checked = 0, up = false, live = null, waiting = false, audio = null, playing = null, turn = 0, meter = null, wave = null, beat = 0, glow = 0, seen = 0;
   // only ever an address on this computer
   const base = () => {
     try { const u = new URL(anna().voice.server || 'http://localhost:8000'); return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) ? u.origin : ''; } catch (e) { return ''; }
@@ -93,12 +93,24 @@ const Speech = (() => {
     if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
     if (window.speechSynthesis) window.speechSynthesis.cancel();
   }
+  // how loud Anna is right now, 0 to 1: jumps up with each sound and falls away softly, so the sun can pulse with it
+  function level() {
+    const now = performance.now(), passed = Math.min(0.2, (now - seen) / 1000); seen = now;
+    let loud = 0;
+    if (AnnaUI.speaking && playing) {
+      meter.getFloatTimeDomainData(wave); let sum = 0; for (const v of wave) sum += v * v;
+      loud = Math.min(1, Math.pow(Math.sqrt(sum / wave.length) * 4.5, 1.3));
+    } else if (AnnaUI.speaking) loud = beat;   // the computer's own voice gives no sound to measure, only where each word starts
+    beat *= Math.exp(-passed * 9);
+    glow = loud > glow ? loud : glow + (loud - glow) * Math.min(1, passed * 10);
+    return glow < 0.005 ? 0 : glow;
+  }
   // the computer's own voice, when Speaches is not running; only voices installed here, never an online one
   function ownVoice(text, lang) {
     const synth = window.speechSynthesis; if (!synth) return;
     const voice = synth.getVoices().filter(v => v.localService && v.lang.slice(0, 2) === lang).sort((a, b) => /female|zira|hedda|katja|hazel|susan/i.test(b.name) - /female|zira|hedda|katja|hazel|susan/i.test(a.name))[0];
     if (!voice) return;
-    const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; AnnaUI.speaking = true; u.onend = u.onerror = () => { AnnaUI.speaking = false; }; synth.speak(u);
+    const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; AnnaUI.speaking = true; u.onend = u.onerror = () => { AnnaUI.speaking = false; }; u.onstart = u.onboundary = () => { beat = 0.85; }; synth.speak(u);
   }
   async function say(reply) {
     const text = plain(reply); if (!text) return;
@@ -110,9 +122,10 @@ const Speech = (() => {
       audio = audio || new AudioContext(); await audio.resume();
       const sound = await audio.decodeAudioData(await r.arrayBuffer());
       if (mine !== turn) return;   // you started talking again, or a newer reply came
-      playing = audio.createBufferSource(); playing.buffer = sound; playing.connect(audio.destination);
+      if (!meter) { meter = audio.createAnalyser(); meter.fftSize = 1024; wave = new Float32Array(meter.fftSize); meter.connect(audio.destination); }
+      playing = audio.createBufferSource(); playing.buffer = sound; playing.connect(meter);
       AnnaUI.speaking = true; playing.onended = () => { if (mine === turn) AnnaUI.speaking = false; }; playing.start();
     } catch (e) { checked = 0; if (mine === turn) ownVoice(text, lang); }
   }
-  return { available, record, say, hush, busy: () => !!live };
+  return { available, record, say, hush, level, busy: () => !!live };
 })();
