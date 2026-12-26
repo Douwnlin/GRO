@@ -423,7 +423,7 @@ function portionDialog(date, item) {
       if (at >= 0) D.food[at] = Object.assign(current(), { meal: where.value });
       close(); commit();
     } }, dialogHead(item.name, close, null, true),
-      el('div', { class: 'grid2' }, el('label', {}, 'Grams', grams), el('label', {}, 'Meal', where)),
+      el('div', { class: 'grid2' }, el('label', {}, item.ml ? 'Millilitres' : 'Grams', grams), el('label', {}, 'Meal', where)),
       facts,
       el('div', { class: 'dlg-actions' },
         el('button', { type: 'button', class: 'danger', onclick: () => { const D = dayEdit(date); D.food = D.food.filter(x => x.id !== item.id); close(); commit(); } }, 'Delete'),

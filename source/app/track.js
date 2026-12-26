@@ -329,7 +329,7 @@ function diaryView() {
   const meals = MEALS.map(([m, title]) => {
     const items = D.food.filter(x => x.meal === m);
     return block(title, total(items, 'kcal'), items.map(x => el('button', { class: 'fd-row', onclick: () => (x.g ? portionDialog(date, x) : foodDialog(date, m, x)) },
-      el('span', {}, el('span', { 'data-user': '' }, x.name), (x.qty || 1) !== 1 ? el('small', { 'data-user': '' }, ` × ${x.qty}`) : null, x.g ? el('small', { 'data-user': '' }, ` · ${show(x.g)} g`) : null), el('b', { 'data-user': '' }, show(x.kcal * (x.qty || 1))))),
+      el('span', {}, el('span', { 'data-user': '' }, x.name), (x.qty || 1) !== 1 ? el('small', { 'data-user': '' }, ` × ${x.qty}`) : null, x.g ? el('small', { 'data-user': '' }, ` · ${show(x.g)} ${x.ml ? 'ml' : 'g'}`) : null), el('b', { 'data-user': '' }, show(x.kcal * (x.qty || 1))))),
       'Add food', () => addFood(date, m));
   });
   const exercise = block('Exercise', burned, D.ex.map(x => el('button', { class: 'fd-row', onclick: () => exerciseDialog(date, x) }, el('span', { 'data-user': '' }, x.name), el('b', { 'data-user': '' }, show(x.kcal)))),
@@ -362,7 +362,52 @@ function caloriesCard() {
 
 // Three subpages: Fitness (diary and progress), Streaks (time-since stopwatches), Routines (counters with graphs).
 const TABS = [['fitness', 'Fitness'], ['mastery', 'Streaks'], ['routines', 'Routines']];
-const FIT = [['diary', 'Diary'], ['dishes', 'Dishes'], ['progress', 'Progress']];
+const FIT = [['diary', 'Diary'], ['drinks', 'Drinks'], ['dishes', 'Dishes'], ['progress', 'Progress']];
+
+// ---- drinks library (no water). Typical values per 100 ml: name, kcal, protein, carbs, fat, sugars, caffeine mg, alcohol g ----
+const DRINKS = [
+  ['Coffee', [['Cup', 200], ['Small cup', 60], ['Large', 350]], [['Black coffee', 1, .1, 0, 0, 0, 40], ['Espresso', 9, .1, 1.7, .2, 0, 212], ['Cappuccino', 40, 2.1, 3.2, 2.1, 3.2, 32], ['Latte macchiato', 47, 2.6, 3.8, 2.4, 3.8, 25], ['Flat white', 50, 2.8, 4, 2.6, 4, 50], ['Iced coffee, sweetened', 65, 1.6, 11, 1.6, 10, 35]]],
+  ['Tea', [['Cup', 250], ['Glass', 200], ['Large', 400]], [['Black tea', 1, 0, .3, 0, 0, 20], ['Green tea', 1, 0, 0, 0, 0, 12], ['Herbal tea', 1, 0, .2, 0, 0], ['Iced tea', 30, 0, 7.3, 0, 7, 4], ['Chai latte', 55, 1.8, 9, 1.5, 8, 10]]],
+  ['Soft drinks', [['Glass', 250], ['Can', 330], ['Bottle', 500]], [['Cola', 42, 0, 10.6, 0, 10.6, 10], ['Cola zero', 0, 0, 0, 0, 0, 10], ['Lemonade', 40, 0, 10, 0, 9.5], ['Orange soda', 46, 0, 11.5, 0, 11], ['Cola and orange mix', 42, 0, 10.3, 0, 10, 8], ['Apple spritzer', 24, 0, 5.6, 0, 5.4], ['Tonic', 34, 0, 8.8, 0, 8.8], ['Malt drink', 45, .4, 10, 0, 8]]],
+  ['Juices', [['Glass', 200], ['Large glass', 300], ['Bottle', 500]], [['Orange juice', 45, .7, 10.4, .2, 8.4], ['Apple juice', 46, .1, 11.3, .1, 9.6], ['Multivitamin juice', 46, .4, 10.5, .1, 10], ['Grape juice', 60, .4, 14.8, .1, 14], ['Tomato juice', 17, .8, 3.5, .1, 2.6], ['Fruit smoothie', 55, .7, 12.5, .2, 11]]],
+  ['Milk and shakes', [['Glass', 250], ['Shaker', 300], ['Large', 500]], [['Whole milk', 64, 3.3, 4.7, 3.6, 4.7], ['Semi-skimmed milk', 47, 3.4, 4.8, 1.5, 4.8], ['Oat drink', 45, 1, 6.7, 1.5, 4], ['Soy drink', 39, 3.3, 1.8, 1.9, 1], ['Almond drink', 15, .5, .3, 1.2, .1], ['Chocolate milk', 80, 3.3, 11, 2.4, 10, 2], ['Hot chocolate', 77, 3.5, 11, 2.3, 10, 2], ['Kefir', 50, 3.4, 4, 1.5, 4], ['Whey protein shake', 40, 8, 1.5, .5, 1]]],
+  ['Energy and sport', [['Can', 250], ['Large can', 500], ['Bottle', 500]], [['Energy drink', 46, 0, 11, 0, 11, 32], ['Energy drink, sugar-free', 3, 0, 0, 0, 0, 32], ['Sports drink', 26, 0, 6.4, 0, 4], ['Kombucha', 17, 0, 4, 0, 3, 3]]],
+  ['Beer and cider', [['Small glass', 300], ['Bottle', 330], ['Large', 500]], [['Lager or Pils', 42, .5, 3, 0, 0, 0, 3.9], ['Wheat beer', 45, .5, 3.5, 0, 0, 0, 4.2], ['Alcohol-free beer', 25, .4, 5.4, 0, 2, 0, .3], ['Radler', 38, .3, 5.5, 0, 4, 0, 2], ['Cider', 45, 0, 4.5, 0, 4, 0, 3.7]]],
+  ['Wine and spirits', [['Shot', 40], ['Wine glass', 150], ['Large glass', 250]], [['Red wine', 85, .1, 2.6, 0, .6, 0, 10.6], ['White wine', 82, .1, 2.6, 0, 1, 0, 10.3], ['Sparkling wine', 80, .1, 2, 0, 1.5, 0, 10], ['Spritz cocktail', 75, 0, 7, 0, 7, 0, 8], ['Vodka, gin, whisky or rum', 231, 0, 0, 0, 0, 0, 33.4], ['Liqueur', 300, 0, 30, 0, 30, 0, 20]]]
+];
+const drinkFood = (d, sizes) => ({ name: d[0], src: 'drink', portions: sizes, per: Object.fromEntries(['kcal', 'p', 'c', 'f', 'sugar', 'caf', 'alc'].map((k, i) => [k, d[i + 1] || 0])) });
+const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 'b' : h < 15 ? 'l' : h < 21 ? 'd' : 's'; };
+function drinkDialog(food, date, start) {
+  modal(close => {
+    const ml = el('input', { type: 'number', min: 1, step: 'any', inputMode: 'decimal', value: start || food.portions[0][1] }), where = sel(MEALS, mealNow()), facts = el('div');
+    const amount = () => Math.max(0, +ml.value || 0);
+    const chips = el('div', { class: 'seg fd-sizes' }, food.portions.map(([label, v]) => el('button', { type: 'button', onclick: () => { ml.value = v; draw(); } }, el('span', {}, label), el('small', { 'data-user': '' }, ` ${v} ml`))));
+    const draw = () => { const r = makeRecord(food, amount(), 'b'); [...chips.children].forEach((c, i) => c.classList.toggle('on', food.portions[i][1] === amount())); fill(facts, nutritionView(Object.assign({ kcal: r.kcal, p: r.p, c: r.c, f: r.f }, r.n))); };
+    ml.oninput = draw; draw();
+    return el('form', { class: 'dlg-body', onsubmit: e => { e.preventDefault(); if (!amount()) return ml.focus(); close(); addRecords(date, [Object.assign(makeRecord(food, amount(), where.value), { ml: true })]); toast('Added to your diary.'); } },
+      dialogHead(food.name, close, null, true), chips,
+      el('div', { class: 'grid2' }, el('label', {}, 'Millilitres', ml), el('label', {}, 'Meal', where)), facts,
+      el('div', { class: 'dlg-actions' }, el('span', { class: 'grow' }), el('button', { type: 'button', onclick: close }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Add')));
+  });
+}
+function drinksView() {
+  const date = viewDay(), had = dayOf(date).food.filter(x => x.ml), sum = dayNutrients(had);
+  const list = el('div', { class: 'tk-list' });
+  const draw = () => {
+    const q = (TrackUI.drinkQ || '').trim().toLowerCase(), cat = TrackUI.drinkCat || DRINKS[0][0];
+    const rows = DRINKS.flatMap(([c, sizes, ds]) => ds.filter(d => (q ? d[0].toLowerCase().includes(q) : c === cat)).map(d => drinkFood(d, sizes)));
+    fill(list, rows.map(f => el('button', { type: 'button', class: 'fd-row', onclick: () => drinkDialog(f, date) }, el('span', { 'data-user': '' }, f.name), el('span', { class: 'fd-per' }, el('b', { 'data-user': '' }, show(f.per.kcal)), el('small', {}, 'kcal / 100 ml')))),
+      rows.length ? null : emptyNote('No results.'));
+  };
+  const chips = el('div', { class: 'fd-cats' }, DRINKS.map(([c]) => el('button', { type: 'button', class: (TrackUI.drinkCat || DRINKS[0][0]) === c ? 'on' : '', onclick: e => { TrackUI.drinkCat = c; TrackUI.drinkQ = ''; search.value = ''; [...chips.children].forEach(x => x.classList.toggle('on', x === e.currentTarget)); draw(); } }, c)));
+  const search = el('input', { type: 'search', class: 'search', placeholder: 'Search', value: TrackUI.drinkQ || '', oninput: e => { TrackUI.drinkQ = e.target.value; draw(); } });
+  draw();
+  return el('div', { class: 'tk-narrow fd-drinks' },
+    had.length ? el('section', { class: 'card fd-meal' },
+      el('div', { class: 'tk-head' }, el('b', {}, date === today() ? 'Today' : 'This day'), el('span', { class: 'grow' }), el('small', { 'data-user': '1' }, [show(total(had, 'kcal')) + ' kcal', sum.caf ? show(sum.caf) + ' mg caffeine' : '', sum.alc ? fmtN(sum.alc) + ' g alcohol' : ''].filter(Boolean).join(' · '))),
+      had.map(x => el('button', { class: 'fd-row', onclick: () => portionDialog(date, x) }, el('span', {}, el('span', { 'data-user': '' }, x.name), el('small', { 'data-user': '' }, ` · ${show(x.g)} ml`)), el('b', { 'data-user': '' }, show(x.kcal * (x.qty || 1)))))) : null,
+    search, chips, el('section', { class: 'card fd-meal' }, list));
+}
 const sectionHead = (title, label, onAdd) => el('div', { class: 'tk-head tk-sechead' }, el('h4', {}, title), el('span', { class: 'grow' }), el('button', { class: 'withplus', onclick: onAdd }, plus(), el('span', {}, label)));
 const emptyNote = text => el('p', { class: 'tk-empty' }, text);
 Views.track = {
@@ -374,7 +419,7 @@ Views.track = {
     const body = tab === 'mastery' ? section('Time since', T.timers, timerCard, 'Nothing yet. Add one to count the time since something, like quitting smoking.', 'New timer', () => timerDialog())
       : tab === 'routines' ? section('Routines', T.routines, routineCard, 'Nothing yet. Add a routine, like meditation 7 times a week, and tap + each time.', 'New routine', () => routineDialog(), 'tk-narrow')
         : [el('div', { class: 'tk-fitbar' }, tabs(FIT, fit, id => { TrackUI.fit = id; }, 'tk-fit')),
-          fit === 'diary' ? diaryView() : fit === 'dishes' ? dishesView()
+          fit === 'diary' ? diaryView() : fit === 'drinks' ? drinksView() : fit === 'dishes' ? dishesView()
             : el('div', { class: 'tk-narrow' }, caloriesCard(), section('Measurements', T.metrics, metricCard, 'Nothing yet. Log things like weight or waist and watch the graph.', 'New measurement', () => metricDialog(), 'tk-narrow'))];
     fill(root, el('div', { class: 'track' },
       el('div', { class: 'tk-top' }, el('h1', {}, 'Track'), el('span', { class: 'grow' }), tabs(TABS, tab, id => { TrackUI.tab = id; }, 'tk-tabs')),
