@@ -1,5 +1,5 @@
 // GRO desktop app: the main window, pages dragged out into their own windows, and updates of the page files.
-const { app, BrowserWindow, ipcMain, screen, dialog, net, shell, session } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog, net, shell, session, safeStorage } = require('electron');
 const path = require('path'), fs = require('fs');
 const AdmZip = require('adm-zip');
 
@@ -215,6 +215,22 @@ app.whenReady().then(() => {
   const fromMain = e => main && e.sender === main.webContents;
   ipcMain.handle('gro:pop', (e, id) => fromMain(e) && openPage(id));
   ipcMain.on('gro:focus', (e, id) => { const w = pops[id]; if (w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  // "Hey Anna" was said while GRO is behind other windows
+  ipcMain.on('gro:front', e => { if (!fromMain(e) || !main || main.isDestroyed()) return; if (main.isMinimized()) main.restore(); main.show(); main.focus(); });
+  // Higgsfield for the Visualist, see higgsfield.js; only GRO's own main window may use it
+  const studio = require('./higgsfield.js')({ dir: userDir, fetch: (u, o) => net.fetch(u, o), open: u => shell.openExternal(u),
+    seal: t => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : null), unseal: b => safeStorage.decryptString(b),
+    front: () => { if (main && !main.isDestroyed()) { if (main.isMinimized()) main.restore(); main.focus(); } } });
+  ipcMain.handle('gro:studio', async (e, what, a) => {
+    if (!fromMain(e)) return { error: 'not allowed' };
+    try {
+      if (what === 'status') return studio.status(); if (what === 'connect') return await studio.connect(); if (what === 'disconnect') return studio.disconnect();
+      if (what === 'call') return await studio.call(String(a.tool), a.args); if (what === 'keep') return await studio.keep(String(a.url));
+      if (what === 'read') return studio.read(a.id); if (what === 'remove') return studio.remove(a.id);
+      if (what === 'save') { const from = studio.path(a.id); if (!from || !fs.existsSync(from)) return { error: 'the file is gone' }; const r = await dialog.showSaveDialog(main, { defaultPath: path.join(app.getPath('downloads'), String(a.name || 'GRO').replace(/[^\p{L}\d _.-]/gu, '').slice(0, 80) + path.extname(from)) }); if (r.canceled) return { canceled: true }; fs.copyFileSync(from, r.filePath); return { ok: true }; }
+      return { error: 'unknown' };
+    } catch (x) { return { error: String((x && x.message) || x).slice(0, 300) }; }
+  });
   ipcMain.handle('gro:list', () => Object.keys(pops));
   ipcMain.handle('gro:google', (e, id) => (fromMain(e) ? googleSignIn(id) : { error: 'not allowed' }));
   ipcMain.handle('gro:update:info', e => fromMain(e) ? { version: webRoot().version, source: webRoot().source, shell: app.getVersion(), url: getUrl() } : null);

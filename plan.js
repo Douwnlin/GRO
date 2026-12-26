@@ -76,6 +76,13 @@ const Job = (() => {
   const findRate = s => { const m = rx('\\b' + RANGE.replace('|oder', '|oder|and|und') + '\\s*' + AREA + '\\s*(?:/|per|an?|each|every|pro|in der|die)\\s*(?:hour|hr|h\\b|std|stunde)').exec(s); return m ? number(m[1]) + (m[2] ? '–' + number(m[2]) : '') + ' m²/h' : ''; };
   const findSizes = s => [...new Set([...String(s).matchAll(rx('\\b\\d+(?:[.,]\\d+)?\\s*' + AREA + '(?!\\s*(?:/|per|an?|pro)\\s*h)', 'gi'))].map(m => m[0].replace(/\s+/g, ' ')))].slice(0, 6);
 
+  // kinds of work that were counted ("four doors") but got no task of their own
+  const PARTS = ['wall', 'ceiling', 'door', 'window', 'floor', 'skirting', 'radiator', 'fence', 'roof', 'stair', 'cabinet', 'shelf', 'lamp'];
+  function apart(tasks, source) {
+    const has = (t, p) => new RegExp('\\b' + p, 'i').test(String((t && t.title) || ''));
+    return PARTS.filter(p => rx('\\b' + N + '\\s+(?:[a-z-]+\\s+){0,2}' + p + '(?:s|ings?)?\\b').test(source)).filter(p => !(tasks || []).some(t => has(t, p) && !PARTS.some(q => q !== p && has(t, q)))).map(p => p + 's');
+  }
+
   // ---- dates ----
   const MONTH = [/^jan/, /^feb/, /^(mar|mär|mrz)/, /^apr/, /^(may|mai)$/, /^jun/, /^jul/, /^aug/, /^sep/, /^(oct|okt)/, /^nov/, /^(dec|dez)/];
   const month = w => MONTH.findIndex(r => r.test(String(w).toLowerCase()));
@@ -209,9 +216,11 @@ const Job = (() => {
     const active = turns.some(m => m.role === 'user' && about(m.text || '')) || !!waiting, ask = asked(question);
     const answering = !!prev && !!prev.text && turns[turns.length - 2] === prev && (/\?/.test(prev.text) || ask.length > 0) && !/\?\s*$/.test(text.trim());
     const side = SIDE.test(text), go = active && !side && !!prev && GO.test(text) && !/\?\s*$/.test(text.trim());
+    // she asked for the start of the day and they went on without saying it: the plan is shown with that box empty, so she does not ask in circles
+    if (f.from === undefined && f.hours !== undefined && f.weekends !== undefined && f.people !== undefined && turns.some((m, i) => m.role !== 'user' && m.text && asked(m.text).includes('from') && i < turns.length - 1) && !/\?\s*$/.test(text.trim())) f.fromOpen = true;
     return { active, facts: f, mine, waiting, asked: ask, answering, prev, turns, go, proposal, here: active && !side && (go || about(text) || (answering && ask.length > 0) || Object.keys(mine).length > 0) };
   }
-  const missing = f => (f.free ? [] : [f.hours === undefined && 'hours', f.from === undefined && 'from', f.weekends === undefined && 'weekends', f.people === undefined && 'people'].filter(Boolean));
+  const missing = f => (f.free ? [] : [f.hours === undefined && 'hours', f.from === undefined && !f.fromOpen && 'from', f.weekends === undefined && 'weekends', f.people === undefined && 'people'].filter(Boolean));
   const NAMES = { hours: 'how many hours a work day is', from: 'what time the work day starts', weekends: 'whether to work on weekends', people: 'how many people will do the work', deadline: 'the finish date', rate: 'the work rate', size: 'the size' };
   const known = f => ['hours', 'from', 'weekends', 'people', 'rate'].filter(k => f[k] !== undefined).concat(f.finishBy ? ['deadline'] : [], f.free ? ['hours', 'from', 'weekends', 'people', 'deadline'] : []);
   function brief(f, sizes) {
@@ -242,9 +251,26 @@ const Job = (() => {
   // the thing a size belongs to: "80 m2 of walls" gives "walls"
   const sizeOf = (s, size) => { const i = String(s).indexOf(size), m = i < 0 ? null : /^[^\p{L}]*(?:of |von |an )?((?:\p{L}+ ){0,1}\p{L}+)/u.exec(String(s).slice(i + size.length)); return m ? m[1] : ''; };
   // a single time of day, or a length, in an answer
-  const timeIn = s => { const m = /\b(?:at |um |ab |from |around |gegen )?(\d{1,2})(?::([0-5]\d))\s*(am|pm)?|\b(\d{1,2})\s*(am|pm|uhr|o'?clock)\b|\b(?:at|um|ab|from|around|gegen)\s+(\d{1,2})\b/i.exec(s); if (m) return clockOf(m[1] || m[4] || m[6], m[2], m[3] || (/^[ap]m$/i.test(m[5] || '') ? m[5] : '')); const c = /\bmake (?:it|that) (\d{1,2})\b(?!\s*(?:h|m|%|€))/i.exec(s); return c ? clockOf(+c[1] < 7 ? +c[1] + 12 : c[1]) : /\b(?:noon|mittags?)\b/i.test(s) ? '12:00' : ''; };
+  // "quarter past four", "half past two", "ten to six", "at seven in the evening"
+  const HOURW = EN.slice(0, 12).join('|');
+  function worded(s) {
+    const t = String(s).toLowerCase(); let m = new RegExp('\\b(?:(quarter|half|ten|twenty|five|\\d{1,2})(?: minutes?)? (past|to|after|before)) (' + HOURW + '|\\d{1,2})\\b').exec(t), h, min = 0;
+    if (m) { const n = m[1] === 'quarter' ? 15 : m[1] === 'half' ? 30 : number(m[1]); h = number(m[3]); if (/past|after/.test(m[2])) min = n; else { h -= 1; min = 60 - n; } }
+    else if ((m = new RegExp('\\bhalf (' + HOURW + ')\\b').exec(t)) && !/half (?:an?|the)/.test(m[0])) { h = number(m[1]); min = 30; }
+    else if ((m = new RegExp("\\b(?:at|around|from|by) (" + HOURW + ")\\b(?! (?:o'?clock )?(?:hours?|minutes?|days?|people|m2|sqm))").exec(t))) h = number(m[1]); else return '';
+    const late = /\b(?:in the evening|at night|tonight|pm|afternoon)\b/.test(t), early = /\b(?:in the morning|this morning|am)\b/.test(t); if (!early && h < 12 && (late || h < 7)) h += 12;
+    return h >= 0 && h < 24 && min >= 0 && min < 60 ? String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0') : '';
+  }
+  // "from twelve to one", "9 to 10:30": when it starts and how long it is
+  function rangeIn(s) {
+    const C = '(\\d{1,2}(?::[0-5]\\d)?|' + HOURW + ')\\s*(am|pm)?', m = new RegExp('\\b(?:from |between )' + C + '\\s*(?:to|until|till|and|-|–)\\s*' + C + '\\b(?!\\s*(?:m2|sqm|square|hours?|days?|people))', 'i').exec(String(s)); if (!m) return null;
+    const at = (v, half) => { const [h, x] = /\d/.test(v) ? v.split(':') : [number(v), 0]; let n = +h; if (/pm/i.test(half || '') && n < 12) n += 12; return n * 60 + (+x || 0); };
+    let a = at(m[1], m[2] || (m[4] && +number(m[1]) < +number(m[3]) ? m[4] : '')), b = at(m[3], m[4]); if (!m[2] && !m[4] && a < 420) { a += 720; b += 720; } while (b <= a) b += 720;
+    return a < 1440 && b - a <= 720 ? { time: String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0'), mins: b - a } : null;
+  }
+  const timeIn = s => { const w = worded(s); if (w) return w; const m = /\b(?:at |um |ab |from |around |gegen )?(\d{1,2})(?::([0-5]\d))\s*(am|pm)?|\b(\d{1,2})\s*(am|pm|uhr|o'?clock)\b|\b(?:at|um|ab|from|around|gegen)\s+(\d{1,2})\b/i.exec(s); if (m) return clockOf(m[1] || m[4] || m[6], m[2], m[3] || (/^[ap]m$/i.test(m[5] || '') ? m[5] : '')); const c = /\bmake (?:it|that) (\d{1,2})\b(?!\s*(?:h|m|%|€))/i.exec(s); return c ? clockOf(+c[1] < 7 ? +c[1] + 12 : c[1]) : /\b(?:noon|mittags?)\b/i.test(s) ? '12:00' : ''; };
   const minsIn = s => { const m = rx('(half an hour|halbe stunde|an hour and a half|anderthalb stunden)|\\b(?:' + N + '|(an?|eine?))\\s*(' + H + '|minutes?|mins?|minuten)\\b').exec(s); if (!m) return 0; if (m[1]) return /and a half|andert/i.test(m[1]) ? 90 : 30; const n = m[2] ? number(m[2]) : 1; return Math.round(/^m/i.test(m[4]) ? n : n * 60); };
-  return { timeIn, minsIn, number, rateSaid, sizeOf, mentions, look, SIDE, understand, checked, asked, missing, known, brief, line, tidy, same, findHours, findDeadline, findSizes, findWeekends, dateIn, about };
+  return { rangeIn, worded, apart, timeIn, minsIn, number, rateSaid, sizeOf, mentions, look, SIDE, understand, checked, asked, missing, known, brief, line, tidy, same, findHours, findDeadline, findSizes, findWeekends, dateIn, about };
 })();
 
 const Plan = (() => {
@@ -298,7 +324,7 @@ const Plan = (() => {
     if (bad.length) gap.push('the size or work rate for: ' + bad.map(t => t.title || '?').join(', '));
     if (tasks.some(t => !(t.people >= 1 && t.people <= 50))) { if (f.free) tasks.forEach(t => { t.people = t.people || 1; }); else gap.push('how many people will do the work'); }
     const hoursPerDay = f.hours || (f.free ? workDay(a.hoursPerDay) : 0); if (!hoursPerDay) gap.push('how many hours a work day is for this job');
-    const from = f.from || (f.free ? '09:00' : ''); if (!from) gap.push('what time the work day starts');
+    const from = f.from || (f.free ? '09:00' : ''); if (!from && !f.fromOpen) gap.push('what time the work day starts');
     const weekends = f.weekends !== undefined ? f.weekends : f.free ? a.weekends === true : null; if (weekends === null) gap.push('whether to work on weekends');
     if (gap.length) return { error: 'Not shown yet. Ask the person for exactly this, all in one short message, and nothing else: ' + gap.join('; ') + '. Do not guess.' };
     const inMail = mails.map(m => Job.findDeadline(m.text, String(m.date || '').slice(0, 10))).find(Boolean) || '';
@@ -348,8 +374,10 @@ const Plan = (() => {
   const lastDay = plan => plan.parts.reduce((m, p) => (p.due > m ? p.due : m), '');
 
   const remindOn = plan => { const d = plan.finishBy && plan.remindDays ? addDay(plan.finishBy, -plan.remindDays) : ''; return d >= today() ? d : ''; };
+  const needsStart = plan => !plan.from && plan.tasks.some(t => !t.time);
   function create(plan) {
     if (Brain.options().off) return toast('Anna is switched off.');
+    if (needsStart(plan)) return toast('Enter what time the day starts.');
     const had = !!projOf(plan.project), made = [];
     for (const p of plan.parts) {
       if (p.drive) { const x = createTask({ title: trString(p.drive), due: p.due, time: p.time, project: plan.project, priority: 4 }); x.mins = p.mins; made.push(x.id); continue; }
@@ -387,9 +415,10 @@ const Plan = (() => {
           : el('b', { 'data-user': '' }, t.title),
         el('small', { 'data-user': '' }, [when(t), t.basis].filter(Boolean).join(' · ')))),
       wait ? el('div', { class: 'aplan-line' }, el('label', {}, 'Hours a day', el('input', { type: 'number', step: '0.5', min: 1, max: 16, value: workDay(plan.hoursPerDay), onchange: e => { plan.hoursPerDay = workDay(e.target.value); redo(); } })),
-        el('label', {}, 'Day starts', el('input', { type: 'time', value: plan.from || '09:00', onchange: e => { if (clock(e.target.value)) { plan.from = e.target.value; redo(); } } })),
+        el('label', {}, 'Day starts', el('input', { type: 'time', value: plan.from || '', class: needsStart(plan) ? 'need' : '', onchange: e => { if (clock(e.target.value)) { plan.from = e.target.value; redo(); } } })),
         el('label', {}, 'Finish by', el('input', { type: 'date', value: plan.finishBy || '', onchange: e => { plan.finishBy = day(e.target.value); redo(); } })),
         el('label', {}, 'Drive one way (min)', el('input', { type: 'number', step: '5', min: 0, max: 240, value: plan.drive || 0, onchange: e => { plan.drive = Math.max(0, Math.min(240, Math.round(num(e.target.value)))); redo(); } }))) : null,
+      wait && needsStart(plan) ? el('p', { class: 'hint err' }, 'Enter what time the day starts.') : null,
       plan.finishBy && lastDay(plan) > plan.finishBy ? el('p', { class: 'hint err' }, 'This runs past the finish date. Add hours, people or weekends.') : null,
       wait ? el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: plan.weekends, onchange: e => { plan.weekends = e.target.checked; redo(); } }), 'Include weekends') : null,
       wait && plan.finishBy ? el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!remindOn(plan), onchange: e => { plan.remindDays = e.target.checked ? 2 : 0; redo(); } }), 'Remind me before the finish date', remindOn(plan) ? el('small', { 'data-user': '' }, ' 🔔 ' + new Date(remindOn(plan) + 'T00:00').toLocaleDateString(LC(), { day: 'numeric', month: 'short' })) : null) : null,
@@ -406,32 +435,38 @@ const Plan = (() => {
     weekends: { type: 'boolean', description: 'may work be planned on Saturday and Sunday; only as the person said, otherwise ask first' },
     tasks: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, amount: { type: 'number', description: 'size of the work, e.g. 80 for 80 m2' }, rate: { type: 'string', description: 'work rate per hour for that size, e.g. 8-10' }, times: { type: 'integer', description: 'how often, e.g. 2 for two coats' }, hours: { type: 'number', description: 'total work hours, only for work without a size and rate' }, people: { type: 'integer' }, due: { type: 'string', description: 'only if a fixed day was given' }, time: { type: 'string' }, notes: { type: 'string' }, basis: { type: 'string', description: 'how the hours were worked out, e.g. 80 m2 / 10 m2 per hour' } }, required: ['title'] } },
     questions: { type: 'array', items: { type: 'string' }, description: 'things still unclear that do not change the hours' } }, required: ['project', 'tasks'] } } };
-  return { draft, adjust, schedule, create, undo, card, TOOL };
+  return { needsStart, draft, adjust, schedule, create, undo, card, TOOL };
 })();
 
-// ---- "Hey Anna": off unless switched on. It listens only while GRO is open and on screen. ----
+// ---- "Hey Anna": off unless switched on. With Speaches it is heard on this computer; without it the browser's own speech service is used. ----
 const Wake = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, armed = 0, failed = false;
-  const wanted = () => !!(SR && !window.groDesktop && anna().voice.wake && !failed && !document.hidden && !AnnaUI.listening && !AnnaUI.speaking && !Brain.options().off);
-  const HEY = /\b(?:hey|hi|hallo|okay|ok)[,.!]?\s+an+a\b[,.!?]?\s*(.*)$/i;
+  let rec = null, stop = null, opening = false, armed = 0, failed = false;
+  // in the Windows app she also listens while the window is behind others
+  const wanted = () => !!(anna().voice.wake && !failed && (window.groDesktop || !document.hidden) && !AnnaUI.listening && !AnnaUI.speaking && !Brain.options().off && !(window.GROVault && window.GROVault.locked && window.GROVault.locked()));
+  // "Hey Anna" as speech recognition writes it, at the start of what is said
+  const HEY = /^\W*(?:(?:oh|um|uh|so|and)\W+)?(?:hey|hi|hay|hei|hallo|hello|okay|ok)\W+(?:h?ann?ah?|anne|enna|ana)\b[\s,.!?:-]*(.*)$/i;
   function heard(said) {
-    const hit = said.match(HEY);
-    let command = hit ? hit[1].trim() : (Date.now() < armed ? said.trim() : null);
-    if (command === null) return;
-    if (!command) { armed = Date.now() + 8000; toast('Listening…'); return; }
-    armed = 0; if (App.view !== 'anna') location.hash = '#anna';
-    AnnaUI.chat = true; AnnaUI.spoken = true; submitRequest(command);
+    const hit = String(said).match(HEY); let command = hit ? hit[1].trim() : (Date.now() < armed ? said.trim() : null);
+    if (command === null) return false;
+    if (/^\W*$/.test(command)) command = '';
+    armed = 0; release(); if (location.hash !== '#anna') location.hash = '#anna'; AnnaUI.chat = true;
+    if (window.groDesktop && window.groDesktop.front) window.groDesktop.front();
+    setTimeout(() => Talk.begin(command), 120); return true;
   }
-  function check() {
-    if (!wanted()) { if (rec) { const r = rec; rec = null; r.abort(); } return; }
-    if (rec) return;
+  function release() { if (rec) { const r = rec; rec = null; r.abort(); } if (stop) { stop(); stop = null; } }
+  async function check() {
+    if (!wanted()) return release();
+    if (rec || stop || opening) return;
+    opening = true; const local = await Speech.available(); opening = false; if (!wanted()) return;
+    if (local) { opening = true; const off = await Speech.watch(heard); opening = false; if (!off) { failed = true; toast('Microphone permission was refused.'); return; } if (!wanted()) return off(); stop = off; return; }
+    if (!SR || window.groDesktop) return;
     const r = new SR(); r.lang = anna().voice.lang || 'en-US'; r.continuous = true; r.interimResults = false;
     r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) heard(e.results[i][0].transcript); };
     r.onerror = e => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) { failed = true; toast('Microphone permission was refused.'); } };
     r.onend = () => { if (rec === r) rec = null; };
     try { r.start(); rec = r; } catch (e) {}
   }
-  setInterval(() => { try { check(); } catch (e) {} }, 1500);
-  return { heard, supported: !!SR, retry: () => { failed = false; }, release: () => { if (rec) { const r = rec; rec = null; r.abort(); } } };
+  setInterval(() => { check().catch(() => { opening = false; }); }, 1500);
+  return { heard, on: () => !!(rec || stop), retry: () => { failed = false; }, release };
 })();

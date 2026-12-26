@@ -122,6 +122,28 @@ const Speech = (() => {
     });
   }
   const cancel = () => { if (live) live.drop(); };
+  // ---- waiting for "Hey Anna" ----
+  // Only a short stretch of talking is ever kept, turned into text on this computer and thrown away. Silence is never sent.
+  async function watch(onText) {
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { return null; }
+    const ctx = new AudioContext({ sampleRate: 16000 }), source = ctx.createMediaStreamSource(stream), tap = ctx.createScriptProcessor(2048, 1, 1), step = 2048 / 16000, levels = [];
+    let before = [], parts = null, loud = 0, quiet = 0, busy = false, over = false, skip = false;
+    const words = async (blocks, whole) => {
+      const all = new Float32Array(blocks.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of blocks) { all.set(p, at); at += p.length; }
+      busy = true; let t = ''; try { const form = new FormData(); form.append('file', wav(all, ctx.sampleRate), 'speech.wav'); form.append('model', STT); form.append('language', (anna().voice.lang || 'en').slice(0, 2)); const r = await fetch(base() + '/v1/audio/transcriptions', { method: 'POST', body: form }); if (r.ok) t = String((await r.json()).text || '').replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim(); } catch (e) { checked = 0; } busy = false;
+      if (!over && t) onText(t, whole);
+    };
+    tap.onaudioprocess = e => {
+      const d = new Float32Array(e.inputBuffer.getChannelData(0)); let sum = 0; for (const v of d) sum += v * v; const level = Math.sqrt(sum / d.length);
+      levels.push(level); if (levels.length * step > 12) levels.shift(); const floor = Math.max(0.002, Math.min(...levels)), talk = level > Math.max(0.012, floor * 3);
+      if (!parts) { before.push(d); if (before.length > 5) before.shift(); loud = talk ? loud + 1 : 0; if (loud >= 2 && !busy) { parts = before.slice(); before = []; quiet = 0; } return; }
+      parts.push(d); quiet = talk ? 0 : quiet + step; const long = parts.length * step;
+      // a wake word stands at the start of a sentence; someone who talks on and on is not calling her
+      if (quiet > 0.8 || long > 12) { const p = parts; parts = null; loud = 0; if (long > 0.7 && !skip && !busy) words(p, true); skip = long > 12; if (quiet > 0.8) skip = false; }
+    };
+    source.connect(tap); tap.connect(ctx.destination);
+    return () => { over = true; tap.onaudioprocess = null; source.disconnect(); tap.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); };
+  }
   // sound may only be played later if it was switched on by a click
   const unlock = () => { if (window.AudioContext) { audio = audio || new AudioContext(); audio.resume(); } };
   // ---- speaking ----
@@ -244,5 +266,5 @@ const Speech = (() => {
     await last; if (mine === turn) AnnaUI.speaking = false;
   }
   const voices = () => Object.entries(ENGLISH).map(([id, v]) => [id, v[0]]);
-  return { voices, englishVoice, speed, available, record, cancel, unlock, say, hush, level, progress, setVolume };
+  return { watch, voices, englishVoice, speed, available, record, cancel, unlock, say, hush, level, progress, setVolume };
 })();

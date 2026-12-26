@@ -3,7 +3,7 @@
 const Hands = (() => {
   const cut = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
   const need = (v, what) => { if (v === undefined || v === null || v === '') throw new Error(what + ' is missing'); return v; };
-  const num = (v, what) => { const n = Number(v); if (!isFinite(n)) throw new Error(what + ' must be a number'); return n; };
+  const num = (v, what) => { const n = typeof v === 'boolean' || v === '' || v === null ? NaN : Number(String(v).replace(/^\s*[€$£]?\s*(-?\d+(?:\.\d+)?)\s*(?:[€$£%]|kcal|kg|ml|g|eur|euros?)?\s*$/i, '$1')); if (!isFinite(n)) throw new Error(what + ' must be a number'); return n; };
   const ymd = v => { if (v && !/^\d{4}-\d\d-\d\d$/.test(v)) throw new Error('date must be YYYY-MM-DD'); return v || ''; };
   const hm = v => { if (v && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Error('time must be HH:MM'); return v || ''; };
   const by = (list, id) => { const x = (list || []).find(i => i.id === id); if (!x) throw new Error('no item with that id'); return x; };
@@ -20,7 +20,7 @@ const Hands = (() => {
     const score = m => { const text = [m.subject, m.from, m.addr, m.body].join(' ').toLowerCase(); return words.filter(w => text.includes(w)).length; };
     const hits = all.map(m => [score(m), m]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
     const list = (hits.length ? hits : all.filter(m => m.folder !== 'sent')).slice(0, 40);
-    return list.map(m => ({ id: m.id, from: cut(m.from, 60), subject: cut(m.subject, 160), date: m.date, folder: m.folder, unread: m.read ? undefined : true, text: cut(m.body, q ? 2000 : 300),
+    return list.map(m => ({ id: m.id, from: cut(m.from, 60), subject: cut(m.subject, 160), date: m.date, folder: m.folder, unread: m.read ? undefined : true, text: Brain.veil(cut(m.body, q ? 2000 : 300)),
       match: words.length && !hits.length ? 'nothing matched the search: these are the newest emails' : undefined }));
   }
   const see = () => Brain.options().see;
@@ -67,7 +67,7 @@ const Hands = (() => {
   // Emails with their whole text: one by id, or the newest matches of a search.
   async function readMail(search, id) {
     if (!see().mail) return { blocked: 'The person has not allowed Anna to read this. It can be ticked in Anna settings.' };
-    const whole = async (m, max) => { const t = await Gmail.fullText(m); return { id: m.id, from: cut(m.from, 60), address: m.addr, subject: cut(m.subject, 160), date: m.date, folder: m.folder, text: String(t.text || '').slice(0, max), only_preview: t.preview ? 'Gmail is not connected right now, so this is only the preview.' : undefined }; };
+    const whole = async (m, max) => { const t = await Gmail.fullText(m); return { id: m.id, from: cut(m.from, 60), address: m.addr, subject: cut(m.subject, 160), date: m.date, folder: m.folder, text: Brain.veil(String(t.text || '')).slice(0, max), only_preview: t.preview ? 'Gmail is not connected right now, so this is only the preview.' : undefined }; };
     if (id) return whole(by(S.mail, id), 9000);
     const found = read('mail', search), out = [];
     if (!Array.isArray(found)) return found;
@@ -81,11 +81,12 @@ const Hands = (() => {
   const pick = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
   const added = (list, item) => { list().push(item); return () => { const i = list().indexOf(item); if (i >= 0) list().splice(i, 1); }; };
   const removed = (list, id) => { const item = by(list(), id), i = list().indexOf(item); list().splice(i, 1); return restore(list, item, i); };
+  let testing = false;   // while a change is only tried on a copy
   const tasks = () => S.tasks, notes = () => S.notes, money = () => (S.money.items = S.money.items || []);
-  const mail = (id, patch) => { const m = by(S.mail, id), undo = edit(m, patch); if (m.gmail) Gmail.changed(); return () => { undo(); if (m.gmail) Gmail.changed(); }; };
+  const mail = (id, patch) => { const m = by(S.mail, id), undo = edit(m, patch); if (testing) return undo; if (m.gmail) Gmail.changed(); return () => { undo(); if (m.gmail) Gmail.changed(); }; };
   const taskFields = a => pick({ title: a.title === undefined ? undefined : need(cut(a.title, 200), 'title'), due: a.due === undefined ? undefined : ymd(a.due), time: a.time === undefined ? undefined : hm(a.time),
-    priority: a.priority === undefined ? undefined : Math.min(4, Math.max(1, num(a.priority, 'priority'))), desc: a.notes === undefined ? undefined : String(a.notes).slice(0, 2000), repeat: a.repeat === undefined ? undefined : repeatOf(a.repeat), mins: lengthOf(a),
-    remind: a.remind === undefined ? undefined : remindOf(a.remind),
+    priority: a.priority === undefined ? undefined : Math.min(4, Math.max(1, num(a.priority, 'priority'))), desc: a.notes === undefined ? undefined : String(a.notes).slice(0, 8000), repeat: a.repeat === undefined ? undefined : repeatOf(a.repeat), mins: lengthOf(a),
+    remind: a.remind === undefined ? undefined : remindOf(a.remind), deadline: a.deadline === undefined ? undefined : ymd(a.deadline),
     labels: a.labels === undefined ? undefined : [].concat(a.labels).join(',').split(',').map(x => cut(x, 30).replace(/^@/, '')).filter(Boolean).slice(0, 10) });
   // how long it takes, given as hours or minutes
   const lengthOf = a => { const m = a.mins !== undefined ? Number(a.mins) : a.hours !== undefined ? Number(a.hours) * 60 : NaN; return m > 0 ? Math.round(Math.min(720, Math.max(5, m))) : undefined; };
@@ -98,8 +99,8 @@ const Hands = (() => {
     every: a.every === undefined ? undefined : oneOf(a.every, ['month', 'year'], 'every'), month: a.month === undefined ? undefined : Math.min(12, Math.max(1, num(a.month, 'month'))), cat: a.category === undefined ? undefined : cut(a.category, 40) });
   // op: [label shown to the person, area, do it, needs a yes even in "make changes" mode]
   const OPS = {
-    'task.add': ['Add task', 'plan', a => { const f = taskFields(a); need(f.title, 'title'); if (f.repeat && !f.due) f.due = today(); const t = createTask({ ...f, project: cut(a.project, 40) }); if (a.section) t.section = sectionIn(t.project, a.section); return () => { S.tasks = S.tasks.filter(x => x !== t); }; }],
-    'task.update': ['Change task', 'plan', a => { const t = by(tasks(), a.id), f = taskFields(a); if (a.project !== undefined) f.project = cut(a.project, 40) ? ensureProject(cut(a.project, 40)) : ''; if (a.section !== undefined) f.section = sectionIn(f.project === undefined ? t.project : f.project, a.section); if (f.repeat && !(f.due || t.due)) f.due = today(); (f.labels || []).forEach(n => ensureLabel(n)); return edit(t, f); }],
+    'task.add': ['Add task', 'plan', a => { const f = taskFields(a); need(f.title, 'title'); if (f.repeat && !f.due) f.due = today(); const t = createTask({ ...f, project: cut(a.project, 40) }); if (f.deadline) t.deadline = f.deadline; if (a.section) t.section = sectionIn(t.project, a.section); return () => { S.tasks = S.tasks.filter(x => x !== t); }; }],
+    'task.update': ['Change task', 'plan', a => { const t = by(tasks(), a.id), f = taskFields(a); if (a.project !== undefined) f.project = cut(a.project, 40) ? ensureProject(cut(a.project, 40)) : ''; if (a.section !== undefined) f.section = sectionIn(f.project === undefined ? t.project : f.project, a.section); if (!Object.keys(f).length) throw new Error('nothing to change was given'); if (f.repeat && !(f.due || t.due)) f.due = today(); (f.labels || []).forEach(n => ensureLabel(n)); return edit(t, f); }],
     'task.done': ['Complete task', 'plan', a => { const t = by(tasks(), a.id), done = a.done !== false; if (done && t.repeat && t.due) return edit(t, { due: Parse.nextDue(t.due, t.repeat) }); return edit(t, { done, doneAt: done ? Date.now() : 0 }); }],
     'task.delete': ['Delete task', 'plan', a => removed(tasks, a.id), true],
     'note.add': ['Add note', 'notes', a => { need(a.text || a.title, 'text'); return added(notes, { id: uid(), title: cut(a.title, 200), body: a.checklist ? '' : String(a.text || '').slice(0, 10000), items: a.checklist ? listItems(a.text, []) : null, color: '', pinned: false, trashed: false, created: Date.now() }); }],
@@ -237,45 +238,104 @@ const Hands = (() => {
   // A short line saying exactly what would change, using the item's current name.
   function detail(op, a) {
     if (op === 'bob.start') return Bob.describe(a);   // the whole job, so nothing is allowed unseen
-    const lists = { task: S.tasks, note: S.notes, money: S.money.items, routine: TK().routines, timer: TK().timers, measure: TK().metrics, mail: S.mail, account: S.money.accounts, asset: S.money.assets, goal: S.money.goals, payment: S.money.tx };
+    const own = OPS[op] && OPS[op][4]; if (own) { try { return own(a); } catch (e) { return cut(e.message, 200); } }
+    const lists = { task: S.tasks, note: S.notes, money: S.money.items, routine: TK().routines, timer: TK().timers, measure: TK().metrics, mail: S.mail, account: S.money.accounts, asset: S.money.assets, goal: S.money.goals, payment: S.money.tx, debt: S.money.assets, food: Object.values(TK().diary || {}).flatMap(d => d.food || []), exercise: Object.values(TK().diary || {}).flatMap(d => d.ex || []) };
     const item = a.id && (lists[op.split('.')[0]] || []).find(x => x.id === a.id);
     const name = item ? item.title || item.name || item.subject || cut(item.body, 60) : '';
-    const rest = Object.entries(a).filter(([k]) => !['op', 'id'].includes(k)).map(([k, v]) => k + ': ' + cut(v, 80)).join(', ');
+    const rest = Object.entries(a).filter(([k]) => !['op', 'id'].includes(k)).map(([k, v]) => k + ': ' + cut(Array.isArray(v) ? v.join(', ') : v, 200)).join(', ');
     return [cut(name, 80), rest].filter(Boolean).join(' · ');
   }
   // ---- the activity log: everything Anna did, kept on this device ----
   const log = () => (anna().actlog = Array.isArray(anna().actlog) ? anna().actlog : []);
   function note(label, detail, more) { const l = log(); l.push(Object.assign({ at: Date.now(), label, detail: cut(detail, 400) }, more)); if (l.length > 500) l.splice(0, l.length - 500); }
   const mark = act => { const e = log().find(x => x.id === act.id); if (e) e.state = act.state; };
+  const refused = op => { if (FORBIDDEN.test(op)) note('Blocked', String(op).slice(0, 80), { state: 'fail' }); };
   const off = () => !!Brain.options().off;
   function skip(act) { act.state = 'skip'; mark(act); save(); }
   const undos = new Map();   // for changes made since the app was opened
+  // ---- undo that also works after a restart: what each change replaced is kept with it ----
+  const PLACES = { tasks: () => S.tasks, projects: () => S.projects, labels: () => S.labels, notes: () => S.notes, mail: () => S.mail, mailDirs: () => (S.mailDirs = S.mailDirs || []), items: () => MD().items, accounts: () => MD().accounts, tx: () => MD().tx, assets: () => MD().assets, goals: () => MD().goals,
+    timers: () => TK().timers, routines: () => TK().routines, metrics: () => TK().metrics, dishes: () => (TK().dishes = TK().dishes || []) };
+  const VALUES = { balance: [() => S.money, 'balance'], rules: [() => S.money, 'rules'], plan: [() => S.money, 'plan'], diary: [() => TK(), 'diary'], targets: [() => TK(), 'goals'], global: [() => S.look, 'global'], pages: [() => S.look, 'pages'], blocks: [() => S, 'blocks'], planDate: [() => S, 'planDate'], lang: [() => S, 'lang'] };
+  const keyOf = x => x.id || x.name, j = v => (v === undefined ? '' : JSON.stringify(v));
+  const picture = () => ({ lists: Object.fromEntries(Object.entries(PLACES).map(([k, f]) => [k, new Map((f() || []).map((x, i) => [keyOf(x), [i, k === 'mail' ? j({ folder: x.folder, dir: x.dir, starred: x.starred, read: x.read, snoozeUntil: x.snoozeUntil }) : j(x)]]))])), values: Object.fromEntries(Object.entries(VALUES).map(([k, [o, f]]) => [k, j(o()[f])])) });
+  function whatChanged(was) {
+    const now = picture(), out = [];
+    for (const k in PLACES) { const a = was.lists[k], b = now.lists[k];
+      a.forEach(([i, v], id) => { const n = b.get(id); if (!n) out.push({ k, id, at: i, whole: JSON.parse(v) }); else if (n[1] !== v) { const x = JSON.parse(v), y = JSON.parse(n[1]), f = {}; new Set(Object.keys(x).concat(Object.keys(y))).forEach(q => { if (j(x[q]) !== j(y[q])) f[q] = [x[q], j(y[q]), q in x ? 1 : 0]; }); out.push({ k, id, f }); } });
+      b.forEach((_, id) => { if (!a.has(id)) out.push({ k, id, added: 1 }); }); }
+    for (const k in VALUES) if (was.values[k] !== now.values[k]) { if (k === 'diary') { const x = JSON.parse(was.values[k] || '{}'), y = JSON.parse(now.values[k] || '{}'); Object.keys(y).concat(Object.keys(x)).filter((d, i, l) => l.indexOf(d) === i && j(x[d]) !== j(y[d])).forEach(d => out.push({ day: d, old: x[d], now: j(y[d]) })); } else out.push({ v: k, old: was.values[k] ? JSON.parse(was.values[k]) : undefined, now: now.values[k] }); }
+    return out;
+  }
+  // Puts it back. Things you changed yourself since then are left alone.
+  function putBack(back) {
+    let left = 0;
+    back.slice().reverse().forEach(b => {
+      if (b.day) { const T = TK(); T.diary = T.diary || {}; if (j(T.diary[b.day]) !== b.now) { left++; return; } if (b.old === undefined) delete T.diary[b.day]; else T.diary[b.day] = b.old; return; }
+      if (b.v) { const [o, f] = VALUES[b.v]; if (j(o()[f]) !== b.now) { left++; return; } if (b.v === 'lang') setLanguage(b.old); else if (b.old === undefined) delete o()[f]; else o()[f] = b.old; return; }
+      const list = PLACES[b.k](), i = list.findIndex(x => keyOf(x) === b.id || (b.f && b.f.name && x.name === JSON.parse(b.f.name[1] || '""')));
+      if (b.added) { if (i >= 0) list.splice(i, 1); return; }
+      if (b.whole) { if (i < 0) list.splice(b.at, 0, b.whole); return; }
+      if (i < 0) { left++; return; } const x = list[i];
+      for (const f in b.f) { if (j(x[f]) !== b.f[f][1]) { left++; continue; } if (!b.f[f][2]) delete x[f]; else x[f] = b.f[f][0]; }
+      if (b.k === 'mail' && x.gmail) Gmail.changed();
+    });
+    syncBalance(); return left;
+  }
+  // ---- what no change may ever touch, checked in code after every single one ----
+  const lockedNow = () => j([S.connectors, S.mailLock, S.photoAI, S.sync, S.gmailOn, S.gmail, S.money.bank, (S.mail || []).filter(m => m.rec).map(m => [m.id, m.rec]), Object.assign({}, S.anna.llm, { model: '' }), S.anna.autonomy, S.anna.brain && [S.anna.brain.see, S.anna.brain.may, S.anna.brain.off, S.anna.brain.scrub, S.anna.brain.webLocal], S.anna.bob]);
   function run(act) {
     if (off()) { toast('Anna is switched off.'); return false; }
-    try { undos.set(act.id, OPS[act.op][2](act.args)); act.state = 'done'; } catch (e) { act.state = 'fail'; act.why = e.message; }
+    if (BIG.test(act.op) && window.GROBackup && Date.now() - copied > 60000) { copied = Date.now(); window.GROBackup.make('anna').catch(() => {}); }
+    const was = picture(), locked = lockedNow(), bob = /^bob\./.test(act.op);
+    try {
+      const undo = OPS[act.op][2](act.args);
+      if (!bob && lockedNow() !== locked) { undo(); note('Blocked', 'A change tried to touch protected settings: ' + act.op, { state: 'fail' }); throw new Error('that part of GRO is locked'); }
+      undos.set(act.id, undo); act.state = 'done'; act.back = whatChanged(was); if (j(act.back).length > 60000) delete act.back;
+    } catch (e) { act.state = 'fail'; act.why = e.message; }
+    if (act.op === 'visual.make' && act.state === 'done') { delete act.back; act.job = { state: 'starting', at: Date.now() }; Studio.start(act); }
     mark(act); save(); return act.state === 'done';
   }
-  function undo(act) { const f = undos.get(act.id); if (!f) return; f(); undos.delete(act.id); act.state = 'undone'; mark(act); save(); }
+  const BIG = /\.delete$|^plan\.day$|^project\.update$/; let copied = 0;
+  // several at once: a copy of everything is kept first
+  function runAll(acts) { if (acts.length >= 10 && window.GROBackup && Date.now() - copied > 60000) { copied = Date.now(); window.GROBackup.make('anna').catch(() => {}); } acts.forEach(run); return acts.every(a => a.state === 'done'); }
+  const FINAL = /^(?:visual\.make|mail\.draft)$/;   // nothing to take back
+  function undo(act) { if (FINAL.test(act.op)) return false; const f = undos.get(act.id); if (f) f(); else if (act.back) { if (putBack(act.back)) toast('Some of it was changed since then and stays as it is.'); } else return false; undos.delete(act.id); delete act.back; act.state = 'undone'; mark(act); save(); return true; }
   // Turns what the model asked for into changes; some run at once, the rest wait for the person.
   // changes that always wait for the button itself, such as deleting
+  // the parts of a change that can be edited by hand before allowing it
+  const fields = act => Object.entries(act.args).filter(([k, v]) => !/^(?:id|ids|op|src|kind|credits|seconds|aspect|mode|remember|p|c|f)$/.test(k) && (typeof v === 'string' || typeof v === 'number')).map(([k, v]) => [k, v, /^(?:due|date|deadline)$/.test(k) ? 'date' : /^(?:time|from|until)$/.test(k) ? 'time' : typeof v === 'number' ? 'number' : /^(?:notes|text|body)$/.test(k) ? 'long' : 'text']);
+  function change(act, values) {
+    const args = Object.assign({}, act.args); for (const k in values) { if (values[k] === '') delete args[k]; else args[k] = values[k]; }
+    if (act.op === 'food.add' && args.src && (args.kcal !== act.args.kcal || args.grams !== act.args.grams)) delete args.src;
+    const bad = trial({ op: act.op, args }); if (bad) return bad; act.args = args; act.detail = detail(act.op, Object.assign({ op: act.op }, args)); return '';
+  }
   // Would it work? Tried on a copy of the data, so the person never gets a button that fails. Gives the reason if not.
-  let testing = false;
-  const CANT_TRY = /^(?:mail|bob|language|look)\./;
+  const CANT_TRY = /^(?:mail\.draft|visual|bob|language|look|page|reminders)\b/;
   function trial(act) {
-    if (CANT_TRY.test(act.op)) { if (/^mail\./.test(act.op) && !S.mail.some(m => m.id === act.args.id)) return 'no email with that id'; return ''; }
+    if (CANT_TRY.test(act.op)) { if (act.op === 'mail.draft' && !act.args.id) return act.args.body ? '' : 'the text is missing'; if (act.op === 'mail.draft') return !act.args.body ? 'the text is missing' : S.mail.some(m => m.id === act.args.id) ? '' : 'no email with that id'; return ''; }
     const real = S; testing = true;
     try { S = JSON.parse(JSON.stringify(real)); OPS[act.op][2](act.args); return ''; } catch (e) { return e.message; } finally { S = real; testing = false; }
   }
+  // a whole list, one after the other on the same copy: "make a folder and move the mail into it"
+  function trialAll(acts) {
+    const real = S, out = []; testing = true;
+    try { S = JSON.parse(JSON.stringify(real)); for (const a of acts) { if (CANT_TRY.test(a.op)) { testing = false; const c = S; S = real; out.push(trial(a)); S = c; testing = true; continue; } try { OPS[a.op][2](a.args); out.push(''); } catch (e) { out.push(e.message); } } } finally { S = real; testing = false; }
+    return out;
+  }
+  const FORBIDDEN = /send|password|passphrase|\bpin\b|\bkey|token|sync|permission|autonomy|connector|record|lock|security|backup|export|share|upload/i;
   const careful = op => !OPS[op] || !!OPS[op][3];
   function propose(changes, outside) {
-    const acts = [], results = [], mode = anna().autonomy;
+    const acts = [], results = [];
     if (typeof changes === 'string') { try { changes = JSON.parse(changes); } catch (e) { changes = []; } }
-    (Array.isArray(changes) ? changes : changes && changes.op ? [changes] : []).slice(0, 50).forEach(c => {
-      if (c && typeof c.op === 'string') c = Object.assign({}, c, { op: c.op.replace(/\.(remove|erase)$/, '.delete').replace(/\.(edit|change|rewrite|rename)$/, '.update').replace(/\.(complete|finish)$/, '.done') });
+    (Array.isArray(changes) ? changes : changes && changes.op ? [changes] : []).flatMap(c => (c && Array.isArray(c.ids) ? c.ids.map(id => { const { ids, ...rest } = c; return Object.assign(rest, { id }); }) : [c])).slice(0, 200).forEach(c => {
+      if (c && FORBIDDEN.test(c.op)) note('Blocked', String(c.op).slice(0, 80), { state: 'fail' });
+      if (c && typeof c.op === 'string' && !OPS[c.op]) c = Object.assign({}, c, { op: c.op.replace(/\.(remove|erase)$/, '.delete').replace(/\.(edit|change|rewrite|rename)$/, '.update').replace(/\.(complete|finish)$/, '.done') });
       if (c && c.op === 'task.update' && c.done !== undefined) { const { op, done, ...rest } = c; if (Object.keys(rest).every(k => k === 'id' || k === 'title' || k === 'match')) c = { op: 'task.done', id: c.id, match: c.match, done: done !== false }; }
       const def = c && OPS[c.op];
       if (off()) return results.push({ op: c && c.op, result: 'not made: Anna is switched off' });
-      if (!def) return results.push({ op: c && c.op, result: 'unknown operation' });
+      const mode = def ? { auto: 'auto', read: 'suggest' }[Brain.may(def[1] || 'app')] || 'ask' : 'ask';
+      if (!def || (LOCAL.has(c.op) && !Brain.isLocal())) return results.push({ op: c && c.op, result: 'unknown operation' });
       if (def[1] && !see()[def[1]]) return results.push({ op: c.op, result: 'not allowed: the person has not let Anna read this area' });
       if (mode === 'suggest') return results.push({ op: c.op, result: 'not made: Anna may only suggest' });
       const args = Object.assign({}, c); delete args.op;
@@ -295,7 +355,7 @@ const Hands = (() => {
       const act = { id: uid(), op: c.op, args, label: def[0], detail: detail(c.op, Object.assign({ op: c.op }, args)), state: 'wait' };
       acts.push(act); note(act.label, act.detail, { id: act.id, state: 'wait' });
       // Mail and web pages are written by other people, so nothing runs by itself in an answer that read them.
-      if (mode === 'auto' && !def[3] && !outside) results.push({ op: c.op, result: run(act) ? 'done' : 'failed: ' + act.why });
+      if (mode === 'auto' && !def[3] && !outside && c.op !== 'mail.draft') results.push({ op: c.op, result: run(act) ? 'done' : 'failed: ' + act.why });
       else results.push({ op: c.op, result: 'shown to the person, waiting for them to allow it' });
     });
     return { acts, results };
@@ -323,5 +383,9 @@ const Hands = (() => {
   TOOLS.push({ type: 'function', function: { name: 'read_email', description: 'The whole text of one email. Get the id from read_app mail.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } } });
   // no arguments on purpose: the model decides whether to search, never what is sent
   const WEB = { type: 'function', function: { name: 'web_search', description: 'Search the internet for what the person asked, using their own words.', parameters: { type: 'object', properties: {} } } };
-  return { careful, trial, known: op => !!OPS[op], HELP, TOOLS, WEB, readMail, read, propose, run, undo, skip, note, log, canUndo: act => undos.has(act.id) };
+  // more operations for local models, see more.js; an existing one is replaced by its fuller form
+  const LOCAL = new Set();
+  const extend = more => Object.entries(more).forEach(([k, v]) => { if (!OPS[k]) LOCAL.add(k); OPS[k] = v; });
+  const kit = { cut, need, num, ymd, hm, by, oneOf, edit, pick, added, removed, named, many, settled, money2, account, asset, mail, inDiary, listItems, mealNow, clock, fresh };
+  return { trialAll, fields, change, refused, kit, extend, runAll, careful, trial, known: op => !!OPS[op], HELP, TOOLS, WEB, readMail, read, propose, run, undo, skip, note, log, canUndo: act => !FINAL.test(act.op) && (undos.has(act.id) || !!act.back) };
 })();

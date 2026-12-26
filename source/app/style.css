@@ -815,3 +815,10 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .bobcode { font-size:28px; font-weight:700; letter-spacing:.08em; text-align:center; color:#ffdf9e; }
 .bobpanel .frow select { color:var(--ink); background:var(--soft); border:1px solid var(--line); border-radius:var(--rb); padding:6px 8px; } .bobpanel .frow input:not([type=color]), .bobpanel .frow textarea, .bobpanel .frow select { width:100%; } .bobpanel .hint { overflow-wrap:anywhere; }
 .boblimit { display:flex; align-items:center; gap:6px; } .boblimit span { flex:1; } .boblimit small { color:var(--muted); } .boblimit input { width:92px; color:var(--ink); background:var(--soft); border:1px solid var(--line); border-radius:var(--rb); padding:5px 8px; text-align:right; }
+.chatlog .act.pick { flex-direction:column; align-items:stretch; } .chatlog .act.pick button { text-align:left; white-space:normal; }
+.chatlog .actedit { flex:1 1 100%; display:grid; gap:8px; } .chatlog .actedit label { display:grid; gap:3px; } .chatlog .actedit input, .chatlog .actedit textarea { width:100%; min-width:0; } .chatlog .act .why { flex:1 1 100%; color:#ffb4a8; font-weight:400; }
+.maybox { display:grid; gap:8px; } .annaset .maybox label { display:flex; flex-direction:row; align-items:center; text-align:left; justify-content:space-between; gap:12px; } .annaset .maybox select { width:auto; min-width:150px; }
+.projdesc { white-space:pre-wrap; color:var(--muted); margin:0 0 14px; overflow-wrap:anywhere; }
+.aplan input.need { outline:2px solid #ffb4a8; }
+.chatlog .act.tall { flex-wrap:wrap; } .chatlog .act.tall > span { flex:1 1 100%; order:-1; } .chatlog .act.tall > small:first-child { flex:1 1 100%; order:-2; }
+.studio { margin-top:8px; display:grid; gap:8px; } .studio .made img, .studio .made video { width:100%; max-height:60vh; object-fit:contain; border-radius:10px; display:block; }

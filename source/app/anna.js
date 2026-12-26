@@ -231,7 +231,14 @@ const Talk = (() => {
   // the microphone never stays open out of sight
   window.addEventListener('hashchange', () => { if (location.hash !== '#anna') end('Voice mode off.'); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) end(); });
-  return { toggle, end, watch };
+  // called by name: with the request in the same sentence, or without one, then she listens
+  async function begin(command) {
+    if (on) return; on = true; const mine = ++run; Speech.hush(); Speech.unlock(); Wake.release(); show();
+    if (!command) return listen(mine);
+    local = await Speech.available(); if (mine !== run) return; AnnaUI.spoken = true; const interrupted = new Promise(done => { cut = done; });
+    const answered = await Promise.race([submitRequest(command), interrupted]); if (mine !== run) return; if (answered) listen(mine); else end();
+  }
+  return { toggle, begin, end, watch };
 })();
 
 // ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
@@ -723,6 +730,7 @@ function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
 }
 Views.anna = {
   render(root) {
+    Brain.warm();
     const a = anna();
     Brain.adopt();
     const send = () => { const v = input.value; AnnaUI.draft = ''; if (v.trim()) submitRequest(v); else setOpen(false); };
@@ -791,7 +799,6 @@ function annaSettings() {
       fill(box, el('h2', {}, 'Anna settings'),
         el('h4', {}, 'General'),
         el('label', {}, 'Name', el('input', { value: a.name, onchange: e => { a.name = e.target.value.trim() || 'Anna'; commit(); draw(); } })),
-        el('label', {}, 'When Anna wants to act', sel([['ask', 'Ask me first (recommended)'], ['auto', 'Make changes, ask before deleting'], ['suggest', 'Only suggest, never act']], a.autonomy, { onchange: e => { a.autonomy = e.target.value; save(); } })),
         el('h4', {}, 'Language model'),
         el('div', { class: a.llm.provider === 'local' ? 'grid2' : '' },
           el('label', {}, 'Provider', sel([['none', 'Not connected'], ['local', 'Local model'], ['deepseek', 'DeepSeek'], ...(['none', 'local', 'deepseek'].includes(a.llm.provider) ? [] : [[a.llm.provider, 'Other']])], a.llm.provider, { onchange: e => { const kept = a.llm.saved = a.llm.saved || {}; if (a.llm.key) kept[a.llm.provider] = a.llm.key; a.llm.provider = e.target.value; if (kept[a.llm.provider]) a.llm.key = kept[a.llm.provider]; else delete a.llm.key; a.llm.model = ''; save(); draw(); } })),
@@ -810,8 +817,8 @@ function annaSettings() {
           const now = a.voice.volume === undefined ? 100 : Math.round(a.voice.volume * 100), shown = el('b', {}, now + ' %');
           return el('label', {}, 'Voice volume', el('div', { class: 'inline' }, el('input', { type: 'range', min: 0, max: 100, step: 5, value: now, class: 'grow', 'aria-label': 'Voice volume', oninput: e => { a.voice.volume = e.target.value / 100; shown.textContent = e.target.value + ' %'; Speech.setVolume(); save(); } }), shown));
         })(),
-        window.groDesktop ? el('p', { class: 'hint' }, 'In the Windows app, voice mode needs Speaches running on this PC.') : [el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!a.voice.wake, onchange: e => { a.voice.wake = e.target.checked; Wake.retry(); save(); } }), 'Listen for “Hey Anna”'),
-          el('p', { class: 'hint' }, 'Only while GRO is open and on screen. Your browser turns speech into text and may send the audio to its maker, such as Google or Microsoft.')],
+        [el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!a.voice.wake, onchange: e => { a.voice.wake = e.target.checked; Wake.retry(); save(); } }), 'Listen for “Hey Anna”'),
+          el('p', { class: 'hint' }, window.groDesktop ? 'Works while GRO is open, also behind other windows. Needs Speaches running on this PC; the sound never leaves it.' : 'Works while GRO is open and on screen. With Speaches the sound stays on this computer; without it your browser may send it to its maker, such as Google or Microsoft.')],
         el('p', { class: 'hint' }, 'To edit an agent, click its planet.'),
         el('div', { class: 'dlg-actions' },
           el('button', { onclick: () => { const g = { id: uid(), name: 'New agent', enabled: true, role: 'Describe what this agent does.', instructions: '' }; a.agents.push(g); anna(); AnnaUI.sel = g.id; commit(); close(); } }, 'Add agent'),

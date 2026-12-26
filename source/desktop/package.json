@@ -1,7 +1,7 @@
 {
   "name": "gro",
   "productName": "GRO",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "description": "GRO: calendar, mail, notes, tasks and money in one app",
   "author": "GRO",
   "main": "main.js",

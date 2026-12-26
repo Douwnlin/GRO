@@ -295,7 +295,7 @@ Views.tasks = {
         !total && !v.noAdd && !p ? el('p', { class: 'empty big' }, TaskUI.view === 'today' ? '🎉 You are all done for today.' : 'Nothing here yet.') : null,
         !total && (v.noAdd) ? el('p', { class: 'empty' }, TaskUI.view === 'done' ? 'Nothing completed yet.' : v.search ? (TaskUI.q ? 'No matches.' : 'No tasks yet.') : 'No tasks.') : null);
     }
-    root.replaceChildren(el('div', { class: 'tasks' }, side, el('div', { class: 'tmain-col' + (board ? ' wide' : '') }, head, body)));
+    root.replaceChildren(el('div', { class: 'tasks' }, side, el('div', { class: 'tmain-col' + (board ? ' wide' : '') }, head, p && p.desc ? el('p', { class: 'projdesc', 'data-user': '' }, p.desc) : null, body)));
     if (TaskUI.view === 'upcoming' && TaskUI.upDays < UP_MAX && window.IntersectionObserver) {
       const end = el('div', { class: 'upend' }); $('.tlist').append(end);
       const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); TaskUI.upDays = Math.min(UP_MAX, TaskUI.upDays + 30); App.render(); } }, { rootMargin: '600px' });
@@ -403,7 +403,7 @@ function editList(kind, name) {
     const swatches = el('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, [...new Set([item.color, ...PALETTE])].filter(c => /^#/.test(c)).map(c => el('button', {
       type: 'button', class: 'swatch' + (c === color ? ' on' : ''), title: c, 'aria-label': 'Colour ' + c, style: `--sw:${c}`,
       onclick: e => { color = c; [...swatches.children].forEach(x => x.classList.toggle('on', x === e.currentTarget)); } })));
-    const err = el('p', { class: 'hint err' });
+    const err = el('p', { class: 'hint err' }), about = el('textarea', { rows: 4, maxlength: 8000, placeholder: 'Description', value: item.desc || '', 'data-user': '' });
     const done = view => { close(); TaskUI.view = view; commit(); };
     const submit = e => {
       e.preventDefault();
@@ -412,7 +412,7 @@ function editList(kind, name) {
       const list = project ? S.projects : S.labels;
       if (list.some(x => x !== item && x.name.toLowerCase() === next.toLowerCase())) return (err.textContent = 'That name is already used.');
       const was = item.name, shown = TaskUI.view === kind + ':' + was;
-      item.color = color; item.name = next;
+      item.color = color; item.name = next; if (project) item.desc = about.value.trim();
       if (next !== was) S.tasks.forEach(t => { if (project) { if (t.project === was) t.project = next; } else t.labels = t.labels.map(l => l === was ? next : l); });
       done(shown ? kind + ':' + next : TaskUI.view);
     };
@@ -423,6 +423,7 @@ function editList(kind, name) {
     };
     setTimeout(() => { input.focus(); input.select(); }, 30);
     return el('form', { class: 'dlg-body', onsubmit: submit }, el('h2', {}, project ? 'Edit project' : 'Edit label'), input,
+      project ? about : null,
       el('div', { class: 'mfield' }, el('span', {}, 'Colour'), swatches), err,
       el('div', { class: 'dlg-actions' },
         el('button', { type: 'button', class: 'ghost danger', onclick: remove }, project ? 'Delete project' : 'Delete label'),

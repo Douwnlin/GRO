@@ -97,7 +97,7 @@ function backupPanel() {
       el('span', { class: 'grow' }), el('button', { onclick: close }, 'Cancel'),
       el('button', { class: 'primary', onclick: () => { close(); B.restore(rec, 'add'); } }, 'Add missing'))));
   const row = x => el('div', { class: 'bkrow' },
-    el('div', { class: 'grow' }, el('b', { 'data-user': '1' }, when(x)), x.kind === 'before' ? el('small', {}, 'Before last restore') : x.kind === 'manual' ? el('small', {}, 'Made by you') : null,
+    el('div', { class: 'grow' }, el('b', { 'data-user': '1' }, when(x)), x.kind === 'before' ? el('small', {}, 'Before last restore') : x.kind === 'anna' ? el('small', {}, 'Before a big change by Anna') : x.kind === 'manual' ? el('small', {}, 'Made by you') : null,
       el('div', { class: 'bkcounts' }, [['Tasks', 'tasks'], ['Projects', 'projects'], ['Labels', 'labels'], ['Notes', 'notes']].map(([label, k]) => el('span', {}, el('span', {}, label), ' ', el('span', { 'data-user': '1' }, String(x.counts[k])))))),
     el('button', { onclick: () => ask(x) }, 'Restore'));
   return el('div', { class: 'sblock' },

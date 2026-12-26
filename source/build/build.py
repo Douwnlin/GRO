@@ -31,7 +31,7 @@ open(os.path.join(dd, 'version.json'), 'w').write(json.dumps({'version': V, 'nat
 
 if '--installer' in sys.argv:
     stage = os.path.join(tmp, 'inst'); app = os.path.join(stage, 'app'); shutil.copytree(desk, app)
-    for f in ['main.js', 'preload.js', 'package.json', 'icon.ico']: shutil.copy(s('desktop', f), app)
+    for f in ['main.js', 'higgsfield.js', 'preload.js', 'package.json', 'icon.ico']: shutil.copy(s('desktop', f), app)
     subprocess.run(['npm', 'install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock'], cwd=app, check=True)
     for f in ['install.ps1', 'installer.nsi', 'icon.ico']: shutil.copy(s('desktop', f), stage)
     subprocess.run(['makensis', '-V2', 'installer.nsi'], cwd=stage, check=True)

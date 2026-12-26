@@ -113,7 +113,7 @@ function gmailCard() {
 function connectorsPanel() {
   const list = connList();
   return el('div', { class: 'sblock' },
-    gmailCard(),
+    gmailCard(), Studio.settingsCard(card),
     list.length ? el('div', { class: 'conns' }, list.map(c => SetUI.editId === c.id ? el('div', { class: 'conn editing' }, connectorForm(c)) :
       el('div', { class: 'conn' + (c.enabled ? '' : ' offc') },
         el('div', { class: 'cmain' }, el('b', { 'data-user': '1' }, c.name), el('span', { class: 'ctag' }, (CONN_TYPES.find(t => t[0] === c.type) || CONN_TYPES[0])[1]), el('span', { class: 'ctag' }, 'Not connected'),
