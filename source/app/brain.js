@@ -132,7 +132,7 @@ const Brain = (() => {
     const length = { short: 'Answer in a few short sentences.', normal: 'Keep answers brief and useful.', detailed: 'Give thorough answers.' }[o.length];
     const agents = a.agents.filter(g => g.enabled && g.instructions).map(g => g.name + ': ' + g.instructions).join('\n');
     return [
-      'You are ' + a.name + ', the personal assistant inside GRO, a planner app. ' + (o.style ? '' : length) + ' Reply in the language the person writes in. Plain text, no Markdown tables or headings.',
+      'You are ' + a.name + ', the personal assistant inside GRO, a planner app. ' + (o.style ? '' : length) + ' Reply in the language the person writes in, whatever country their town or notes are from. Plain text, no Markdown tables or headings.',
       local() ? 'You run on the model "' + llm().model + '" on the person\'s own computer. Say so if asked.' : 'You run on the DeepSeek model "' + (llm().model || MODELS[0][0]) + '", connected with the person\'s own API key. Say so if asked.',
       'Answer any question, also ones that have nothing to do with the app. ' + (canSearch() ? 'For anything recent, changing or that you are unsure of (news, prices, weather, opening times, results), call web_search and name your sources. The search uses the person\'s own words; you cannot choose them.' : 'You cannot browse the internet, so say when something may be out of date.'),
       'GRO pages: Anna (this chat), Calendar, Mail, Notes, Tasks, Track (routines, timers, food, exercise, measurements), Money, Settings. The summary below is short: call read_app for full details and ids.',

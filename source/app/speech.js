@@ -86,7 +86,18 @@ const Speech = (() => {
   // sound may only be played later if it was switched on by a click
   const unlock = () => { if (window.AudioContext) { audio = audio || new AudioContext(); audio.resume(); } };
   // ---- speaking ----
-  const german = t => /[äöüß]/i.test(t) || (t.match(/\b(ich|und|nicht|ist|der|die|das|ein|eine|du|mit|für|auf)\b/gi) || []).length >= 2;
+  // by the small everyday words, never by names: a town such as Schlüsselpfeld in an English reply stays English.
+  // Only when neither language shows does the dictation language decide.
+  const DE = /^(ich|und|nicht|ist|der|das|ein|eine|einen|du|dein|deine|mit|auf|es|sie|wir|ja|nein|auch|noch|heute|morgen|uhr|zu|den|dem|wird|kann|habe|hast|sind|erledigt|gerne|schön|gespeichert|alles|klar|gut)$/;
+  const EN = /^(the|and|is|are|you|your|to|of|it|for|on|with|i|today|tomorrow|have|has|will|can|at|a|an|this|that|added|done|sure)$/;
+  function german(t) {
+    let de = 0, en = 0;
+    for (const word of String(t).match(/\p{L}+/gu) || []) {
+      const w = word.toLowerCase();
+      if (DE.test(w) || (word === w && /[äöüß]/.test(w))) de++; else if (EN.test(w)) en++;
+    }
+    return de === en ? /^de/.test(anna().voice.lang || '') : de > en;
+  }
   const plain = t => String(t || '').replace(/https?:\/\/\S+/g, '').replace(/[*_#`>|]+/g, '').replace(/\s+/g, ' ').trim();
   // ---- pacing: one sentence or line at a time with a breath between, and a little longer at commas ----
   const BREATH = 0.45, LINE = 0.55, COMMA = 0.2;
