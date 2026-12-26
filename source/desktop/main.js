@@ -151,6 +151,55 @@ app.on('web-contents-created', (e, wc) => {
   });
 });
 
+// ---- Google sign-in for Gmail. Google does not allow it inside an app window, so it happens in the normal browser. Google
+// sends the answer to an address on this computer, which only listens while a sign-in is under way. The access key lasts
+// about an hour and is handed to the page; nothing is written to disk here. ----
+const G_PORT = 42813, G_HOME = `http://localhost:${G_PORT}`;
+const G_SCOPE = 'https://www.googleapis.com/auth/gmail.modify';
+const G_PAGE = `<!doctype html><meta charset="utf-8"><title>GRO</title><body style="font:16px system-ui;padding:40px"><p id="m">Finishing sign-in…</p><script>
+const a = location.hash.slice(1); history.replaceState(null, '', '/');
+fetch('/done', { method: 'POST', body: a }).then(r => { m.textContent = r.ok ? 'Done. You can close this tab and go back to GRO.' : 'That did not work. Try again from GRO.'; }, () => { m.textContent = 'GRO is no longer waiting. Try again from GRO.'; });
+</script>`;
+let signing = null;
+function googleSignIn(clientId) {
+  if (signing) signing.stop({ error: 'replaced' });
+  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(String(clientId))) return { error: 'bad client id' };
+  const state = require('crypto').randomBytes(24).toString('hex'), servers = [];
+  return new Promise(resolve => {
+    const me = signing = { stop: answer => { if (signing !== me) return; signing = null; clearTimeout(timer); servers.forEach(x => x.close()); resolve(answer); } };
+    const timer = setTimeout(() => me.stop({ error: 'timeout' }), 5 * 60 * 1000);
+    const serve = (req, res) => {
+      const done = (code, body, type) => { res.writeHead(code, { 'content-type': type || 'text/plain', 'cache-control': 'no-store', connection: 'close' }); res.end(body || ''); };
+      if (req.headers.host !== `localhost:${G_PORT}`) return done(403);
+      if (req.method === 'GET' && req.url.split('?')[0] === '/') return done(200, G_PAGE, 'text/html; charset=utf-8');
+      if (req.method !== 'POST' || req.url !== '/done' || req.headers.origin !== G_HOME) return done(404);
+      let body = '';
+      req.on('data', d => { body += d; if (body.length > 8000) req.destroy(); });
+      req.on('end', () => {
+        const q = new URLSearchParams(body);
+        if (q.get('state') !== state) return done(400);   // not the sign-in GRO started
+        const token = q.get('access_token');
+        done(200);
+        me.stop(token && String(q.get('scope') || G_SCOPE).includes(G_SCOPE) ? { token, expiresIn: +q.get('expires_in') || 3600 } : { error: 'denied' });
+        if (main && !main.isDestroyed()) { if (main.isMinimized()) main.restore(); main.focus(); }
+      });
+    };
+    // "localhost" can mean either address; only this computer can reach them
+    let up = 0, failed = 0;
+    ['127.0.0.1', '::1'].forEach(host => {
+      const x = require('http').createServer(serve);
+      x.on('error', () => { if (++failed === 2) me.stop({ error: 'port busy' }); else if (up) open(); });
+      x.listen(G_PORT, host, () => { up++; if (up + failed === 2) open(); });
+      servers.push(x);
+    });
+    let opened = false;
+    function open() {
+      if (opened || signing !== me) return; opened = true;
+      shell.openExternal('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: clientId, redirect_uri: G_HOME + '/', response_type: 'token', scope: G_SCOPE, state }));
+    }
+  });
+}
+
 app.whenReady().then(() => {
   markShortcuts();
   // only what GRO uses: the microphone and camera, notifications, copying and full screen
@@ -167,6 +216,7 @@ app.whenReady().then(() => {
   ipcMain.handle('gro:pop', (e, id) => fromMain(e) && openPage(id));
   ipcMain.on('gro:focus', (e, id) => { const w = pops[id]; if (w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.focus(); } });
   ipcMain.handle('gro:list', () => Object.keys(pops));
+  ipcMain.handle('gro:google', (e, id) => (fromMain(e) ? googleSignIn(id) : { error: 'not allowed' }));
   ipcMain.handle('gro:update:info', e => fromMain(e) ? { version: webRoot().version, source: webRoot().source, shell: app.getVersion(), url: getUrl() } : null);
   ipcMain.handle('gro:update:setUrl', (e, url) => { if (!fromMain(e)) return false; url = url.trim(); if (url && !urlOk(url)) return false; fs.writeFileSync(settingsFile(), JSON.stringify({ url })); return true; });
   ipcMain.handle('gro:update:check', (e) => fromMain(e) ? wrap(checkOnline)() : { status: 'error', message: 'Not allowed.' });

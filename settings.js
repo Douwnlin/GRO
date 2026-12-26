@@ -108,7 +108,7 @@ function gmailCard() {
         el('button', { class: live ? '' : 'primary', type: 'button', onclick: keep }, 'Save key'),
         live ? el('button', { class: 'primary', type: 'button', onclick: () => { if (keep() && id.value.trim()) Gmail.connect(); } }, Gmail.token() ? 'Sign in again' : 'Connect Gmail') : null,
         live && Gmail.linked() ? el('button', { class: 'ghost danger', type: 'button', onclick: () => Gmail.disconnect() }, 'Disconnect') : null),
-      el('p', { class: 'hint' }, live ? 'Sign-in lasts about an hour, then tap Reconnect. Previews are encrypted with your other data.' : 'Gmail opens in the web and phone app. The key saved here reaches them through sync.')));
+      el('p', { class: 'hint' }, live ? 'Sign-in lasts about an hour, then tap Reconnect. Previews are encrypted with your other data.' : 'To open Gmail here, install the newest Windows app.')));
 }
 function connectorsPanel() {
   const list = connList();

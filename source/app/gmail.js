@@ -8,8 +8,10 @@ const Gmail = (function () {
   const bodies = {};
   const st = { busy: false, err: '', address: '', last: 0 };
   const ss = window.sessionStorage;
-  const supported = () => !window.groDesktop && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname));
-  const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+  // the Windows app signs in through the normal browser (from shell 1.5.3); the web app is sent to Google and back
+  const desk = () => !!(window.groDesktop && window.groDesktop.google);
+  const supported = () => desk() || (!window.groDesktop && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname)));
+  const redirectUri = () => desk() ? 'http://localhost:42813/' : location.origin + location.pathname.replace(/index\.html$/, '');
   const who = () => (window.GROVault && GROVault.user ? GROVault.user() : '');
   const token = () => { try { const t = JSON.parse(ss.getItem(TK)); return t && t.u === who() && Date.now() < t.exp ? t.t : ''; } catch (e) { return ''; } };
   const linked = () => !!S.gmailOn;
@@ -18,11 +20,24 @@ const Gmail = (function () {
   function connect() {
     const id = String(S.gmailClient || '').trim();
     if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return toast('Add your Google client ID first.');
+    if (desk()) return void connectDesktop(id);
     const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
     ss.setItem(ST, state + '|' + who());
     save();
     const q = new URLSearchParams({ client_id: id, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, state });
     setTimeout(() => location.assign(AUTH + '?' + q), 300);   // gives the saved data a moment to reach the disk
+  }
+  const keepToken = (token, seconds) => { ss.setItem(TK, JSON.stringify({ u: who(), t: token, exp: Date.now() + (Math.max(60, seconds || 3600) - 30) * 1000 })); S.gmailOn = true; save(); };
+  async function connectDesktop(id) {
+    const user = who(); save(); st.err = '';
+    toast('Sign in to Google in your browser, then come back to GRO.');
+    const a = await window.groDesktop.google(id);
+    if (a.error === 'replaced' || user !== who()) return;
+    if (a.token) keepToken(a.token, a.expiresIn);
+    else st.err = a.error === 'port busy' ? 'Sign-in could not start on this computer. Close other copies of GRO and try again.' : a.error === 'timeout' ? 'Sign-in took too long. Try again.' : 'Google did not allow access.';
+    if (st.err) toast(st.err);
+    App.render();
+    if (a.token) { await refresh(); const d = takeDraft(); if (d) composeMail(d); }
   }
   // Which folder (or snooze) each message of an account is in. It outlasts a disconnect, travels with sync, and holds only Gmail's message numbers.
   function remember() {
@@ -56,8 +71,7 @@ const Gmail = (function () {
     if (!expected || p.get('state') !== expected || user !== who()) return;
     if (p.get('error')) { st.err = 'Google did not allow access.'; return; }
     if (!String(p.get('scope') || SCOPE).includes(SCOPE)) { st.err = 'Google did not allow access.'; return; }
-    ss.setItem(TK, JSON.stringify({ u: who(), t: p.get('access_token'), exp: Date.now() + (Math.max(60, +p.get('expires_in') || 3600) - 30) * 1000 }));
-    S.gmailOn = true; save();
+    keepToken(p.get('access_token'), +p.get('expires_in'));
   }
 
   async function api(path, opt = {}) {
@@ -205,6 +219,6 @@ const Gmail = (function () {
     const d = takeDraft(); if (d) setTimeout(() => composeMail(d), 50);
   }
 
-  if (supported()) takeAnswer();
+  if (supported() && !desk()) takeAnswer();
   return { supported, redirectUri, linked, token, connect, disconnect, refresh, changed, load, bodyOf, fullText, send, keepDraft, opened, status: () => st };
 })();
