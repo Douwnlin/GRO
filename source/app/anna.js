@@ -503,7 +503,7 @@ const agentStat = id => ({ tasks: agentCount(id) + ' open tasks', calendar: agen
 function project(x, y, z, W, H) {
   const cy = Math.cos(Galaxy.yaw), sy = Math.sin(Galaxy.yaw), cp = Math.cos(Galaxy.pitch), sp = Math.sin(Galaxy.pitch), cr = Math.cos(Galaxy.roll), sr = Math.sin(Galaxy.roll);
   const x1 = x * cy - z * sy, z1 = x * sy + z * cy, y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
-  const fit = Math.max(0.28, Math.min(1.6, Math.min(W / 1300, H / 740))), D = 12000;   // a long lens: the near side of the belt stays on screen
+  const fit = Math.max(0.28, Math.min(1.6, Math.min(W / 1300, H / 740))), D = 20000;   // a long lens: the near side of the belt stays on screen
   const far = (D / (D - z2)) * Galaxy.zoom, k = far * Math.max(0.55, fit * 1.05), sx = x1 * far * fit, sy2 = -y1 * far * fit;
   return { x: (Galaxy.cx || W / 2) + sx * cr - sy2 * sr, y: H / 2 + sx * sr + sy2 * cr, k, z: z2, v: [x1, y1, z2] };
 }
@@ -513,12 +513,12 @@ const ROCK_TINTS = [['#5d5248', '#b3a28a'], ['#4b4a52', '#9d9ba6'], ['#6a4f3c', 
 const BELT = (() => {
   const rand = seedRand(404), bell = () => (rand() + rand() + rand()) / 3;   // thickest in the middle, thinning to both sides
   const make = (kind, i) => ({ kind, th: rand() * Math.PI * 2, out: (bell() - 0.5) * (kind < 0 ? 1.45 : 1.15) + 0.5, lift: (bell() - 0.5) * (kind < 0 ? 60 : 44), speed: 0.011 + rand() * 0.007,
-    size: kind === 2 ? 9 + rand() * 8 : kind === 1 ? 2.2 + rand() * 2.6 : kind === 0 ? 0.6 + rand() * 1.3 : kind === -1 ? 0.5 + rand() * 0.9 : 70 + rand() * 80,
-    shade: kind === -2 ? 0.006 + rand() * 0.007 : kind === -1 ? 0.05 + rand() * 0.07 : 0.45 + rand() * 0.45,
+    size: kind === 2 ? 6 + rand() * 6 : kind === 1 ? 2.2 + rand() * 2.6 : kind === 0 ? 0.6 + rand() * 1.3 : kind === -1 ? 0.5 + rand() * 0.9 : 34 + rand() * 40,
+    shade: kind === -2 ? 0.016 + rand() * 0.018 : kind === -1 ? 0.076 + rand() * 0.104 : 0.45 + rand() * 0.45,
     tint: (rand() * 4) | 0, spin: (rand() - 0.5) * 0.7, shape: kind > 0 ? Array.from({ length: 8 }, () => 0.62 + rand() * 0.6) : null });
   const many = (n, kind) => Array.from({ length: n }, (_, i) => make(kind, i));
   // patches of haze, fine dust, gravel, stones and a few boulders
-  return [...many(320, -2), ...many(4200, -1), ...many(3600, 0), ...many(600, 1), ...many(56, 2)];
+  return [...many(150, -2), ...many(2200, -1), ...many(1900, 0), ...many(300, 1), ...many(28, 2)];
 })();
 let hazeArt = null;
 const haze = () => {
@@ -531,18 +531,18 @@ const haze = () => {
 function beltRocks(time, W, H, sun) {
   // the gap covers the largest planet, its moon and rings; on small screens bodies are drawn relatively larger, so it grows
   const fit = Math.max(0.28, Math.min(1.6, Math.min(W / 1300, H / 740)));
-  const inner = Math.max(RINGS[5] * 1.8, RINGS[5] + 100 * Math.max(0.55, fit * 1.05) / fit + 20);   // the short half-axis, and never less than this
+  const inner = Math.max(RINGS[5] * 4.8, RINGS[5] + 100 * Math.max(0.55, fit * 1.05) / fit + 20);   // the short half-axis, and never less than this
   // the long axis runs across a wide screen and into the depth of a tall one, as the view starts out
   const across = W >= H ? 1.15 : 1, deep = W >= H ? 1 : 1.35, c = Math.cos(0.6), s = Math.sin(0.6), o = ORBITS[5];
   return BELT.map(a => {
-    const R = inner + a.out * 720, th = a.th + time * a.speed, u = Math.cos(th) * R * across, v = Math.sin(th) * R * deep;
+    const R = inner + a.out * 180, th = a.th + time * a.speed, u = Math.cos(th) * R * across, v = Math.sin(th) * R * deep;
     const x = u * c + v * s, z = v * c - u * s, y = (x * Math.sin(o.n) + z * Math.cos(o.n)) * Math.tan(o.inc);
     const p = project(x, y + a.lift, z, W, H);
     return { a, p, time, sun, grow: W >= H ? 1.38 : 1 };
   }).filter(r => r.p.x > -20 && r.p.x < W + 20 && r.p.y > -20 && r.p.y < H + 20).sort((x, y) => x.p.z - y.p.z);
 }
 function drawRock(ctx, { a, p, time, sun, grow }) {
-  const r = Math.max(a.size * Math.max(p.k, 0.25) * grow, a.shape ? 0 : 1), [dark, light] = ROCK_TINTS[a.tint];
+  const r = Math.max(a.size * Math.max(p.k, 0.55) * grow, a.shape ? 0 : 1), [dark, light] = ROCK_TINTS[a.tint];
   ctx.globalAlpha = a.shade;
   if (a.kind === -2) { ctx.drawImage(haze(), p.x - r, p.y - r * 0.7, r * 2, r * 1.4); ctx.globalAlpha = 1; return; }
   if (r < 1.7 || !a.shape) { ctx.fillStyle = light; ctx.fillRect(p.x - r / 2, p.y - r / 2, r, r); ctx.globalAlpha = 1; return; }
@@ -703,9 +703,9 @@ function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
         save(); onMoved(d.id); } else onSelect(d.id); }
     else if (!d.moved && d.id === 'sun') onSun(); else if (!d.moved && !d.id) onBlank(); };
   cv.ondblclick = e => { if (!hit(pos(e))) Object.assign(Galaxy, { yaw: 0.6, pitch: 0.55, zoom: 0.47, vel: [0, 0] }); };
-  cv.onwheel = e => { e.preventDefault(); Galaxy.zoom = Math.max(0.1, Math.min(2.6, Galaxy.zoom * Math.exp(-e.deltaY * 0.0012))); };
+  cv.onwheel = e => { e.preventDefault(); Galaxy.zoom = Math.max(0.06, Math.min(2.6, Galaxy.zoom * Math.exp(-e.deltaY * 0.0012))); };
   cv.onkeydown = e => { const k = { ArrowLeft: () => Galaxy.yaw -= 0.1, ArrowRight: () => Galaxy.yaw += 0.1, ArrowUp: () => Galaxy.pitch = Galaxy.pitch - 0.1, ArrowDown: () => Galaxy.pitch = Galaxy.pitch + 0.1,
-    '+': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '=': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '-': () => Galaxy.zoom = Math.max(0.1, Galaxy.zoom / 1.1) }[e.key]; if (k) { e.preventDefault(); k(); } };
+    '+': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '=': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '-': () => Galaxy.zoom = Math.max(0.06, Galaxy.zoom / 1.1) }[e.key]; if (k) { e.preventDefault(); k(); } };
 }
 Views.anna = {
   render(root) {
