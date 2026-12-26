@@ -748,13 +748,13 @@ Views.anna = {
       fill(panel, el('div', { class: 'sph' }, el('i', { style: `background:${g.color}` }), el('h3', {}, g.name), el('span', { class: 'grow' }),
           el('label', { class: 'switch', title: g.enabled ? 'Switch off' : 'Switch on' }, el('input', { type: 'checkbox', checked: g.enabled, onchange: e => { g.enabled = e.target.checked; save(); if (g.id === 'bob') drawPanel(); } }), el('span', {}, g.enabled ? 'On' : 'Off')),
           el('button', { class: 'ghost', title: 'Close', onclick: () => { AnnaUI.sel = ''; panel.hidden = true; } }, '✕')),
-        g.id === 'bob' ? Bob.panel(drawPanel) : el('p', { class: 'hint' }, agentStat(g.id) + ' · ' + a.log.filter(r => r.agent === g.id).length + ' requests routed'),
-        row('Name', el('input', { value: g.name, onchange: e => { g.name = e.target.value.trim() || g.name; commit(); } })),
+        g.id === 'bob' ? Bob.panel(g, drawPanel) : el('p', { class: 'hint' }, agentStat(g.id) + ' · ' + a.log.filter(r => r.agent === g.id).length + ' requests routed'),
+        g.id === 'bob' ? null : row('Name', el('input', { value: g.name, onchange: e => { g.name = e.target.value.trim() || g.name; commit(); } })),
         g.id === 'bob' ? null : row('Priority ', el('div', { class: 'inline' }, prio, prioOut), '1 = closest to the sun: asked first and given work first.'),
         g.id === 'bob' ? null : row('Pace', pace, 'Slow = thorough, fast = quick answers. Shown as orbit speed.'),
-        row('Colour', el('input', { type: 'color', value: g.color, oninput: e => { g.color = e.target.value; save(); } })),
+        g.id === 'bob' ? null : row('Colour', el('input', { type: 'color', value: g.color, oninput: e => { g.color = e.target.value; save(); } })),
         g.id === 'bob' ? null : row('Role', el('input', { value: g.role, onchange: e => { g.role = e.target.value; save(); } })),
-        row('Instructions', el('textarea', { rows: 4, placeholder: 'How this agent should behave (used when an LLM is connected)', value: g.instructions, onchange: e => { g.instructions = e.target.value; save(); } })),
+        g.id === 'bob' ? null : row('Instructions', el('textarea', { rows: 4, placeholder: 'How this agent should behave (used when an LLM is connected)', value: g.instructions, onchange: e => { g.instructions = e.target.value; save(); } })),
         g.id === 'bob' ? null : el('button', { class: 'ghost small', onclick: () => { if (!confirm('Remove this agent?')) return; a.agents.splice(a.agents.indexOf(g), 1); AnnaUI.sel = ''; commit(); } }, 'Remove agent'));
       panel.hidden = false;
     }
