@@ -53,9 +53,16 @@ const Speech = (() => {
     } catch (e) { checked = 0; toast('Speaches could not turn that into text: ' + e.message); }
     waiting = false; return said;
   }
-  // records until a pause, then gives the words back
-  async function record() {
-    hush();
+  // how loud Anna's own sound is as it is played, for telling your voice from her echo
+  function outLevel() {
+    if (!meter || !AnnaUI.speaking || !playing) return 0;
+    meter.getFloatTimeDomainData(wave); let sum = 0; for (const v of wave) sum += v * v;
+    return Math.sqrt(sum / wave.length);
+  }
+  // records until a pause, then gives the words back. With `guard` it first listens while Anna talks: nothing is kept or timed
+  // until you speak over her, which stops her (guard.onCut), or until guard.over is cleared because she has finished.
+  async function record(guard) {
+    if (!guard) hush();
     if (waiting) { toast('Still working on the last recording.'); return null; }
     if (!navigator.mediaDevices || !window.AudioContext) { toast('This device cannot record sound.'); return null; }
     let stream, dropped = false; live = { drop: () => { dropped = true; } };
@@ -63,8 +70,9 @@ const Speech = (() => {
     catch (e) { live = null; toast(e.name === 'NotFoundError' ? 'No microphone was found.' : 'Microphone blocked. Allow it for GRO, and in Windows under Settings > Privacy > Microphone.'); return null; }
     if (dropped) { stream.getTracks().forEach(t => t.stop()); live = null; return null; }
     return new Promise(give => {
-      const ctx = new AudioContext({ sampleRate: 16000 }), source = ctx.createMediaStreamSource(stream), tap = ctx.createScriptProcessor(4096, 1, 1);
+      const ctx = new AudioContext({ sampleRate: 16000 }), source = ctx.createMediaStreamSource(stream), tap = ctx.createScriptProcessor(2048, 1, 1);
       const parts = []; let count = 0, spoke = false, quiet = 0, floor = 1, done = false;
+      let watching = !!guard, hits = 0, learned = 0, echo = 0; const recent = [];
       const stop = keep => {
         if (done) return; done = true; live = null;
         tap.onaudioprocess = null; source.disconnect(); tap.disconnect(); stream.getTracks().forEach(t => t.stop());
@@ -80,12 +88,24 @@ const Speech = (() => {
         let sum = 0; for (const v of d) sum += v * v;
         const level = Math.sqrt(sum / d.length), seconds = d.length / ctx.sampleRate;
         floor = Math.min(floor, Math.max(level, 0.002));   // the room's own noise
+        if (watching) {
+          if (!guard.over) { watching = false; if (!hits) { parts.length = 0; count = 0; } quiet = 0; toast('Listening…'); return; }
+          recent.push(outLevel()); if (recent.length > 4) recent.shift();
+          const out = Math.max(...recent), loud = level > Math.max(0.025, floor * 4, echo * out * 1.8);
+          // her first second teaches how much of her own voice reaches the microphone
+          if (out > 0.01 && learned < 8) { learned++; echo = Math.max(echo, level / out); hits = 0; }
+          else if (loud) hits++;
+          else { hits = 0; if (out > 0.02) echo = Math.max(echo * 0.99, level / out); }
+          while (parts.length > 8) count -= parts.shift().length;   // about a second, so your first word is not lost
+          if (hits >= 3) { watching = false; guard.over = false; spoke = true; quiet = 0; hush(); toast('Listening…'); guard.onCut(); }
+          return;
+        }
         if (level > Math.max(0.012, floor * 3)) { spoke = true; quiet = 0; } else quiet += seconds;
         // stops by itself after a pause, when nothing is said, or after half a minute
         if ((spoke && quiet > 1.6) || (!spoke && quiet > 8) || count / ctx.sampleRate > 30) stop(true);
       };
       source.connect(tap); tap.connect(ctx.destination);
-      live = { drop: () => stop(false) }; toast('Listening…');
+      live = { drop: () => stop(false) }; if (!guard) toast('Listening…');
     });
   }
   const cancel = () => { if (live) live.drop(); };

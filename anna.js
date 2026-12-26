@@ -154,6 +154,7 @@ function submitRequest(text) {
       const m = (anna().chat || []).at(-1); if (!m || m === before || m.role !== 'assistant' || m.error) return false;
       if (voiced) {
         const r = AnnaUI.reveal, follow = setInterval(() => { if (r) { r.part = Math.max(r.part, Speech.progress()); Brain.reveal(); } }, 80);
+        Talk.watch();
         await Speech.say(m.text);
         clearInterval(follow); if (r) { r.part = 1; if (AnnaUI.reveal === r) { Brain.reveal(); AnnaUI.reveal = null; } }
       }
@@ -177,9 +178,15 @@ const agentName = id => (anna().agents.find(x => x.id === id) || { name: 'Anna' 
 // ---- voice ----
 // Voice mode: the mic starts a spoken conversation. You talk, a pause sends it, Anna answers aloud, then she listens again.
 const Talk = (() => {
-  let on = false, run = 0;
+  let on = false, run = 0, guard = null, local = false, cut = null;
+  // while she answers, the microphone listens for you speaking over her
+  function watch() {
+    if (!on || !local || guard) return;
+    const g = { over: true, onCut: () => { const r = AnnaUI.reveal; if (r) { r.part = 1; Brain.reveal(); AnnaUI.reveal = null; } if (cut) cut('cut'); } };
+    guard = g; g.said = Speech.record(g);
+  }
   const show = () => { AnnaUI.listening = on; const b = document.getElementById('annamic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) { AnnaUI.open = true; b.parentElement.classList.add('open'); } } };
-  const quiet = () => { Speech.cancel(); Speech.hush(); if (AnnaUI.rec) { AnnaUI.rec.abort(); AnnaUI.rec = null; } };
+  const quiet = () => { guard = null; Speech.cancel(); Speech.hush(); if (AnnaUI.rec) { AnnaUI.rec.abort(); AnnaUI.rec = null; } };
   function end(note) { if (!on) return; on = false; run++; quiet(); show(); if (note) toast(note); }
   // without Speaches: the browser's own speech recognition
   function browserHear() {
@@ -198,12 +205,16 @@ const Talk = (() => {
     });
   }
   async function listen(mine) {
-    const up = await Speech.available(); if (mine !== run) return;
+    const held = guard; guard = null;   // already listening since she began to answer
+    if (held) held.over = false;
+    const up = held ? true : await Speech.available(); if (mine !== run) return;
+    local = up;
     if (!up && (window.groDesktop || !(window.SpeechRecognition || window.webkitSpeechRecognition))) return end(window.groDesktop ? 'Voice mode needs Speaches running on this PC.' : 'Voice mode is not available in this browser.');
-    const said = await (up ? Speech.record() : browserHear()); if (mine !== run) return;
+    const said = await (held ? held.said : up ? Speech.record() : browserHear()); if (mine !== run) return;
     if (!said) return end(said === '' ? 'Voice mode off: nothing was heard.' : '');
     AnnaUI.spoken = true;
-    const answered = await submitRequest(said); if (mine !== run) return;
+    const interrupted = new Promise(done => { cut = done; });
+    const answered = await Promise.race([submitRequest(said), interrupted]); if (mine !== run) return;
     if (answered) listen(mine); else end();
   }
   function toggle() {
@@ -213,7 +224,7 @@ const Talk = (() => {
   // the microphone never stays open out of sight
   window.addEventListener('hashchange', () => { if (location.hash !== '#anna') end('Voice mode off.'); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) end(); });
-  return { toggle, end };
+  return { toggle, end, watch };
 })();
 
 // ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
