@@ -52,3 +52,11 @@ The Worker can read food photos and recipes with Workers AI for people who have 
 With Workers Builds connected (root directory `sync-server`, deploy command `npx wrangler deploy`), every push to `main` redeploys `gro-sync`.
 
 The build settings for `gro-sync` must use root directory `sync-server`, otherwise the web app is deployed over the sync server.
+
+## Bank connector (optional, Cloudflare only)
+
+Read-only access to your own bank accounts through Enable Banking (restricted production mode).
+
+1. At enablebanking.com, register an application with redirect URL `https://<your gro-sync address>/bank/callback`, keep the downloaded `.pem` key, and link your own accounts to the application.
+2. In Cloudflare, open the `gro-sync` Worker, Settings, Variables and Secrets, and add three **secrets**: `EB_APP_ID` (the application id), `EB_KEY` (the whole `.pem` file) and `BANK_TOKEN` (a password you make up, at least 20 characters).
+3. In GRO: Money, Accounts, Connect bank, and enter that password.

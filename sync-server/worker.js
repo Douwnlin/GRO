@@ -1,6 +1,7 @@
 // Cloudflare Worker: one Durable Object (with its own small SQLite database) per sync id.
 import { handle, liveAuth, limiter, route, hello, notFound, cors, reply } from './core.js';
 import { vision, PER_DAY } from './vision.js';
+import { bank } from './bank.js';
 
 const CHUNK = 900000;   // a stored value may not be larger than 2 MB, so long blobs are split
 
@@ -43,6 +44,7 @@ export class SyncBox {
     const path = new URL(request.url).pathname;
     if (path === '/spend') return new Response(null, { status: (await this.one(() => this.spend())) ? 204 : 429 });
     if (!this.allow()) return reply({ error: 'slow down' }, 429);
+    if (path === '/bank' || path.startsWith('/bank/')) return this.one(() => bank(request, this.ctx.storage, this.env));
     if (path.endsWith('/vision')) {
       const budget = this.env.BOX.get(this.env.BOX.idFromName('ai-budget'));
       return vision(request, this.store(), this.env.AI, async () => (await budget.fetch('https://box/spend')).status === 204);
@@ -71,6 +73,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (url.pathname === '/') return hello();
+    if (url.pathname === '/bank' || url.pathname.startsWith('/bank/')) return env.BOX.get(env.BOX.idFromName('bank-connector')).fetch(request);
     const id = route(url.pathname);
     if (!id) return notFound();
     return env.BOX.get(env.BOX.idFromName(id)).fetch(request);
