@@ -6,7 +6,7 @@ const Speech = (() => {
   // the English voices to choose from: what is shown, and the model and voice behind it
   const ENGLISH = { bf_emma: ['Emma (British)', KOKORO], bf_isabella: ['Isabella (British)', KOKORO], bf_alice: ['Alice (British)', KOKORO], bf_lily: ['Lily (British)', KOKORO],
     af_heart: ['Heart (American)', KOKORO], af_bella: ['Bella (American)', KOKORO], alba: ['Alba (Scottish)', 'speaches-ai/piper-en_GB-alba-medium'] };
-  const englishVoice = () => (ENGLISH[anna().voice.en] ? anna().voice.en : 'bf_emma');
+  const englishVoice = () => (ENGLISH[anna().voice.en] ? anna().voice.en : 'alba');
   const speed = () => Math.max(0.8, Math.min(1.2, +anna().voice.speed || 1));
   let checked = 0, up = false, live = null, waiting = false, audio = null, playing = null, turn = 0, meter = null, wave = null, beat = 0, glow = 0, seen = 0, marks = [], own = null, gain = null;
   // only ever an address on this computer
