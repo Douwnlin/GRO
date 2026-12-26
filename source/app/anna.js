@@ -166,11 +166,12 @@ const agentName = id => (anna().agents.find(x => x.id === id) || { name: 'Anna' 
 // ---- voice ----
 function toggleListening(input) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (window.groDesktop) { input.focus(); return toast('In the Windows app, press Win + H to speak.'); }
   if (!SR) return toast('Voice dictation is not available in this browser. Typing and your ElevenLabs link still work.');
   if (AnnaUI.listening && AnnaUI.rec) { AnnaUI.rec.stop(); return; }
   const rec = new SR(); AnnaUI.rec = rec; rec.lang = anna().voice.lang || 'en-US'; rec.interimResults = true; rec.continuous = false;
   rec.onresult = e => { input.value = AnnaUI.draft = [...e.results].map(r => r[0].transcript).join(' '); };
-  rec.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone permission was refused.' : 'Voice input stopped: ' + e.error);
+  rec.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone permission was refused.' : e.error === 'network' || e.error === 'service-not-allowed' ? 'This browser has no speech service. Use Chrome or Edge, or press Win + H.' : e.error === 'no-speech' ? 'Nothing was heard. Check the microphone.' : 'Voice input stopped: ' + e.error);
   rec.onend = () => { AnnaUI.listening = false; const b = $('#annamic'); if (b) b.classList.remove('on'); if (anna().voice.autoSend && input.value.trim()) { submitRequest(input.value); } };
   AnnaUI.listening = true; const b = $('#annamic'); if (b) b.classList.add('on');
   try { rec.start(); } catch (e) { AnnaUI.listening = false; }
@@ -692,6 +693,8 @@ function annaSettings() {
         el('div', { class: 'grid2' },
           el('label', {}, 'Dictation language', sel([['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], a.voice.lang, { onchange: e => { a.voice.lang = e.target.value; save(); } })),
           el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: a.voice.autoSend, onchange: e => { a.voice.autoSend = e.target.checked; save(); } }), 'Send when I stop speaking')),
+        window.groDesktop ? el('p', { class: 'hint' }, 'In the Windows app, press Win + H to speak.') : [el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!a.voice.wake, onchange: e => { a.voice.wake = e.target.checked; Wake.retry(); save(); } }), 'Listen for “Hey Anna”'),
+          el('p', { class: 'hint' }, 'Only while GRO is open and on screen. Your browser turns speech into text and may send the audio to its maker, such as Google or Microsoft.')],
         el('h4', {}, 'Agents'),
         a.agents.map((g, i) => el('div', { class: 'agrow' },
           el('input', { type: 'checkbox', checked: g.enabled, title: 'On', onchange: e => { g.enabled = e.target.checked; commit(); } }),

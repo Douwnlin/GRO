@@ -19,19 +19,33 @@ const Hands = (() => {
     if (!see()[AREA_OF[area]]) return { blocked: 'The person has not allowed Anna to read this. It can be ticked in Anna settings.' };
     const q = cut(search, 100);
     if (area === 'tasks') return S.tasks.filter(t => has(q, t.title, t.desc, t.project, t.labels.join(' '))).sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 150)
-      .map(t => ({ id: t.id, title: cut(t.title, 120), due: t.due || undefined, time: t.time || undefined, priority: t.priority, project: t.project || undefined, notes: cut(t.desc, 200) || undefined, repeats: t.repeat ? true : undefined, done: t.done || undefined }));
+      .map(t => ({ id: t.id, title: cut(t.title, 120), due: t.due || undefined, time: t.time || undefined, priority: t.priority, project: t.project || undefined, section: t.section || undefined, labels: t.labels.length ? t.labels : undefined, notes: cut(t.desc, 200) || undefined, repeats: t.repeat ? repeatText(t.repeat) : undefined, done: t.done || undefined }));
     if (area === 'notes') return S.notes.filter(n => !n.trashed && has(q, noteText(n))).sort((a, b) => b.created - a.created).slice(0, 60).map(n => ({ id: n.id, title: cut(n.title, 120), text: cut(n.items ? n.items.map(i => (i.done ? '[x] ' : '[ ] ') + i.t).join('; ') : n.body, q ? 3000 : 600) }));
     if (area === 'mail') return (S.mail || []).filter(m => m.folder !== 'trash' && has(q, m.subject, m.from, m.addr, m.body)).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 40)
       .map(m => ({ id: m.id, from: cut(m.from, 60), subject: cut(m.subject, 160), date: m.date, folder: m.folder, unread: m.read ? undefined : true, text: cut(m.body, q ? 2000 : 300) }));
-    if (area === 'money') return { currency: S.money.currency, balance: S.money.balance, items: (S.money.items || []).filter(i => has(q, i.name, i.cat)).slice(0, 150).map(i => ({ id: i.id, kind: i.kind, name: i.name, amount: i.amount, day: i.day, every: i.every, month: i.every === 'year' ? i.month : undefined, category: i.cat || undefined })) };
+    if (area === 'money') return { currency: S.money.currency, balance: S.money.balance, net_worth: wealthTotals().net,
+      accounts: (S.money.accounts || []).map(a => ({ name: a.name, balance: a.balance, currency: a.currency })),
+      assets: (S.money.assets || []).map(a => ({ name: a.name, group: a.group, value: a.value, currency: a.currency })),
+      goals: (S.money.goals || []).map(g => ({ name: g.name, target: g.target })),
+      payments: (S.money.tx || []).filter(t => has(q, t.name, t.cat, t.date)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80).map(t => ({ date: t.date, name: t.name, amount: t.amount, currency: t.currency, category: t.cat })), items: (S.money.items || []).filter(i => has(q, i.name, i.cat)).slice(0, 150).map(i => ({ id: i.id, kind: i.kind, name: i.name, amount: i.amount, day: i.day, every: i.every, month: i.every === 'year' ? i.month : undefined, category: i.cat || undefined })) };
     const T = TK(), days = Object.keys(T.diary || {}).sort().slice(-7);
     return {
       routines: T.routines.map(r => { const a = periodStart(Date.now(), r.period); return { id: r.id, name: r.name, done: countIn(r, a, periodNext(a, r.period)), target: r.target, period: r.period }; }),
       timers: T.timers.map(x => ({ id: x.id, name: x.name, days: Math.floor((Date.now() - x.start) / 86400000) })),
       measurements: T.metrics.map(m => ({ id: m.id, name: m.name, unit: m.unit, last: daily(m).slice(-10).map(p => ({ date: Parse.ymd(new Date(p.t)), value: p.v })) })),
       goals: goals(),
-      diary: days.map(d => { const x = dayOf(d); return { date: d, water: x.water, food: x.food.map(f => ({ name: f.name, kcal: f.kcal, meal: f.meal })), exercise: x.ex.map(e => ({ name: e.name, kcal: e.kcal })) }; })
+      diary: days.map(d => { const x = dayOf(d); return { date: d, water: x.water, food: x.food.map(f => ({ id: f.id, name: f.name, kcal: f.kcal, meal: f.meal })), exercise: x.ex.map(e => ({ id: e.id, name: e.name, kcal: e.kcal })) }; })
     };
+  }
+
+  // Emails with their whole text: one by id, or the newest matches of a search.
+  async function readMail(search, id) {
+    if (!see().mail) return { blocked: 'The person has not allowed Anna to read this. It can be ticked in Anna settings.' };
+    const whole = async (m, max) => { const t = await Gmail.fullText(m); return { id: m.id, from: cut(m.from, 60), address: m.addr, subject: cut(m.subject, 160), date: m.date, folder: m.folder, text: String(t.text || '').slice(0, max), only_preview: t.preview ? 'Gmail is not connected right now, so this is only the preview.' : undefined }; };
+    if (id) return whole(by(S.mail, id), 9000);
+    const found = read('mail', search), out = [];
+    for (let i = 0; i < found.length; i++) out.push(i < 3 ? await whole(by(S.mail, found[i].id), 2500) : found[i]);
+    return out;
   }
 
   // ---- changes: each one checks its values, and returns how to undo it ----
@@ -43,13 +57,19 @@ const Hands = (() => {
   const tasks = () => S.tasks, notes = () => S.notes, money = () => (S.money.items = S.money.items || []);
   const mail = (id, patch) => { const m = by(S.mail, id), undo = edit(m, patch); if (m.gmail) Gmail.changed(); return () => { undo(); if (m.gmail) Gmail.changed(); }; };
   const taskFields = a => pick({ title: a.title === undefined ? undefined : need(cut(a.title, 200), 'title'), due: a.due === undefined ? undefined : ymd(a.due), time: a.time === undefined ? undefined : hm(a.time),
-    priority: a.priority === undefined ? undefined : Math.min(4, Math.max(1, num(a.priority, 'priority'))), desc: a.notes === undefined ? undefined : String(a.notes).slice(0, 2000) });
+    priority: a.priority === undefined ? undefined : Math.min(4, Math.max(1, num(a.priority, 'priority'))), desc: a.notes === undefined ? undefined : String(a.notes).slice(0, 2000), repeat: a.repeat === undefined ? undefined : repeatOf(a.repeat),
+    labels: a.labels === undefined ? undefined : [].concat(a.labels).join(',').split(',').map(x => cut(x, 30).replace(/^@/, '')).filter(Boolean).slice(0, 10) });
+  // "every monday", "every 2 weeks", "daily"; an empty value stops the repeat
+  function repeatOf(v) { const s = cut(v, 60).toLowerCase(); if (!s || s === 'none') return null; const r = Parse.parseQuick('x ' + s).repeat; if (!r) throw new Error('repeat must be like "every day", "every monday" or "every 2 weeks"'); return r; }
+  const sectionIn = (project, name) => { const s = cut(name, 40), p = projOf(project); if (s && !p) throw new Error('a section needs a project'); if (s && !p.sections.includes(s)) p.sections.push(s); return s; };
+  // a day in the food diary that holds this entry
+  const inDiary = (key, id) => { const T = TK(); for (const d of Object.keys(T.diary || {})) { const list = dayEdit(d)[key]; if (list.some(x => x.id === id)) return { day: d, list, item: list.find(x => x.id === id) }; } throw new Error('no item with that id'); };
   const moneyFields = a => pick({ name: a.name === undefined ? undefined : need(cut(a.name, 80), 'name'), amount: a.amount === undefined ? undefined : Math.abs(num(a.amount, 'amount')), day: a.day === undefined ? undefined : Math.min(31, Math.max(1, num(a.day, 'day'))),
     every: a.every === undefined ? undefined : oneOf(a.every, ['month', 'year'], 'every'), month: a.month === undefined ? undefined : Math.min(12, Math.max(1, num(a.month, 'month'))), cat: a.category === undefined ? undefined : cut(a.category, 40) });
   // op: [label shown to the person, area, do it, needs a yes even in "make changes" mode]
   const OPS = {
-    'task.add': ['Add task', 'plan', a => { const f = taskFields(a); need(f.title, 'title'); const t = createTask({ ...f, project: cut(a.project, 40) }); return () => { S.tasks = S.tasks.filter(x => x !== t); }; }],
-    'task.update': ['Change task', 'plan', a => edit(by(tasks(), a.id), { ...taskFields(a), ...(a.project === undefined ? {} : { project: cut(a.project, 40) ? ensureProject(cut(a.project, 40)) : '' }) })],
+    'task.add': ['Add task', 'plan', a => { const f = taskFields(a); need(f.title, 'title'); if (f.repeat && !f.due) f.due = today(); const t = createTask({ ...f, project: cut(a.project, 40) }); if (a.section) t.section = sectionIn(t.project, a.section); return () => { S.tasks = S.tasks.filter(x => x !== t); }; }],
+    'task.update': ['Change task', 'plan', a => { const t = by(tasks(), a.id), f = taskFields(a); if (a.project !== undefined) f.project = cut(a.project, 40) ? ensureProject(cut(a.project, 40)) : ''; if (a.section !== undefined) f.section = sectionIn(f.project === undefined ? t.project : f.project, a.section); if (f.repeat && !(f.due || t.due)) f.due = today(); (f.labels || []).forEach(n => ensureLabel(n)); return edit(t, f); }],
     'task.done': ['Complete task', 'plan', a => { const t = by(tasks(), a.id), done = a.done !== false; if (done && t.repeat && t.due) return edit(t, { due: Parse.nextDue(t.due, t.repeat) }); return edit(t, { done, doneAt: done ? Date.now() : 0 }); }],
     'task.delete': ['Delete task', 'plan', a => removed(tasks, a.id), true],
     'note.add': ['Add note', 'notes', a => { need(a.text || a.title, 'text'); return added(notes, { id: uid(), title: cut(a.title, 200), body: String(a.text || '').slice(0, 10000), items: null, color: '', pinned: false, trashed: false, created: Date.now() }); }],
@@ -72,6 +92,11 @@ const Hands = (() => {
     'mail.star': ['Star email', 'mail', a => mail(a.id, { starred: true })],
     'mail.archive': ['Archive email', 'mail', a => mail(a.id, { folder: 'archive' }), true],
     'mail.trash': ['Delete email', 'mail', a => mail(a.id, { folder: 'trash' }), true],
+    'mail.move': ['Move email', 'mail', a => { const want = cut(a.folder, 60).toLowerCase(), dirs = S.mailDirs || []; if (want === 'inbox' || want === 'archive') return mail(a.id, { folder: want, dir: '' }); const d = dirs.find(x => x.name.toLowerCase() === want); if (!d) throw new Error('no folder with that name. Folders: ' + (dirs.map(x => x.name).join(', ') || 'none yet')); return mail(a.id, { folder: 'filed', dir: d.id }); }, true],
+    'food.update': ['Change food', 'track', a => edit(inDiary('food', a.id).item, pick({ name: a.name === undefined ? undefined : need(cut(a.name, 80), 'name'), kcal: a.kcal === undefined ? undefined : Math.max(0, num(a.kcal, 'kcal')), meal: a.meal === undefined ? undefined : oneOf(a.meal, ['b', 'l', 'd', 's'], 'meal') })), true],
+    'food.delete': ['Delete food', 'track', a => { const f = inDiary('food', a.id); return removed(() => f.list, a.id); }, true],
+    'exercise.add': ['Add exercise', 'track', a => { const D = dayEdit(today()); return added(() => D.ex, { id: uid(), name: need(cut(a.name, 80), 'name'), kcal: Math.max(0, num(a.kcal, 'kcal')) }); }],
+    'exercise.delete': ['Delete exercise', 'track', a => { const f = inDiary('ex', a.id); return removed(() => f.list, a.id); }, true],
     'look.set': ['Change appearance', '', a => { const key = oneOf(a.key, [...Object.keys(LOOK_OPTIONS), 'accent'], 'key');
       const value = key === 'accent' ? oneOf(a.value, ACCENTS.map(x => x[0]), 'accent') : oneOf(a.value, LOOK_OPTIONS[key][1].map(x => x[0]), key);
       const old = S.look.global[key]; S.look.global[key] = value; return () => { if (old === undefined) delete S.look.global[key]; else S.look.global[key] = old; }; }]
@@ -121,15 +146,17 @@ const Hands = (() => {
   const TOOLS = [
     { type: 'function', function: { name: 'read_app', description: 'Read items from GRO with their ids. Use before changing or deleting an existing item.', parameters: { type: 'object', properties: { area: { type: 'string', enum: ['tasks', 'notes', 'mail', 'money', 'track', 'settings'] }, search: { type: 'string', description: 'optional words to filter by' } }, required: ['area'] } } },
     { type: 'function', function: { name: 'change_app', description: ['Make changes in GRO. Operations and their fields:',
-      'task.add{title,due?YYYY-MM-DD,time?HH:MM,priority?1-4,project?,notes?}; task.update{id,title?,due?,time?,priority?,project?,notes?}; task.done{id,done?}; task.delete{id}. A calendar entry is a task with due and time.',
+      'task.add{title,due?YYYY-MM-DD,time?HH:MM,priority?1-4,project?,section?,labels?,repeat?,notes?}; task.update{id,title?,due?,time?,priority?,project?,section?,labels?,repeat?,notes?} (repeat is words like "every monday"); task.done{id,done?}; task.delete{id}. A calendar entry is a task with due and time.',
       'note.add{title?,text}; note.update{id,title?,text?}; note.delete{id}',
       'money.add{kind:in|out,name,amount,day?,every?month|year,month?,category?}; money.update{id,...}; money.delete{id}; money.balance{amount}',
       'routine.add{name,target,period:day|week|month}; routine.log{id}; routine.delete{id}; timer.add{name}; timer.reset{id}; timer.delete{id}; measure.log{id,value}',
-      'food.add{name,kcal,meal:b|l|d|s}; water.add{glasses}; mail.read{id}; mail.star{id}; mail.archive{id}; mail.trash{id}',
+      'food.add{name,kcal,meal:b|l|d|s}; water.add{glasses}; mail.read{id}; mail.star{id}; mail.archive{id}; mail.trash{id}; mail.move{id,folder}',
+      'food.update{id,name?,kcal?,meal?}; food.delete{id}; exercise.add{name,kcal}; exercise.delete{id}',
       'look.set{key:theme|size|density|radius|font|accent,value}: theme auto|light|dark; size small|default|large; density compact|default|roomy; radius sharp|default|round; font default|serif|mono; accent "" or #1a9a9a|#2fa866|#e07b1a|#e0457b|#8b5cf6|#64748b'].join('\n'),
       parameters: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'], additionalProperties: true } } }, required: ['changes'] } } }
   ];
+  TOOLS.push({ type: 'function', function: { name: 'read_email', description: 'The whole text of one email. Get the id from read_app mail.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } } });
   // no arguments on purpose: the model decides whether to search, never what is sent
   const WEB = { type: 'function', function: { name: 'web_search', description: 'Search the internet for what the person asked, using their own words.', parameters: { type: 'object', properties: {} } } };
-  return { TOOLS, WEB, read, propose, run, undo, skip, note, log, canUndo: act => undos.has(act.id) };
+  return { TOOLS, WEB, readMail, read, propose, run, undo, skip, note, log, canUndo: act => undos.has(act.id) };
 })();

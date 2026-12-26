@@ -178,6 +178,11 @@ const Gmail = (function () {
     delete loading[m.id];
   }
   const bodyOf = m => bodies[m.id] !== undefined ? bodies[m.id] : m.body;
+  // The whole text of one message, for Anna. The list itself only holds the preview line.
+  async function fullText(m) {
+    if (m && m.gmail && bodies[m.id] === undefined && token()) { try { const g = await api('messages/' + m.gid + '?format=full'); bodies[m.id] = textOf(g.payload) || m.body; } catch (e) {} }
+    return m.gmail && bodies[m.id] === undefined ? { text: m.body, preview: true } : { text: bodyOf(m) };
+  }
 
   const b64 = u8 => { let s = ''; u8.forEach(c => { s += String.fromCharCode(c); }); return btoa(s); };
   const clean = s => String(s || '').replace(/[\r\n]+/g, ' ').trim();
@@ -201,5 +206,5 @@ const Gmail = (function () {
   }
 
   if (supported()) takeAnswer();
-  return { supported, redirectUri, linked, token, connect, disconnect, refresh, changed, load, bodyOf, send, keepDraft, opened, status: () => st };
+  return { supported, redirectUri, linked, token, connect, disconnect, refresh, changed, load, bodyOf, fullText, send, keepDraft, opened, status: () => st };
 })();
