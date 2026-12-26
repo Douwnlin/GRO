@@ -195,7 +195,7 @@ function orbitPoint(d, th) {
 }
 const AGENT_DEFAULTS = { tasks: { priority: 1, color: '#4a90e2' }, calendar: { priority: 2, color: '#e2a04a' }, mail: { priority: 3, color: '#e24a6f' },
   notes: { priority: 4, color: '#8ae24a' }, money: { priority: 4, color: '#4ae2b5' }, mediator: { priority: 5, color: '#a04ae2' } };
-const Galaxy = { vel: [0, 0], sunTex: null, clock: [0, 0.4, 2.8, 5.0, 1.5, 3.7], yaw: 0.6, pitch: 0.55, roll: -0.2, zoom: 1, planets: {}, tex: {}, art: null, sky: null, raf: 0, drag: null, hits: [], gt: 0, last: 0, hover: '', focus: '' };
+const Galaxy = { vel: [0, 0], sunTex: null, clock: [0, 0.4, 2.8, 5.0, 1.5, 3.7], yaw: 0.6, pitch: 0.55, roll: -0.2, zoom: 0.84, planets: {}, tex: {}, art: null, sky: null, raf: 0, drag: null, hits: [], gt: 0, last: 0, hover: '', focus: '' };
 
 function seedRand(seed) { let s = (seed % 2147483646) + 1; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 const hashOf = t => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7);
@@ -456,6 +456,39 @@ function project(x, y, z, W, H) {
   return { x: (Galaxy.cx || W / 2) + sx * cr - sy2 * sr, y: H / 2 + sx * sr + sy2 * cr, k, z: z2, v: [x1, y1, z2] };
 }
 
+// ---- the asteroid belt: outside the outermost orbit, on the same ellipse and tilt, so it keeps clear of every planet ----
+const ROCK_TINTS = [['#5d5248', '#b3a28a'], ['#4b4a52', '#9d9ba6'], ['#6a4f3c', '#c29a74'], ['#55504a', '#d0c4ac']];
+const BELT = (() => {
+  const rand = seedRand(404);
+  return Array.from({ length: 2800 }, (_, i) => {
+    const kind = i < 38 ? 2 : i < 420 ? 1 : 0;   // a few boulders, many stones, mostly gravel
+    return { th: rand() * Math.PI * 2, out: (rand() + rand() + rand()) / 3, lift: (rand() + rand() - 1) * 14, speed: 0.011 + rand() * 0.007,
+      size: kind === 2 ? 7 + rand() * 6 : kind === 1 ? 2.4 + rand() * 2.8 : 0.7 + rand() * 1.4, shade: 0.6 + rand() * 0.4,
+      tint: (rand() * 4) | 0, spin: (rand() - 0.5) * 0.7, shape: Array.from({ length: 8 }, () => 0.62 + rand() * 0.6) };
+  });
+})();
+function beltRocks(time, W, H, sun) {
+  // the gap covers the largest planet, its moon and rings; on small screens bodies are drawn relatively larger, so it grows
+  const fit = Math.max(0.28, Math.min(1.6, Math.min(W / 1300, H / 740))), outer = RINGS[5];
+  const gap = 80 * Math.max(0.55, fit * 1.05) / fit + 20;
+  return BELT.map(a => {
+    const s = (outer + gap + a.out * 120) / outer, q = ringPoint(5, a.th + time * a.speed);
+    const p = project(q[0] * s, q[1] * s + a.lift, q[2] * s, W, H);
+    return { a, p, time, sun };
+  }).filter(r => r.p.x > -20 && r.p.x < W + 20 && r.p.y > -20 && r.p.y < H + 20).sort((x, y) => x.p.z - y.p.z);
+}
+function drawRock(ctx, { a, p, time, sun }) {
+  const r = a.size * p.k, [dark, light] = ROCK_TINTS[a.tint];
+  ctx.globalAlpha = a.shade;
+  if (r < 1.7) { ctx.fillStyle = light; ctx.fillRect(p.x - r / 2, p.y - r / 2, r, r); ctx.globalAlpha = 1; return; }
+  ctx.globalAlpha = Math.min(1, a.shade + 0.35);
+  const lump = (x, y, R) => { ctx.beginPath(); a.shape.forEach((f, i) => { const an = i / 8 * Math.PI * 2 + time * a.spin; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(an) * R * f, y + Math.sin(an) * R * f); }); ctx.closePath(); ctx.fill(); };
+  const dx = sun.x - p.x, dy = sun.y - p.y, d = Math.hypot(dx, dy) || 1;
+  ctx.fillStyle = dark; lump(p.x, p.y, r);
+  ctx.fillStyle = light; lump(p.x + dx / d * r * 0.25, p.y + dy / d * r * 0.25, r * 0.62);   // the side facing the sun
+  ctx.globalAlpha = 1;
+}
+
 function startGalaxy(cv, getW, tip) {
   cancelAnimationFrame(Galaxy.raf); Galaxy.art = Galaxy.art || loadArt();
   const ctx = cv.getContext('2d');
@@ -488,9 +521,7 @@ function startGalaxy(cv, getW, tip) {
       } else { ctx.strokeStyle = held ? 'rgba(190,205,255,.5)' : 'rgba(255,214,140,.7)'; ctx.lineWidth = 1.5; ctx.stroke(); }
       ctx.globalAlpha = 1;
     }
-    const belt = seedRand(404); ctx.fillStyle = '#cdbb9c';
-    for (let d = 0; d < 420; d++) { const th = belt() * 7 + time * 0.018, q = orbitPoint(357 + (belt() - 0.5) * 34, th), p = project(q[0], q[1] + (belt() - 0.5) * 8, q[2], W, H); ctx.globalAlpha = 0.14 + belt() * 0.35; const sz = (0.35 + belt() * 0.85) * p.k; ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, 7); ctx.fill(); }
-    ctx.globalAlpha = 1;
+    const rocks = beltRocks(time, W, H, sun);
     // bodies, drawn from back to front
     const bodies = [{ sun: true, z: sun.z }];
     const orbitOf = g => Math.max(1, Math.min(5, g.priority || 3));
@@ -509,7 +540,10 @@ function startGalaxy(cv, getW, tip) {
     });
     bodies.sort((x, y) => x.z - y.z); Galaxy.hits = [];
     const lit = AnnaUI.litAt && Date.now() - AnnaUI.litAt < 1800 ? AnnaUI.lit : '', labels = [];
+    let next = 0;
+    const rocksUpTo = z => { while (next < rocks.length && rocks[next].p.z < z) drawRock(ctx, rocks[next++]); };   // depth order with the planets
     bodies.forEach(b => {
+      rocksUpTo(b.z);
       if (b.sun) {
         const k = sun.k * (1 + 0.012 * Math.sin(time * 1.1)), R = 54 * k;
         ctx.globalCompositeOperation = 'lighter';
@@ -552,6 +586,7 @@ function startGalaxy(cv, getW, tip) {
       labels.push({ g, i, x: p.x, y: p.y + r * (i % 6 === 1 ? 1.25 : 1) + 8, off, on });
       Galaxy.hits.push({ id: g.id, x: p.x, y: p.y, r: Math.max(26, r + 14) });
     });
+    rocksUpTo(Infinity);
     // a request travelling from the sun to the agent it was given to
     if (lit) { const b = bodies.find(x => x.g && x.g.id === lit), f = (Date.now() - AnnaUI.litAt) / 1200; if (b && f < 1) { const x = sun.x + (b.p.x - sun.x) * f, y = sun.y + (b.p.y - sun.y) * f;
       ctx.strokeStyle = 'rgba(255,230,160,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sun.x, sun.y); ctx.lineTo(x, y); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); } }
@@ -599,7 +634,7 @@ function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
         Galaxy.clock[n] = pl.angle - 2 * ORBITS[n].e * Math.sin(pl.angle) - mates.indexOf(g) / mates.length * Math.PI * 2;
         save(); onMoved(d.id); } else onSelect(d.id); }
     else if (!d.moved && d.id === 'sun') onSun(); else if (!d.moved && !d.id) onBlank(); };
-  cv.ondblclick = e => { if (!hit(pos(e))) Object.assign(Galaxy, { yaw: 0.6, pitch: 0.55, zoom: 1, vel: [0, 0] }); };
+  cv.ondblclick = e => { if (!hit(pos(e))) Object.assign(Galaxy, { yaw: 0.6, pitch: 0.55, zoom: 0.84, vel: [0, 0] }); };
   cv.onwheel = e => { e.preventDefault(); Galaxy.zoom = Math.max(0.45, Math.min(2.6, Galaxy.zoom * Math.exp(-e.deltaY * 0.0012))); };
   cv.onkeydown = e => { const k = { ArrowLeft: () => Galaxy.yaw -= 0.1, ArrowRight: () => Galaxy.yaw += 0.1, ArrowUp: () => Galaxy.pitch = Galaxy.pitch - 0.1, ArrowDown: () => Galaxy.pitch = Galaxy.pitch + 0.1,
     '+': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '=': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '-': () => Galaxy.zoom = Math.max(0.45, Galaxy.zoom / 1.1) }[e.key]; if (k) { e.preventDefault(); k(); } };
