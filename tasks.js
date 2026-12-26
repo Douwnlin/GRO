@@ -370,3 +370,15 @@ function openTask(id) {
     return box;
   }, () => { d.classList.remove('task-open'); closePop(); });
 }
+// A click anywhere outside the new project, label or section box cancels it.
+document.addEventListener('click', e => {
+  const open = [['addingProject', '.newproj'], ['addingLabel', '.lbl-new'], ['addingSection', '.newsec']].filter(([flag]) => TaskUI[flag]);
+  if (!open.length) return;
+  const t = e.target;
+  // checked after the click has done its own work, so whatever was clicked still happens
+  setTimeout(() => {
+    const gone = open.filter(([flag, box]) => TaskUI[flag] && !t.closest(box));
+    gone.forEach(([flag]) => { TaskUI[flag] = false; });
+    if (gone.length) commit();
+  });
+}, true);
