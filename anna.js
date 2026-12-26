@@ -150,7 +150,15 @@ function submitRequest(text) {
     const before = (anna().chat || []).at(-1);
     // asked by voice, answered by voice
     // resolves to true once she has answered (and, if asked by voice, finished speaking)
-    return Brain.send(text).then(async () => { const m = (anna().chat || []).at(-1); if (!m || m === before || m.role !== 'assistant' || m.error) return false; if (voiced) await Speech.say(m.text); return true; });
+    return Brain.send(text, voiced).then(async () => {
+      const m = (anna().chat || []).at(-1); if (!m || m === before || m.role !== 'assistant' || m.error) return false;
+      if (voiced) {
+        const r = AnnaUI.reveal, follow = setInterval(() => { if (r) { r.part = Math.max(r.part, Speech.progress()); Brain.reveal(); } }, 80);
+        await Speech.say(m.text);
+        clearInterval(follow); if (r) { r.part = 1; if (AnnaUI.reveal === r) { Brain.reveal(); AnnaUI.reveal = null; } }
+      }
+      return true;
+    });
   }
   if (isQuestion(text)) { AnnaUI.ask = text; const hit = Object.keys(ASK_TOPICS).find(k => ASK_TOPICS[k].test(text)); if (anna().agents.some(x => x.id === hit)) { AnnaUI.lit = hit; AnnaUI.litAt = Date.now(); } App.render(); return; }
   AnnaUI.ask = '';

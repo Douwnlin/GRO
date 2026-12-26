@@ -12,7 +12,7 @@ const Brain = (() => {
     ['coach', 'Coach', 'Be encouraging and keep me accountable. Point to my goals and name the next step.'],
     ['formal', 'Professional', 'Be calm, polite and businesslike.'],
     ['custom', 'Custom', '']];
-  let busy = false, live = '', ctl = null;
+  let busy = false, live = '', ctl = null, aloud = false;   // aloud: this answer will be spoken, so it is written out as she says it
 
   const llm = () => anna().llm;
   const opts = () => {
@@ -180,9 +180,10 @@ const Brain = (() => {
   }
   const errorText = s => s === 401 ? 'DeepSeek did not accept the key. Check it in Anna settings.' : s === 402 ? 'Your DeepSeek credit is used up.' : s === 429 || s === 503 ? 'DeepSeek is busy. Try again in a moment.' : 'DeepSeek returned an error. Try again.';
 
-  async function send(text) {
+  async function send(text, voiced) {
     if (busy) return toast('Anna is still answering.');
     if (opts().off) return toast('Anna is switched off.');
+    aloud = !!voiced;
     const o = opts(), log = chat();
     const history = log.filter(m => !m.error).slice(-12).map(m => ({ role: m.role, content: (m.text || '(saved)') + (m.mails && m.mails.length ? ' [emails read for this: id ' + m.mails.join(', ') + ']' : '') + (m.plans && m.plans.length ? ' [a plan for ' + m.plans.map(p => p.project + ' was shown, state: ' + p.state).join('; ') + ']' : '') }));
     log.push({ role: 'user', text, at: Date.now() });
@@ -277,6 +278,7 @@ const Brain = (() => {
       const saved = o.learn ? p.learned.map(([v, k]) => remember(v, k)).filter(Boolean) : [];
       Hands.note('Answer', p.clean + ' · ' + took);
       log.push({ role: 'assistant', text: p.clean, note, acts, plans, mails, saved: saved.concat(home || []).map(x => x.id), at: Date.now() });
+      if (aloud) { const m = log[log.length - 1]; AnnaUI.reveal = { at: m.at, text: m.text || '', part: 0 }; }
     }
     anna().chat = log.slice(-40);
     busy = false; live = ''; save(); App.render();
@@ -284,7 +286,7 @@ const Brain = (() => {
 
   // ---- the chat card on Anna's page ----
   function scrollDown() { const b = document.querySelector('.sans .abody'); if (b) b.scrollTop = b.scrollHeight; }
-  function paintLive() { const n = document.getElementById('annalive'); if (n && live) { n.textContent = live; n.removeAttribute('data-wait'); scrollDown(); } }
+  function paintLive() { const n = document.getElementById('annalive'); if (n && live && !(aloud && live !== 'Searching the web…')) { n.textContent = live; n.removeAttribute('data-wait'); scrollDown(); } }
   // one change: allow or skip it while it waits, undo it afterwards
   function change(x) {
     const after = fn => () => { fn(); App.render(); };
@@ -297,7 +299,7 @@ const Brain = (() => {
     const kept = (m.saved || []).map(id => memory().find(x => x.id === id)).filter(Boolean);
     const acts = (m.acts || []).filter(x => x.op), waiting = acts.filter(x => x.state === 'wait');
     return el('div', { class: 'msg ' + (m.role === 'user' ? 'me' : 'her') + (m.error ? ' err' : '') },
-      m.text ? (m.error ? el('p', {}, m.text) : el('p', { 'data-user': '' }, m.text)) : null,
+      m.text ? (m.error ? el('p', {}, m.text) : AnnaUI.reveal && m.role === 'assistant' && m.at === AnnaUI.reveal.at ? el('p', { id: 'annareveal', 'data-user': '' }, upTo(m.text, AnnaUI.reveal.part) || '…') : el('p', { 'data-user': '' }, m.text)) : null,
       m.why ? el('p', { class: 'hint', 'data-user': '' }, m.why) : null,
       m.note ? el('p', { class: 'hint' }, m.note) : null,
       acts.map(change),
@@ -306,10 +308,21 @@ const Brain = (() => {
       kept.map(x => el('div', { class: 'kept' }, el('small', {}, 'Remembered'), el('span', { 'data-user': '' }, x.text),
         el('button', { class: 'ghost small', onclick: () => { anna().memory = memory().filter(y => y !== x); commit(); } }, 'Forget'))));
   }
+  const shownLive = () => (aloud && live !== 'Searching the web…' ? '' : live);
+  // the part of a reply she has said so far, ending on a whole word
+  function upTo(text, part) {
+    if (part >= 1) return text;
+    const n = Math.ceil(text.length * part); if (!n) return '';
+    const end = text.slice(n).search(/\s/); return end < 0 ? text : text.slice(0, n + end);
+  }
+  function reveal() {
+    const r = AnnaUI.reveal, n = document.getElementById('annareveal'); if (!r || !n) return;
+    const t = upTo(r.text, r.part) || '…'; if (n.textContent !== t) { n.textContent = t; scrollDown(); }
+  }
   function card(onClose) {
     setTimeout(scrollDown, 0);
     return [el('div', { class: 'abody chatlog' }, chat().map(bubble),
-        busy ? el('div', { class: 'msg her' }, el('p', { id: 'annalive', 'data-user': live ? '' : null, 'data-wait': live ? null : '1' }, live || 'Thinking…')) : null),
+        busy ? el('div', { class: 'msg her' }, el('p', { id: 'annalive', 'data-user': shownLive() ? '' : null, 'data-wait': shownLive() ? null : '1' }, shownLive() || 'Thinking…')) : null),
       el('div', { class: 'ahead afoot' },
         el('button', { class: 'ghost small', onclick: memoryDialog }, 'Memory'),
         el('button', { class: 'ghost small', onclick: () => { if (ctl) ctl.abort(); anna().chat = []; save(); onClose(); } }, 'Clear chat'),
@@ -403,5 +416,5 @@ const Brain = (() => {
         el('p', { class: 'hint' }, 'A local model is usually weaker and slower, and works only on that computer, not on your phone. Web search needs ollama signin.')));
   }
 
-  return { categorise, filtering, scrub, options: opts, page, power, ready, adopt, send, card, settings, memory, remember, parse, system, hasChat: () => chat().length > 0 || busy, isBusy: () => busy };
+  return { reveal, categorise, filtering, scrub, options: opts, page, power, ready, adopt, send, card, settings, memory, remember, parse, system, hasChat: () => chat().length > 0 || busy, isBusy: () => busy };
 })();

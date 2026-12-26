@@ -3,7 +3,7 @@
 const Speech = (() => {
   const STT = 'Systran/faster-whisper-small';
   const VOICES = { de: ['speaches-ai/piper-de_DE-kerstin-low', 'kerstin'], en: ['speaches-ai/piper-en_GB-alba-medium', 'alba'] };
-  let checked = 0, up = false, live = null, waiting = false, audio = null, playing = null, turn = 0, meter = null, wave = null, beat = 0, glow = 0, seen = 0;
+  let checked = 0, up = false, live = null, waiting = false, audio = null, playing = null, turn = 0, meter = null, wave = null, beat = 0, glow = 0, seen = 0, marks = [], own = null;
   // only ever an address on this computer
   const base = () => {
     try { const u = new URL(anna().voice.server || 'http://localhost:8000'); return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) ? u.origin : ''; } catch (e) { return ''; }
@@ -143,18 +143,27 @@ const Speech = (() => {
     return glow < 0.005 ? 0 : glow;
   }
   // the computer's own voice, when Speaches is not running; only voices installed here, never an online one
-  function ownVoice(text, lang) {
+  function ownVoice(text, lang, from) {
     const synth = window.speechSynthesis; if (!synth) return Promise.resolve();
     const voice = synth.getVoices().filter(v => v.localService && v.lang.slice(0, 2) === lang).sort((a, b) => /female|zira|hedda|katja|hazel|susan/i.test(b.name) - /female|zira|hedda|katja|hazel|susan/i.test(a.name))[0];
     if (!voice) return Promise.resolve();
-    const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; AnnaUI.speaking = true; u.onstart = u.onboundary = () => { beat = 0.85; };
+    const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; AnnaUI.speaking = true; own = { from: from || 0, t0: performance.now(), at: 0, len: text.length };
+    u.onstart = u.onboundary = e => { beat = 0.85; if (own && e.charIndex) own.at = e.charIndex; };
     return new Promise(res => { u.onend = u.onerror = () => { AnnaUI.speaking = false; res(); }; synth.speak(u); });
+  }
+  // how much of the reply has been said, 0 to 1
+  function progress() {
+    if (own) return AnnaUI.speaking ? own.from + (1 - own.from) * Math.min(1, Math.max(own.at, (performance.now() - own.t0) * 0.013) / own.len) : 0;
+    let p = 0;
+    if (audio) for (const m of marks) if (audio.currentTime >= m.at) p = m.from + (m.to - m.from) * Math.min(1, (audio.currentTime - m.at) / m.length);
+    return p;
   }
   async function say(reply) {
     const list = pieces(reply); if (!list.length) return;
-    hush(); const mine = turn, lang = german(list.map(x => x.text).join(' ')) ? 'de' : 'en';
+    hush(); marks = []; own = null; const mine = turn, lang = german(list.map(x => x.text).join(' ')) ? 'de' : 'en';
     const rest = from => list.slice(from).map(x => x.text).join(' ');
-    if (!(await available())) { if (mine === turn) await ownVoice(rest(0), lang); return; }
+    const whole = list.reduce((t, x) => t + x.text.length, 0), part = count => list.slice(0, count).reduce((t, x) => t + x.text.length, 0) / whole;
+    if (!(await available())) { if (mine === turn) await ownVoice(rest(0), lang, 0); return; }
     const [model, voice] = VOICES[lang];
     let n = 0, when = 0, last = null;
     try {
@@ -167,16 +176,16 @@ const Speech = (() => {
         if (!meter) { meter = audio.createAnalyser(); meter.fftSize = 1024; wave = new Float32Array(meter.fftSize); meter.connect(audio.destination); }
         const node = audio.createBufferSource(); node.buffer = sound; node.connect(meter);
         last = new Promise(done => { node.onended = done; });
-        when = Math.max(audio.currentTime + 0.02, when); node.start(when); when += sound.duration + list[n].pause;
+        when = Math.max(audio.currentTime + 0.02, when); node.start(when); marks.push({ at: when, length: sound.duration, from: part(n), to: part(n + 1) }); when += sound.duration + list[n].pause;
         (playing = playing || []).push(node); AnnaUI.speaking = true;
       }
     } catch (e) {
       checked = 0; if (mine !== turn) return;
       if (last) await last;
-      if (mine === turn) await ownVoice(rest(n), lang);
+      if (mine === turn) await ownVoice(rest(n), lang, part(n));
       return;
     }
     await last; if (mine === turn) AnnaUI.speaking = false;
   }
-  return { available, record, cancel, unlock, say, hush, level };
+  return { available, record, cancel, unlock, say, hush, level, progress };
 })();
