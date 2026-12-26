@@ -217,7 +217,7 @@ Views.tasks = {
         const list = kind === 'project' ? S.projects : S.labels, moving = list.find(x => x.name === from); if (!moving) return;
         list.splice(list.indexOf(moving), 1); const at = list.findIndex(x => x.name === name); list.splice(after ? at + 1 : at, 0, moving); commit();
       } });
-    const nav = (id, label, count, ic, dot, drag) => el('button', { class: 'snav' + (TaskUI.view === id ? ' on' : ''), onclick: () => go(id), ...(/^(project|label):/.test(id) ? { 'data-user': '1' } : {}), ...(drag ? dragProps(drag, label) : {}) },
+    const nav = (id, label, count, ic, dot, drag) => el('button', { class: 'snav' + (TaskUI.view === id ? ' on' : ''), onclick: () => go(id), ...(/^(project|label):/.test(id) ? { 'data-user': '1' } : {}), ...(drag ? dragProps(drag, label) : {}), ...(/^(project|label):/.test(id) ? { ondblclick: () => editList(id.split(':')[0], label) } : {}) },
       dot ? el('i', { class: 'dot', style: `background:${dot}` }) : (ic ? el('span', { class: 'sic' }, ic) : null), el('span', { class: 'grow' }, label), count ? el('small', {}, String(count)) : null);
     const labels = allLabels();
     const favs = S.projects.filter(p => p.fav);
@@ -382,3 +382,39 @@ document.addEventListener('click', e => {
     if (gone.length) commit();
   });
 }, true);
+// Double-click a project or label in the sidebar to rename it, recolour it or delete it.
+function editList(kind, name) {
+  const project = kind === 'project', item = project ? projOf(name) : ensureLabel(name);
+  if (!item) return;
+  modal(close => {
+    const input = el('input', { value: item.name, maxlength: 60, 'data-user': '' });
+    let color = item.color;
+    const swatches = el('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, [...new Set([item.color, ...PALETTE])].filter(c => /^#/.test(c)).map(c => el('button', {
+      type: 'button', class: 'swatch' + (c === color ? ' on' : ''), title: c, 'aria-label': 'Colour ' + c, style: `--sw:${c}`,
+      onclick: e => { color = c; [...swatches.children].forEach(x => x.classList.toggle('on', x === e.currentTarget)); } })));
+    const err = el('p', { class: 'hint err' });
+    const done = view => { close(); TaskUI.view = view; commit(); };
+    const submit = e => {
+      e.preventDefault();
+      let next = input.value.trim(); if (!project) next = next.replace(/^@/, '').replace(/\s+/g, '_');
+      if (!next) return input.focus();
+      const list = project ? S.projects : S.labels;
+      if (list.some(x => x !== item && x.name.toLowerCase() === next.toLowerCase())) return (err.textContent = 'That name is already used.');
+      const was = item.name, shown = TaskUI.view === kind + ':' + was;
+      item.color = color; item.name = next;
+      if (next !== was) S.tasks.forEach(t => { if (project) { if (t.project === was) t.project = next; } else t.labels = t.labels.map(l => l === was ? next : l); });
+      done(shown ? kind + ':' + next : TaskUI.view);
+    };
+    const remove = () => {
+      if (project) { S.projects = S.projects.filter(x => x !== item); S.tasks.forEach(t => { if (t.project === item.name) { t.project = ''; t.section = ''; } }); toast('Project removed. Its tasks are kept, without a project.'); }
+      else { S.labels = S.labels.filter(x => x !== item); S.tasks.forEach(t => { t.labels = t.labels.filter(l => l !== item.name); }); }
+      done(TaskUI.view === kind + ':' + item.name ? 'today' : TaskUI.view);
+    };
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+    return el('form', { class: 'dlg-body', onsubmit: submit }, el('h2', {}, project ? 'Edit project' : 'Edit label'), input,
+      el('div', { class: 'mfield' }, el('span', {}, 'Colour'), swatches), err,
+      el('div', { class: 'dlg-actions' },
+        el('button', { type: 'button', class: 'ghost danger', onclick: remove }, project ? 'Delete project' : 'Delete label'),
+        el('span', { class: 'grow' }), el('button', { type: 'button', onclick: close }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Save')));
+  });
+}
