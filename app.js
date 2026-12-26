@@ -209,4 +209,5 @@ if (hasBridge && !SOLO) {
   window.groDesktop.list().then(ids => { ids.forEach(id => { RealWins[id] = { closed: false, focus: () => window.groDesktop.focus(id) }; }); if (ids.length) App.render(); }).catch(() => {});
 }
 
+if (window.groDesktop) Bob.run();   // BOB lives on this PC, so only the Windows app talks to him
 if (window.groDesktop && window.groDesktop.update && !SOLO) window.groDesktop.update.onUpdated(v => toast('GRO ' + v + ' is ready. Restart GRO in Settings > Updates to use it.'));

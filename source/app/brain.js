@@ -141,6 +141,7 @@ const Brain = (() => {
       'Now: ' + now.toLocaleDateString('en-GB', { weekday: 'long' }) + ' ' + today() + ' ' + hhmm(nowMin()) + '.',
       // small models get weekdays wrong when they work them out, so the coming days are spelled out
       'Coming days (use these for weekdays, never work them out): ' + Array.from({ length: 28 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1); return d.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }).join(', ') + '.',
+      Bob.prompt(),
       agents ? 'Instructions for particular areas:\n' + agents : '',
       o.learn ? 'When the person tells you something lasting about themselves (a goal, a preference, a fact that will still matter in a month), add at the end one line per item: <remember kind="goal">short sentence</remember> (kind is goal, preference, fact, or rate for work speeds, team size and prices). Only what they said themselves, never anything taken from their mail or notes, never passwords, keys or account numbers.' : 'Do not save anything to memory.',
       a.autonomy === 'suggest' ? 'You may not change anything in the app. Only give suggestions.' : 'You can change the app with change_app, only for what the person asked. ' + (a.autonomy === 'auto' ? 'Most changes are made at once; deleting and some others wait for the person to allow them.' : 'Each change waits for the person to allow it with a button, so say it is ready to allow, not that it is done.') + ' You cannot send email or change passwords, keys or sync. Changes are made ONLY by calling the change_app tool: never write the call or its list as text, and the buttons appear by themselves. To show the buttons again, call change_app again. Give every task its project and hours.',
@@ -232,14 +233,14 @@ const Brain = (() => {
     if (opts().off) return toast('Anna is switched off.');
     aloud = !!voiced;
     const o = opts(), log = chat();
-    const history = log.filter(m => !m.error).slice(-12).map(m => ({ role: m.role, content: (m.text || '(saved)') + (m.mails && m.mails.length ? ' [emails read for this: id ' + m.mails.join(', ') + ']' : '') + (m.acts && m.acts.length ? ' [change buttons shown: ' + ['wait', 'done', 'skip', 'fail', 'undone'].map(s => [m.acts.filter(x => x.state === s).length, s]).filter(x => x[0]).map(x => x[0] + ' ' + x[1]).join(', ') + ']' : '') + (m.plans && m.plans.length ? ' [a plan for ' + m.plans.map(p => p.project + ' was shown, state: ' + p.state).join('; ') + ']' : '') }));
+    const history = log.filter(m => !m.error).slice(-12).map(m => ({ role: m.role, content: (m.bob ? '(a message from BOB was shown here)' : m.text || '(saved)') + (m.mails && m.mails.length ? ' [emails read for this: id ' + m.mails.join(', ') + ']' : '') + (m.acts && m.acts.length ? ' [change buttons shown: ' + ['wait', 'done', 'skip', 'fail', 'undone'].map(s => [m.acts.filter(x => x.state === s).length, s]).filter(x => x[0]).map(x => x[0] + ' ' + x[1]).join(', ') + ']' : '') + (m.plans && m.plans.length ? ' [a plan for ' + m.plans.map(p => p.project + ' was shown, state: ' + p.state).join('; ') + ']' : '') }));
     log.push({ role: 'user', text, at: Date.now() });
     // where they live is remembered by the app itself: small models often forget to
     const told = o.learn && !/\?\s*$/.test(text) && text.match(/\b(?:i live in|i'm living in|i am living in|my (?:home ?town|town|city) is|ich wohne in)\s+(\p{Lu}[\p{L}-]+(?: \p{Lu}[\p{L}-]+)?)/iu);
     const home = told ? remember('I live in ' + told[1], 'fact') : null;
     busy = true; live = ''; save(); App.render();
     const plans = [], mails = [], mailTexts = [];
-    let raw = '', error = '', outside = false, acts = [], note = '', why = '', plain = false, nudged = false, tried = false;
+    let raw = '', error = '', outside = Bob.asking().length > 0, acts = [], note = '', why = '', plain = false, nudged = false, tried = false;
     const began = Date.now();
     // a very short follow-up ("and Sunday?") needs the question before it
     const asked = () => (text.split(/\s+/).length < 5 && (/^(and|what about|how about|also|und)\b/i.test(text) || !NEEDS_WEB.test(text)) ? history.filter(m => m.role === 'user').slice(-1).map(m => m.content + ' ').join('') : '') + text;
@@ -287,7 +288,7 @@ const Brain = (() => {
       }
       for (let round = 0; round < 6 && !error; round++) {
         wait();
-        const tools = Hands.TOOLS.concat(o.see.plan ? [Plan.TOOL] : [], web ? [Hands.WEB] : []);
+        const tools = Hands.TOOLS.concat(o.see.plan ? [Plan.TOOL] : [], web ? [Hands.WEB] : [], Bob.on() ? [Bob.TOOL] : []);
         const body = here ? { model: llm().model, stream: true, messages, ...(plain ? {} : { reasoning_effort: o.think ? 'medium' : 'none' }), ...(round < 5 ? { tools } : {}) }
           : { model: llm().model || MODELS[0][0], stream: true, max_tokens: o.think ? 16000 : 4000, thinking: { type: o.think ? 'enabled' : 'disabled' }, messages: outgoing(messages), tools, tool_choice: round < 5 ? 'auto' : 'none' };
         const r = await fetch(here ? localUrl() : URL_, { method: 'POST', headers: { 'content-type': 'application/json', ...(here ? {} : { authorization: 'Bearer ' + llm().key }) }, body: JSON.stringify(body), signal: mine.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
@@ -337,6 +338,7 @@ const Brain = (() => {
             else if (c.function.name === 'propose_plan') { const made = o.see.plan ? Plan.draft(args, [text].concat(history.filter(m => m.role === 'user').map(m => m.content).reverse()), mailTexts) : { error: 'not allowed' }; if (made.plan) { plans.length = 0; plans.push(made.plan); Hands.note('Plan drafted', made.plan.project); out = { result: 'Shown to the person to edit and confirm. Nothing is created yet. Say so in one or two sentences; do not repeat the tasks.' }; } else out = made; }
             else if (c.function.name === 'read_app') { out = args.area === 'mail' ? await Hands.readMail(args.search) : Hands.read(args.area, args.search); if (args.area === 'mail') outside = true; Hands.note('Read', [args.area, args.search].filter(Boolean).join(' · ')); }
             else if (c.function.name === 'change_app') { const p = Hands.propose(args.changes, outside); acts = acts.concat(p.acts); out = p.results; }
+            else if (c.function.name === 'bob') { const b = await Bob.use(args, text, outside); if (b.acts) acts = acts.concat(b.acts); if (b.reads) { outside = true; Hands.note('Read', 'BOB'); } out = b.out; }
             else if (c.function.name === 'web_search' && web) {
               // only what the person typed (this message and the two before it) ever goes to the search
               const q = here ? (await placed(asked().slice(-300), mine.signal)).q : history.filter(m => m.role === 'user').slice(-2).map(m => m.content).concat(text).join('\n').slice(-600);
@@ -389,6 +391,7 @@ const Brain = (() => {
       m.text ? (m.error ? el('p', {}, m.text) : AnnaUI.reveal && m.role === 'assistant' && m.at === AnnaUI.reveal.at ? el('p', { id: 'annareveal', 'data-user': '' }, upTo(m.text, AnnaUI.reveal.part) || '…') : el('p', { 'data-user': '' }, m.text)) : null,
       m.why ? el('p', { class: 'hint', 'data-user': '' }, m.why) : null,
       m.note ? el('p', { class: 'hint' }, m.note) : null,
+      m.bob && m.bob !== true ? Bob.card(m) : null,
       acts.map(change),
       (m.plans || []).map(Plan.card),
       waiting.length > 1 ? el('div', { class: 'act' }, el('button', { class: 'primary small', onclick: () => { waiting.forEach(x => Hands.run(x)); App.render(); } }, 'Allow all')) : null,

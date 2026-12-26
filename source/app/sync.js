@@ -81,7 +81,7 @@
     const c = Object.assign({}, S); delete c.sync; delete c.wins; delete c.calMode;
     c.connectors = (S.connectors || []).map(x => Object.assign({}, x, { key: '' }));
     if (c.anna && c.anna.llm) { const llm = Object.assign({}, c.anna.llm); delete llm.key; delete llm.saved; c.anna = Object.assign({}, c.anna, { llm }); }
-    if (c.anna) { c.anna = Object.assign({}, c.anna); delete c.anna.memory; delete c.anna.chat; delete c.anna.actlog; }   // Anna's memory, chat and activity log stay on this device
+    if (c.anna) { c.anna = Object.assign({}, c.anna); delete c.anna.memory; delete c.anna.chat; delete c.anna.actlog; delete c.anna.bob; }   // Anna's memory, chat, activity log and BOB key stay on this device
     if (c.photoAI) { c.photoAI = Object.assign({}, c.photoAI); delete c.photoAI.key; }
     if (c.money) { c.money = Object.assign({}, c.money); delete c.money.bank; }   // the bank connector password stays on this device
     return c;
@@ -122,7 +122,7 @@
   // Put a set of shared data on screen. Keys, window layout and calendar view stay as they are on this device.
   function put(n, before) {
     const keys = {}; (S.connectors || []).forEach(x => { keys[x.id] = x.key || ''; });
-    const own = { memory: S.anna && S.anna.memory, chat: S.anna && S.anna.chat, actlog: S.anna && S.anna.actlog };
+    const own = { memory: S.anna && S.anna.memory, chat: S.anna && S.anna.chat, actlog: S.anna && S.anna.actlog, bob: S.anna && S.anna.bob };
     const keptKeys = S.anna && S.anna.llm && S.anna.llm.saved;
     const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key, bank = S.money && S.money.bank;
     applying = true;

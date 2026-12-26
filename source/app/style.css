@@ -798,3 +798,12 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 /* the chat box keeps its rounded gold edge where the scroll bar is */
 .space .sans { overflow:hidden; }
 .sans .abody { scrollbar-width:thin; scrollbar-color:rgba(201,164,106,.55) transparent; margin:6px 4px 0 0; }
+/* BOB's jobs in Anna's chat */
+.chatlog .act span { white-space:pre-line; }
+.bobcard { margin-top:6px; } .bobcard .act { border-top:0; padding-top:0; } .bobcard input { min-width:0; flex:1 1 180px; }
+.bobcard ul { margin:6px 0; padding-left:18px; } .bobcard code { overflow-wrap:anywhere; user-select:text; }
+.bobpart { display:flex; gap:8px; margin-top:4px; } .bobpart i { flex:none; width:14px; text-align:center; font-style:normal; color:#ffdf9e; } .bobpart span { min-width:0; overflow-wrap:anywhere; }
+.bobpart.open, .bobpart.skipped { opacity:.6; } .bobpart.failed i { color:#ff9a90; }
+.bobpanel { display:flex; flex-direction:column; gap:8px; align-items:stretch; font-size:13px; } .bobpanel p { margin:0; } .bobpanel code { user-select:text; }
+.bobjob { border-top:1px solid var(--line); padding-top:8px; overflow-wrap:anywhere; } .bobjob > small { display:block; color:var(--muted); }
+.bobcard .act { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; } .spanel .bobcard input { color:var(--ink); background:var(--soft); border:1px solid var(--line); border-radius:var(--rb); padding:6px 8px; }

@@ -18,6 +18,7 @@
     const c = JSON.parse(JSON.stringify(S)); delete c.sync; delete c.wins; delete c.calMode; if (c.money) delete c.money.bank;
     (c.connectors || []).forEach(x => { x.key = ''; });
     if (c.anna && c.anna.llm) { delete c.anna.llm.key; delete c.anna.llm.saved; }
+    if (c.anna) delete c.anna.bob;   // the key to BOB stays on this device
     if (c.photoAI) delete c.photoAI.key;
     return JSON.stringify(c);
   }
@@ -62,10 +63,11 @@
   // Make everything exactly as it was in the copy. API keys and the sync setup stay as they are here.
   function replace(old) {
     const keys = {}; (S.connectors || []).forEach(x => { keys[x.id] = x.key || ''; });
-    const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key, bank = S.money && S.money.bank;
+    const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key, bank = S.money && S.money.bank, bob = S.anna && S.anna.bob;
     S = Object.assign(DEFAULTS(), old, { sync: S.sync, wins: S.wins, calMode: S.calMode });
     (S.connectors || []).forEach(x => { x.key = keys[x.id] || ''; });
     if (annaKey) { S.anna = S.anna || {}; S.anna.llm = Object.assign({}, S.anna.llm, { key: annaKey }); }
+    if (bob) { S.anna = S.anna || {}; S.anna.bob = bob; }
     if (photoKey) S.photoAI = Object.assign({}, S.photoAI, { key: photoKey });
     if (bank) S.money = Object.assign({}, S.money, { bank });
   }

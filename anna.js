@@ -1,12 +1,14 @@
 // Anna (AN.A.I): with a DeepSeek key she chats through brain.js. Without one, requests are routed to an agent by
 // simple keywords and questions are answered on this device. Changes are only made after you confirm.
+const BOB_AGENT = () => ({ id: 'bob', name: 'BOB', enabled: true, role: 'Builds and repairs software projects, and works through whole jobs by himself.', instructions: '' });
 const DEFAULT_AGENTS = () => [
   { id: 'tasks', name: 'Tasks', enabled: true, role: 'Creates and tidies tasks, sets dates, durations and repeats.', instructions: '' },
   { id: 'calendar', name: 'Calendar', enabled: true, role: 'Places timed tasks on the day and proposes re-plans.', instructions: '' },
   { id: 'mail', name: 'Mail', enabled: true, role: 'Reads and drafts email, turns messages into tasks.', instructions: '' },
   { id: 'notes', name: 'Notes', enabled: true, role: 'Captures ideas and keeps notes tidy.', instructions: '' },
   { id: 'money', name: 'Money', enabled: true, role: 'Tracks income, bills and the forecast.', instructions: '' },
-  { id: 'mediator', name: 'Language mediator', enabled: false, role: 'Rewrites and translates messages so they land the way you mean them.', instructions: '' }
+  { id: 'mediator', name: 'Language mediator', enabled: false, role: 'Rewrites and translates messages so they land the way you mean them.', instructions: '' },
+  BOB_AGENT()
 ];
 const AnnaUI = { ask: '', sel: '', open: false, draft: '', lit: '', litAt: 0, listening: false, rec: null };
 
@@ -17,6 +19,7 @@ function anna() {
   const a = S.anna;
   a.name = a.name || 'Anna'; a.autonomy = a.autonomy || 'ask';
   a.agents = a.agents && a.agents.length ? a.agents : DEFAULT_AGENTS();
+  if (!a.metBob) { a.metBob = true; if (!a.agents.some(g => g.id === 'bob')) a.agents.push(BOB_AGENT()); }   // once: BOB joins agents saved before he existed
   a.llm = keepObj(a.llm, { provider: 'none', model: '' });
   a.voice = keepObj(a.voice, { link: '', lang: 'en-US', autoSend: false, server: 'http://localhost:8000' });
   a.log = a.log || [];
@@ -246,7 +249,7 @@ function orbitPoint(d, th) {
   return a.map((v, n) => (v + (b[n] - v) * t) * k);
 }
 const AGENT_DEFAULTS = { tasks: { priority: 1, color: '#4a90e2' }, calendar: { priority: 2, color: '#e2a04a' }, mail: { priority: 3, color: '#e24a6f' },
-  notes: { priority: 4, color: '#8ae24a' }, money: { priority: 4, color: '#4ae2b5' }, mediator: { priority: 5, color: '#a04ae2' } };
+  notes: { priority: 4, color: '#8ae24a' }, money: { priority: 4, color: '#4ae2b5' }, mediator: { priority: 5, color: '#a04ae2' }, bob: { priority: 2, color: '#d9813b' } };
 const Galaxy = { vel: [0, 0], sunTex: null, clock: [0, 0.4, 2.8, 5.0, 1.5, 3.7], yaw: 0.6, pitch: 0.55, roll: -0.2, zoom: 0.47, planets: {}, tex: {}, art: null, sky: null, raf: 0, drag: null, hits: [], gt: 0, last: 0, hover: '', focus: '' };
 
 function seedRand(seed) { let s = (seed % 2147483646) + 1; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
@@ -271,6 +274,11 @@ function planetTexture(id, colour, kind) {
   } else if (kind === 1 || kind === 4) {   // rocky world: land, sea and cloud
     for (let i = 0; i < 26; i++) { const x = r() * W, y = H * (0.12 + r() * 0.76), col = r() < 0.5 ? '#3f7d5c' : r() < 0.6 ? '#b98a52' : shade(colour, -0.5); for (let k = 0; k < 14; k++) wrap(x + (r() - 0.5) * 52, y + (r() - 0.5) * 30, 4 + r() * 13, 2 + r() * 7, r() * 3, k % 4 ? col : shade(colour, 0.3), 0.6); }
     for (let i = 0; i < 46; i++) wrap(r() * W, r() * H, 10 + r() * 30, 1 + r() * 3, -0.12 + r() * 0.24, '#e9f2ee', 0.28);
+  } else if (kind === 'bob') {             // the builder's world: riveted plates, seams and lit windows
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) { const cx = (x + (y % 2) / 2 + 0.5) * W / 16, cy = (y + 0.5) * H / 8, col = r() < 0.22 ? '#58616e' : tones[1 + (r() * 3 | 0)];
+      for (let k = 0; k < 6; k++) wrap(cx + (r() - 0.5) * 10, cy + (r() - 0.5) * 12, 11, 5, 0, col, 0.45);
+      wrap(cx, cy + 15, 16, 1.1, 0, shade(colour, -0.72), 0.7); wrap(cx + 15.5, cy, 1.1, 14, 0, shade(colour, -0.72), 0.55);
+      if (r() < 0.3) for (let k = 0; k < 3; k++) wrap(cx - 7 + k * 6, cy, 1.7, 2.4, 0, '#ffe9a8', 0.95); }
   } else {                                 // old moon: patches, craters with lit lips
     for (let i = 0; i < 160; i++) wrap(r() * W, r() * H, 5 + r() * 20, 3 + r() * 10, r() * 3, tones[(r() * 5) | 0], 0.35);
     for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * H, s = 3 + r() * r() * 15; wrap(x + s * 0.18, y + s * 0.18, s, s * 0.8, 0, shade(colour, 0.55), 0.55); wrap(x, y, s * 0.9, s * 0.72, 0, shade(colour, -0.6), 0.75); }
@@ -601,7 +609,7 @@ function startGalaxy(cv, getW, tip) {
       if (!pl.dragging) { pl.dist += (RINGS[n] - pl.dist) * Math.min(1, real * 3); pl.angle += Math.atan2(Math.sin(want - pl.angle), Math.cos(want - pl.angle)) * Math.min(1, real * 3); }
       pl.spin += dt * (7 + (i % 3) * 3);
       const p = project(...orbitPoint(pl.dist, pl.angle), W, H);
-      bodies.push({ g, i, pl, p, z: p.z, r: [15, 20, 35, 12, 9, 26][i % 6] + Math.min(4, Math.sqrt(agentCount(g.id))) });
+      bodies.push({ g, i, pl, p, z: p.z, r: (g.id === 'bob' ? 24 : [15, 20, 35, 12, 9, 26][i % 6]) + Math.min(4, Math.sqrt(agentCount(g.id))) });
     });
     bodies.sort((x, y) => x.z - y.z); Galaxy.hits = [];
     const lit = AnnaUI.litAt && Date.now() - AnnaUI.litAt < 1800 ? AnnaUI.lit : '', labels = [];
@@ -622,8 +630,8 @@ function startGalaxy(cv, getW, tip) {
         if (act === 'sun') labels.push({ g: { id: 'sun', name: a.name }, x: sun.x, y: sun.y + R + 10, on: true });
         return;
       }
-      const { g, i, p, pl } = b, r = b.r * p.k * (W >= H ? 1.38 : 1), off = !g.enabled, col = off ? '#6b7088' : (g.color || '#4a90e2'), on = AnnaUI.sel === g.id || act === g.id;
-      const key = g.id + col; const tex = Galaxy.tex[key] || (Galaxy.tex[key] = planetTexture(g.id, col, i % 6));
+      const { g, p, pl } = b, bob = g.id === 'bob', i = bob ? 0 : b.i, r = b.r * p.k * (W >= H ? 1.38 : 1), off = !g.enabled, col = off ? '#6b7088' : (g.color || '#4a90e2'), on = AnnaUI.sel === g.id || act === g.id;
+      const key = g.id + col; const tex = Galaxy.tex[key] || (Galaxy.tex[key] = planetTexture(g.id, col, g.id === 'bob' ? 'bob' : i % 6));
       // direction to the sun in camera space, with a little light from the front so near planets are not black
       const lv = p.v.map(n => -n), ll = Math.hypot(...lv) || 1, cr = Math.cos(Galaxy.roll), sr = Math.sin(Galaxy.roll);
       const lx = lv[0] / ll, ly = lv[1] / ll, L = [lx * cr + ly * sr, ly * cr - lx * sr, lv[2] / ll + 0.45], Ln = Math.hypot(...L);
@@ -639,7 +647,8 @@ function startGalaxy(cv, getW, tip) {
           if (!front) ctx.closePath();
           ctx.stroke(); });
         ctx.restore(); };
-      const moon = front => { if (i % 6 !== 2) return; const q = around(r * 1.8, time * 0.5 + i); if ((q[2] >= 0) !== front) return; const mx = p.x + q[0], my = p.y + q[1];
+      const moon = front => { if (i % 6 !== 2 && !(bob && Bob.busy())) return; const q = around(r * 1.8, time * (bob ? 1.6 : 0.5) + i);   // a shuttle circles BOB while he works
+        if ((q[2] >= 0) !== front) return; const mx = p.x + q[0], my = p.y + q[1];
         ctx.fillStyle = '#cdbfa6'; ctx.beginPath(); ctx.arc(mx, my, r * 0.16, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(12,10,44,.55)'; ctx.beginPath(); ctx.arc(mx + r * 0.04, my, r * 0.13, -1.4, 1.4); ctx.fill(); };
       ctx.globalAlpha = off ? 0.65 : 1;
       if (!off) { const gl = ctx.createRadialGradient(p.x, p.y, r * 0.9, p.x, p.y, r * 1.6); gl.addColorStop(0, col + '40'); gl.addColorStop(1, col + '00'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, 7); ctx.fill(); }
@@ -647,8 +656,9 @@ function startGalaxy(cv, getW, tip) {
       drawBall(ctx, tex, p.x, p.y, r, pl.spin / 384, L.map(n => n / Ln), dpr);
       ring(true); moon(true);
       ctx.globalAlpha = 1;
-      if (on || lit === g.id) {
-        const R = r * (i % 6 === 1 ? 2.15 : 1.4) + (lit === g.id ? 3 * Math.sin(time * 8) : 0);
+      const calls = lit === g.id || (bob && Bob.waiting());   // BOB's ring keeps pulsing while he needs you
+      if (on || calls) {
+        const R = r * (i % 6 === 1 ? 2.15 : 1.4) + (lit === g.id ? 3 * Math.sin(time * 8) : calls ? 2 * Math.sin(time * 3) : 0);
         ctx.strokeStyle = '#ffdf9e'; ctx.lineWidth = Galaxy.focus === g.id ? 2.5 : 1.4; ctx.setLineDash([9, 5]); ctx.lineDashOffset = -time * 6; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       }
       labels.push({ g, i, x: p.x, y: p.y + r * (i % 6 === 1 ? 1.25 : 1) + 8, off, on });
@@ -663,7 +673,7 @@ function startGalaxy(cv, getW, tip) {
       const l = labels.find(x => x.g.id === act);
       tip.hidden = !l;
       if (l) {
-        const about = Galaxy.drag && Galaxy.drag.moved ? '' : l.g.role || '';   // just the name while carrying a planet
+        const about = Galaxy.drag && Galaxy.drag.moved ? '' : (l.g.id === 'bob' && Bob.status()) || l.g.role || '';   // just the name while carrying a planet
         const key = l.g.id + l.g.name + about;
         if (tip.dataset.id !== key) { tip.dataset.id = key; fill(tip, el('b', { 'data-user': '1' }, l.g.name), about ? el('span', {}, about) : null); }
         tip.classList.toggle('off', !!l.off);
@@ -736,16 +746,16 @@ Views.anna = {
       const prio = el('input', { type: 'range', min: 1, max: 5, step: 1, value: g.priority, oninput: e => { g.priority = +e.target.value; save(); prioOut.textContent = g.priority; } }), prioOut = el('b', {}, String(g.priority));
       const pace = el('input', { type: 'range', min: 0.3, max: 2, step: 0.1, value: g.pace || 1, oninput: e => { g.pace = +e.target.value; save(); } });
       fill(panel, el('div', { class: 'sph' }, el('i', { style: `background:${g.color}` }), el('h3', {}, g.name), el('span', { class: 'grow' }),
-          el('label', { class: 'switch', title: g.enabled ? 'Switch off' : 'Switch on' }, el('input', { type: 'checkbox', checked: g.enabled, onchange: e => { g.enabled = e.target.checked; save(); } }), el('span', {}, g.enabled ? 'On' : 'Off')),
+          el('label', { class: 'switch', title: g.enabled ? 'Switch off' : 'Switch on' }, el('input', { type: 'checkbox', checked: g.enabled, onchange: e => { g.enabled = e.target.checked; save(); if (g.id === 'bob') drawPanel(); } }), el('span', {}, g.enabled ? 'On' : 'Off')),
           el('button', { class: 'ghost', title: 'Close', onclick: () => { AnnaUI.sel = ''; panel.hidden = true; } }, '✕')),
-        el('p', { class: 'hint' }, agentStat(g.id) + ' · ' + a.log.filter(r => r.agent === g.id).length + ' requests routed'),
+        g.id === 'bob' ? Bob.panel(drawPanel) : el('p', { class: 'hint' }, agentStat(g.id) + ' · ' + a.log.filter(r => r.agent === g.id).length + ' requests routed'),
         row('Name', el('input', { value: g.name, onchange: e => { g.name = e.target.value.trim() || g.name; commit(); } })),
-        row('Priority ', el('div', { class: 'inline' }, prio, prioOut), '1 = closest to the sun: asked first and given work first.'),
-        row('Pace', pace, 'Slow = thorough, fast = quick answers. Shown as orbit speed.'),
+        g.id === 'bob' ? null : row('Priority ', el('div', { class: 'inline' }, prio, prioOut), '1 = closest to the sun: asked first and given work first.'),
+        g.id === 'bob' ? null : row('Pace', pace, 'Slow = thorough, fast = quick answers. Shown as orbit speed.'),
         row('Colour', el('input', { type: 'color', value: g.color, oninput: e => { g.color = e.target.value; save(); } })),
-        row('Role', el('input', { value: g.role, onchange: e => { g.role = e.target.value; save(); } })),
+        g.id === 'bob' ? null : row('Role', el('input', { value: g.role, onchange: e => { g.role = e.target.value; save(); } })),
         row('Instructions', el('textarea', { rows: 4, placeholder: 'How this agent should behave (used when an LLM is connected)', value: g.instructions, onchange: e => { g.instructions = e.target.value; save(); } })),
-        el('button', { class: 'ghost small', onclick: () => { if (!confirm('Remove this agent?')) return; a.agents.splice(a.agents.indexOf(g), 1); AnnaUI.sel = ''; commit(); } }, 'Remove agent'));
+        g.id === 'bob' ? null : el('button', { class: 'ghost small', onclick: () => { if (!confirm('Remove this agent?')) return; a.agents.splice(a.agents.indexOf(g), 1); AnnaUI.sel = ''; commit(); } }, 'Remove agent'));
       panel.hidden = false;
     }
     function drawProp() {

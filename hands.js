@@ -129,6 +129,8 @@ const Hands = (() => {
     'food.delete': ['Delete food', 'track', a => { const f = inDiary('food', a.id); return removed(() => f.list, a.id); }, true],
     'exercise.add': ['Add exercise', 'track', a => { const D = dayEdit(today()); return added(() => D.ex, { id: uid(), name: need(cut(a.name, 80), 'name'), kcal: Math.max(0, num(a.kcal, 'kcal')) }); }],
     'exercise.delete': ['Delete exercise', 'track', a => { const f = inDiary('ex', a.id); return removed(() => f.list, a.id); }, true],
+    'bob.start': ['Give BOB a job', '', a => Bob.begin(a)],
+    'bob.stop': ['Stop BOB', '', () => { Bob.halt(); return () => toast('Only you can start BOB again: bob resume'); }],
     'look.set': ['Change appearance', '', a => { const key = oneOf(a.key, [...Object.keys(LOOK_OPTIONS), 'accent'], 'key');
       const value = key === 'accent' ? oneOf(a.value, ACCENTS.map(x => x[0]), 'accent') : oneOf(a.value, LOOK_OPTIONS[key][1].map(x => x[0]), key);
       const old = S.look.global[key]; S.look.global[key] = value; return () => { if (old === undefined) delete S.look.global[key]; else S.look.global[key] = old; }; }]
@@ -233,6 +235,7 @@ const Hands = (() => {
 
   // A short line saying exactly what would change, using the item's current name.
   function detail(op, a) {
+    if (op === 'bob.start') return Bob.describe(a);   // the whole job, so nothing is allowed unseen
     const lists = { task: S.tasks, note: S.notes, money: S.money.items, routine: TK().routines, timer: TK().timers, measure: TK().metrics, mail: S.mail, account: S.money.accounts, asset: S.money.assets, goal: S.money.goals, payment: S.money.tx };
     const item = a.id && (lists[op.split('.')[0]] || []).find(x => x.id === a.id);
     const name = item ? item.title || item.name || item.subject || cut(item.body, 60) : '';
