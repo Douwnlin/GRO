@@ -1,5 +1,5 @@
 // GRO desktop app: the main window, pages dragged out into their own windows, and updates of the page files.
-const { app, BrowserWindow, ipcMain, screen, dialog, net } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog, net, shell } = require('electron');
 const path = require('path'), fs = require('fs');
 const AdmZip = require('adm-zip');
 
@@ -11,6 +11,20 @@ const pops = {};                        // page id -> its window
 let main = null;
 // Windows names notifications after this id; the installer registers "GRO" and its icon for it
 if (process.platform === 'win32') app.setAppUserModelId('app.gro.desktop');
+
+// GRO runs on Electron's own program file, so a pin on the taskbar would take Electron's name and icon
+// unless each window and each shortcut says who it is.
+const APP_ID = 'app.gro.desktop';
+const packaged = () => process.platform === 'win32' && path.basename(process.execPath).toLowerCase() === 'gro.exe';
+const pinIcon = () => { const own = path.join(path.dirname(process.execPath), 'gro.ico'); return fs.existsSync(own) ? own : ICON; };
+app.on('browser-window-created', (e, win) => {
+  if (packaged()) win.setAppDetails({ appId: APP_ID, appIconPath: pinIcon(), appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'GRO' });
+});
+function markShortcuts() {
+  if (!packaged()) return;
+  const places = [path.join(app.getPath('desktop'), 'GRO.lnk'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'GRO', 'GRO.lnk')];
+  places.filter(f => fs.existsSync(f)).forEach(f => { try { shell.writeShortcutLink(f, 'update', { target: process.execPath, appUserModelId: APP_ID, icon: pinIcon(), iconIndex: 0 }); } catch (e) { /* the shortcut stays as it was */ } });
+}
 
 // ---- which copy of the page files to run: the bundled one, or a newer one installed by an update ----
 const userDir = () => app.getPath('userData');
@@ -122,6 +136,7 @@ function openPage(id) {
 }
 
 app.whenReady().then(() => {
+  markShortcuts();
   const st = savedState('main');
   const place = st && onScreen(st) ? { x: st.x, y: st.y, width: st.width, height: st.height } : st ? { width: st.width, height: st.height } : { width: 1100, height: 800 };
   main = new BrowserWindow({ ...place, autoHideMenuBar: true, icon: ICON, webPreferences: prefs });
