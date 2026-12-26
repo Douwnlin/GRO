@@ -328,7 +328,7 @@ function makeSky() {
       vec3 soft = (texture2D(sky, at + e).rgb + texture2D(sky, at - e).rgb + texture2D(sky, at + e * vec2(1.0, -1.0)).rgb + texture2D(sky, at - e * vec2(1.0, -1.0)).rgb) * 0.25;
       col = clamp(col + (texture2D(sky, at).rgb - soft) * 0.55 * (1.0 - smoothstep(0.62, 0.88, abs(d.y))), 0.0, 1.0);   // crisper brushwork
       col = 1.0 - (1.0 - col) * (1.0 - g);
-      col += stars(d, 150.0, 0.11, 0.55, 0.0) * 0.45 + stars(d, 55.0, 0.14, 0.95, 0.12) * 0.5 + stars(d, 14.0, 0.12, 1.5, 0.55) * 0.35;   // kept faint so the 3D stars stand out
+      col += stars(d, 150.0, 0.11, 0.55, 0.0) * 0.7 + stars(d, 55.0, 0.14, 0.95, 0.12) + stars(d, 14.0, 0.12, 1.5, 0.55);
       gl_FragColor = vec4(col, 1.0);
     }`));
   gl.linkProgram(prog);
@@ -347,8 +347,8 @@ function paintSpace() {
   const glow = paper(64, 64), c = glow.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 14);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(215,228,255,.5)'); g.addColorStop(1, 'rgba(180,200,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
   c.fillStyle = 'rgba(235,242,255,.85)'; [[32, 3], [61, 32], [32, 61], [3, 32]].forEach(([x, y], i) => { c.beginPath(); c.moveTo(x, y); c.lineTo(32 + (i % 2 ? 0 : 2.2), 32 + (i % 2 ? 2.2 : 0)); c.lineTo(32 - (i % 2 ? 0 : 2.2), 32 - (i % 2 ? 2.2 : 0)); c.fill(); });
-  // a 3D star map: stars from just outside the planets to very far away, so near ones sweep past and far ones barely move
-  return { glow, stars: Array.from({ length: 1500 }, (_, n) => { const u = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - u * u), R = n < 220 ? 240 + r() * 650 : 700 + Math.pow(r(), 1.4) * 2900;
+  // stars scattered through the space around the system, so turning the camera shows real depth
+  return { glow, stars: Array.from({ length: 900 }, () => { const u = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - u * u), R = 750 + r() * r() * 2600;
     return { x: q * Math.cos(a) * R, y: u * R, z: q * Math.sin(a) * R, s: r(), tw: r() * 7, c: r() > 0.85 ? '#ffd9a0' : r() > 0.7 ? '#a9d8ff' : '#ffffff' }; }) };
 }
 // things that happen in the sky now and then. [name, shortest wait, extra random wait, how long it lasts, first one after]
@@ -392,7 +392,6 @@ function skyEvents(ctx, W, H, now, focal, glow) {
     for (let i = 0; i < 14; i++) { const an = i * 2.4 + e.t0, rr = (30 + (i * 37 % 60)) * grow * s; ctx.globalAlpha = (1 - f) * 0.9; ctx.fillStyle = i % 2 ? '#ffd9a0' : '#bfe4ff'; ctx.beginPath(); ctx.arc(x + Math.cos(an) * rr, y + Math.sin(an) * rr, 1.3 * (1 - f) + 0.4, 0, 7); ctx.fill(); }
   });
 }
-addEventListener('pointermove', e => { Galaxy.look = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
 function drawSpace(ctx, W, H, time) {
   const sp = Galaxy.space || (Galaxy.space = paintSpace()), art = Galaxy.art, sky = Galaxy.sky || (Galaxy.sky = makeSky());
   const focal = Math.max(W, H) * 0.62 * Math.pow(Galaxy.zoom, 0.12);
@@ -406,20 +405,14 @@ function drawSpace(ctx, W, H, time) {
     gl.drawArrays(gl.TRIANGLES, 0, 3); ctx.drawImage(sky.cv, 0, 0, W, H);
   }
   ctx.globalCompositeOperation = 'lighter';
-  // the eye shifts a little with the pointer (and drifts on its own): near stars slide against far ones
-  const eye = 620, still = 1800, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, to = Galaxy.look || [0, 0], at = Galaxy.lookAt || (Galaxy.lookAt = [0, 0]);
-  at[0] += (to[0] - at[0]) * 0.05; at[1] += (to[1] - at[1]) * 0.05;
-  const ox = at[0] * 90 + (calm ? 0 : Math.sin(time * 0.33) * 34), oy = at[1] * 60 + (calm ? 0 : Math.cos(time * 0.25) * 22);
+  const eye = 620;
   sp.stars.forEach(st => {
-    const [sx, sy, sz] = toScreen(st.x, st.y, st.z), depth = eye - sz; if (depth < 90) return;
-    const x = W / 2 + (sx - ox) * focal / depth + ox * focal / still, y = H / 2 + (sy - oy) * focal / depth + oy * focal / still; if (x < -20 || y < -20 || x > W + 20 || y > H + 20) return;
-    const near = Math.min(3, 800 / depth), fade = Math.min(1, (depth - 90) / 160);   // fade out instead of popping as one passes the eye
-    ctx.globalAlpha = Math.min(1, 0.1 + near * 0.55) * (0.78 + 0.22 * Math.sin(time * 1.8 + st.tw)) * fade;
-    const rad = Math.min(3.8, (0.4 + st.s * 0.85) * (0.4 + near));
-    if (st.s > 0.95 || (near > 1.3 && st.s > 0.55)) { const d = Math.min(34, 5 + 11 * near); ctx.drawImage(sp.glow, x - d / 2, y - d / 2, d, d); }
-    if (near > 1.1 && st.s > 0.82) { const l = Math.min(14, (2 + st.s * 3) * near), was = ctx.globalAlpha; ctx.globalAlpha = was * 0.45; ctx.fillStyle = st.c; ctx.fillRect(x - l, y - 0.5, l * 2, 1); ctx.fillRect(x - 0.5, y - l, 1, l * 2); ctx.globalAlpha = was; }   // the closest glint
-    ctx.fillStyle = near < 0.45 ? '#93a6d8' : st.c;   // the distance is dimmer and bluer
-    if (rad < 0.8) ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); else { ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill(); }
+    const [sx, sy, sz] = toScreen(st.x, st.y, st.z), depth = eye - sz; if (depth < 160) return;
+    const x = W / 2 + sx * focal / depth, y = H / 2 + sy * focal / depth; if (x < -10 || y < -10 || x > W + 10 || y > H + 10) return;
+    const near = Math.min(1.6, 900 / depth);
+    ctx.globalAlpha = Math.min(1, 0.2 + near * 0.45) * (0.7 + 0.3 * Math.sin(time * 1.8 + st.tw));
+    if (st.s > 0.96) { const d = 6 + 9 * near; ctx.drawImage(sp.glow, x - d / 2, y - d / 2, d, d); }
+    else { ctx.fillStyle = st.c; ctx.beginPath(); ctx.arc(x, y, 0.35 + st.s * 0.5 + near * 0.5, 0, 7); ctx.fill(); }
   });
   skyEvents(ctx, W, H, time / 0.4, focal, sp.glow);   // real seconds; they stop while paused
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
