@@ -25,6 +25,15 @@ const Hands = (() => {
   }
   const see = () => Brain.options().see;
 
+  // tasks by what the person calls them: "old", "done" or words from them; when nothing fits, all of them
+  function findTasks(q) {
+    const s = q.toLowerCase(), words = s.split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1 && !/^(the|all|my|me|of|on|in|to|for|and|or|tasks?|todos?|to-do|old|older|past|previous|overdue|done|completed|finished|open|delete|remove|change|rewrite|edit|update|calendar|aufgaben?|termine?|alte[nr]?|erledigt[en]*)$/.test(w));
+    let list = S.tasks;
+    if (/\b(old|older|past|previous|overdue|alte[nr]?)\b/.test(s)) list = list.filter(t => t.due && t.due < today());
+    else if (/\b(done|completed|finished|erledigt[en]*)\b/.test(s)) list = list.filter(t => t.done);
+    const hits = words.length ? list.filter(t => { const text = [t.title, t.desc, t.project, t.labels.join(' ')].join(' ').toLowerCase(); return words.some(w => text.includes(w)); }) : list;
+    return hits.length || /\b(old|older|past|previous|overdue|done|completed|finished|alte[nr]?|erledigt[en]*)\b/.test(s) ? hits : S.tasks;
+  }
   // ---- reading ----
   const AREA_OF = { tasks: 'plan', notes: 'notes', track: 'track', mail: 'mail', money: 'money' };
   function read(area, search) {
@@ -32,7 +41,7 @@ const Hands = (() => {
     if (!AREA_OF[area]) throw new Error('unknown area');
     if (!see()[AREA_OF[area]]) return { blocked: 'The person has not allowed Anna to read this. It can be ticked in Anna settings.' };
     const q = cut(search, 100);
-    if (area === 'tasks') return S.tasks.filter(t => has(q, t.title, t.desc, t.project, t.labels.join(' '))).sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 150)
+    if (area === 'tasks') return findTasks(q).slice().sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 150)
       .map(t => ({ id: t.id, title: cut(t.title, 120), due: t.due || undefined, time: t.time || undefined, priority: t.priority, project: t.project || undefined, section: t.section || undefined, labels: t.labels.length ? t.labels : undefined, notes: cut(t.desc, 200) || undefined, repeats: t.repeat ? repeatText(t.repeat) : undefined, done: t.done || undefined }));
     if (area === 'notes') return S.notes.filter(n => !n.trashed && has(q, noteText(n))).sort((a, b) => b.created - a.created).slice(0, 60).map(n => ({ id: n.id, title: cut(n.title, 120), text: cut(n.items ? n.items.map(i => (i.done ? '[x] ' : '[ ] ') + i.t).join('; ') : n.body, q ? 3000 : 600) }));
     if (area === 'mail') return findMail(q);
@@ -140,15 +149,29 @@ const Hands = (() => {
   // Turns what the model asked for into changes; some run at once, the rest wait for the person.
   function propose(changes, outside) {
     const acts = [], results = [], mode = anna().autonomy;
-    (Array.isArray(changes) ? changes : []).slice(0, 20).forEach(c => {
+    if (typeof changes === 'string') { try { changes = JSON.parse(changes); } catch (e) { changes = []; } }
+    (Array.isArray(changes) ? changes : changes && changes.op ? [changes] : []).slice(0, 50).forEach(c => {
+      if (c && typeof c.op === 'string') c = Object.assign({}, c, { op: c.op.replace(/\.(remove|erase)$/, '.delete').replace(/\.(edit|change|rewrite|rename)$/, '.update').replace(/\.(complete|finish)$/, '.done') });
       const def = c && OPS[c.op];
       if (off()) return results.push({ op: c && c.op, result: 'not made: Anna is switched off' });
       if (!def) return results.push({ op: c && c.op, result: 'unknown operation' });
       if (def[1] && !see()[def[1]]) return results.push({ op: c.op, result: 'not allowed: the person has not let Anna read this area' });
       if (mode === 'suggest') return results.push({ op: c.op, result: 'not made: Anna may only suggest' });
       const args = Object.assign({}, c); delete args.op;
+      const kind = c.op.split('.')[0];
+      if ((kind === 'task' || kind === 'note') && !c.op.endsWith('.add')) {
+        const list = kind === 'task' ? S.tasks : S.notes.filter(n => !n.trashed);
+        if (!list.some(x => x.id === args.id)) {
+          const want = String(args.id || args.match || (c.op.endsWith('.update') ? '' : args.title) || '').trim().toLowerCase();
+          const same = want ? list.filter(x => String(x.title || '').toLowerCase() === want) : [];
+          const near = same.length || !want ? same : list.filter(x => String(x.title || '').toLowerCase().includes(want));
+          if (near.length !== 1) return results.push({ op: c.op, result: 'not made: no single ' + kind + ' matches. Call read_app area ' + kind + 's and use the exact id' });
+          args.id = near[0].id;
+        }
+        delete args.match;
+      }
       if (/\[hidden[ \]]/.test(JSON.stringify(args))) return results.push({ op: c.op, result: 'not made: it contains a value that was hidden from you, so writing it would damage the data' });
-      const act = { id: uid(), op: c.op, args, label: def[0], detail: detail(c.op, c), state: 'wait' };
+      const act = { id: uid(), op: c.op, args, label: def[0], detail: detail(c.op, Object.assign({ op: c.op }, args)), state: 'wait' };
       acts.push(act); note(act.label, act.detail, { id: act.id, state: 'wait' });
       // Mail and web pages are written by other people, so nothing runs by itself in an answer that read them.
       if (mode === 'auto' && !def[3] && !outside) results.push({ op: c.op, result: run(act) ? 'done' : 'failed: ' + act.why });

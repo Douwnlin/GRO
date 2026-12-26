@@ -109,8 +109,9 @@ const Brain = (() => {
       for (let i = 0; i < 7; i++) { const d = shiftDay(t0, i); S.tasks.filter(t => !t.done && t.time && occursOn(t, d)).forEach(t => events.push(d + ' ' + t.time + ' ' + cut(t.title, 80))); }
       const open = S.tasks.filter(t => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 50);
       out.push('Timed items, next 7 days:\n' + (events.join('\n') || 'none'));
-      out.push('Open tasks (due date, title, project):\n' + (open.map(t => (t.due || 'no date') + (t.due && t.due < t0 ? ' OVERDUE' : '') + ' | ' + cut(t.title, 80) + (t.project ? ' | ' + t.project : '')).join('\n') || 'none'));
+      out.push('Open tasks (id | due date, title, project):\n' + (open.map(t => t.id + ' | ' + (t.due || 'no date') + (t.due && t.due < t0 ? ' OVERDUE' : '') + ' | ' + cut(t.title, 80) + (t.project ? ' | ' + t.project : '')).join('\n') || 'none'));
     }
+    if (see.plan) { const done = S.tasks.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 15); if (done.length) out.push('Finished tasks (id | title):\n' + done.map(t => t.id + ' | ' + cut(t.title, 80)).join('\n')); }
     if (see.notes) out.push('Notes (newest first):\n' + (S.notes.filter(n => !n.trashed).sort((a, b) => b.created - a.created).slice(0, 15).map(n => cut(noteText(n), 200)).join('\n') || 'none'));
     if (see.track) {
       const T = TK(), day = dayOf(t0), g = goals();
@@ -219,6 +220,12 @@ const Brain = (() => {
         if (Array.isArray(found)) mails.push(...found.slice(0, 3).map(m => m.id));
         messages.push({ role: 'assistant', content: '', tool_calls: [{ id: 'call_mail', type: 'function', function: { name: 'read_app', arguments: '{"area":"mail"}' } }] },
           { role: 'tool', tool_call_id: 'call_mail', content: JSON.stringify(found).slice(0, 40000) });
+      }
+      // changing or removing tasks needs their ids: the app reads the tasks for a small local model
+      if (here && o.see.plan && /\b(delete|remove|clear|change|rewrite|rename|edit|update|move|reschedule|lösche?n?|entferne?n?|ändern?|verschiebe?n?)\b/i.test(text) && /\b(tasks?|to-?dos?|calendar|appointments?|aufgaben?|termine?)\b/i.test(text)) {
+        messages.push({ role: 'assistant', content: '', tool_calls: [{ id: 'call_tasks', type: 'function', function: { name: 'read_app', arguments: '{"area":"tasks"}' } }] },
+          { role: 'tool', tool_call_id: 'call_tasks', content: JSON.stringify(Hands.read('tasks', text)).slice(0, 14000) });
+        Hands.note('Read', 'tasks');
       }
       for (let round = 0; round < 6 && !error; round++) {
         wait();
