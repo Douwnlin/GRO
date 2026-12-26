@@ -18,12 +18,13 @@ const Plan = (() => {
     const tasks = list.map(t => ({ id: uid(), title: text(t.title, 120), hours: num(t.hours), people: Math.round(num(t.people)), due: day(t.due), time: clock(t.time), notes: text(t.notes, 300), basis: text(t.basis, 160) }));
     const bad = tasks.filter(t => !t.title || !(t.hours > 0 && t.hours <= 2000) || !(t.people >= 1 && t.people <= 50));
     if (bad.length) return { error: 'Hours and people are missing for: ' + bad.map(t => t.title || '?').join(', ') + '. Ask the person for the sizes, work rates or team size. Do not guess.' };
-    const plan = { id: uid(), project, summary: text(a.summary, 400), start: day(a.start), questions: (Array.isArray(a.questions) ? a.questions : []).map(q => text(q, 200)).filter(Boolean).slice(0, 5), tasks, state: 'wait' };
+    if (typeof a.weekends !== 'boolean') return { error: 'Ask the person whether work may be planned on weekends, then call again with weekends true or false. Do not decide it for them.' };
+    const plan = { id: uid(), weekends: a.weekends, project, summary: text(a.summary, 400), start: day(a.start), questions: (Array.isArray(a.questions) ? a.questions : []).map(q => text(q, 200)).filter(Boolean).slice(0, 5), tasks, state: 'wait' };
     schedule(plan);
     return { plan };
   }
 
-  // Calendar slots: working hours from the calendar settings, weekdays, around what is already timed, in the order given.
+  // Calendar slots: working hours from the calendar settings, weekends only if the person wants them, around what is already timed, in the order given.
   // Work longer than a day is split into parts.
   function schedule(plan) {
     const open = S.dayStart || 540, close = Math.max(open + 60, S.dayEnd || 1080), length = close - open;
@@ -36,7 +37,7 @@ const Plan = (() => {
       for (let k = 1; k <= n; k++) {
         const size = Math.min(left, length);
         for (let tries = 0; tries < 400; tries++) {
-          if (!weekend(d)) {
+          if (plan.weekends || !weekend(d)) {
             const clash = on(d).filter(([s, e]) => s < at + size && e > at).sort((x, y) => y[1] - x[1])[0];
             if (!clash && at + size <= close) break;
             if (clash && clash[1] + size <= close) { at = clash[1]; continue; }
@@ -85,6 +86,7 @@ const Plan = (() => {
           el('div', { class: 'aplan-line' }, el('label', {}, 'Hours', input(t, 'hours', { type: 'number', step: '0.5', min: 0.25 })), el('label', {}, 'People', input(t, 'people', { type: 'number', min: 1 })), el('label', {}, 'Date', input(t, 'due', { type: 'date' })), el('label', {}, 'Time', input(t, 'time', { type: 'time' })))]
           : el('b', { 'data-user': '' }, t.title),
         el('small', { 'data-user': '' }, [when(t), t.basis].filter(Boolean).join(' · ')))),
+      wait ? el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: plan.weekends, onchange: e => { plan.weekends = e.target.checked; redo(); } }), 'Include weekends') : null,
       plan.questions.length ? el('div', { class: 'aplan-q' }, el('small', {}, 'Still unclear'), plan.questions.map(q => el('p', { 'data-user': '' }, q))) : null,
       el('div', { class: 'act' },
         wait ? [el('button', { class: 'primary small', onclick: () => { create(plan); App.render(); } }, 'Create tasks'), el('button', { class: 'ghost small', onclick: () => { plan.state = 'skip'; save(); App.render(); } }, 'Discard')]
@@ -94,8 +96,9 @@ const Plan = (() => {
 
   const TOOL = { type: 'function', function: { name: 'propose_plan', description: 'Show the person a draft project plan that they edit and confirm. Use it to turn a job (from an email or message) into tasks. Only when every size, work rate and team size is known from them, the email or memory; otherwise ask first.', parameters: { type: 'object', properties: {
     project: { type: 'string' }, summary: { type: 'string', description: 'client, place, deadline' }, start: { type: 'string', description: 'first possible day YYYY-MM-DD' },
+    weekends: { type: 'boolean', description: 'may work be planned on Saturday and Sunday; only as the person said, otherwise ask first' },
     tasks: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, hours: { type: 'number', description: 'total work hours for this task' }, people: { type: 'integer' }, due: { type: 'string', description: 'only if a fixed day was given' }, time: { type: 'string' }, notes: { type: 'string' }, basis: { type: 'string', description: 'how the hours were worked out, e.g. 80 m2 / 10 m2 per hour' } }, required: ['title', 'hours', 'people'] } },
-    questions: { type: 'array', items: { type: 'string' }, description: 'things still unclear that do not change the hours' } }, required: ['project', 'tasks'] } } };
+    questions: { type: 'array', items: { type: 'string' }, description: 'things still unclear that do not change the hours' } }, required: ['project', 'tasks', 'weekends'] } } };
   return { draft, schedule, create, undo, card, TOOL };
 })();
 

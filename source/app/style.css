@@ -799,4 +799,5 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .aplan-line { display:flex; gap:6px; align-items:flex-end; flex-wrap:wrap; } .aplan-line .grow { flex:1; min-width:0; }
 .aplan input { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16); color:inherit; border-radius:8px; padding:5px 7px; min-width:0; color-scheme:dark; }
 .aplan label { display:flex; flex-direction:column; gap:2px; font-size:11px; color:#a9a5c6; } .aplan input[type=number] { width:62px; } .aplan input[type=date] { width:132px; } .aplan input[type=time] { width:96px; }
+.aplan label.check { flex-direction:row; align-items:center; gap:6px; font-size:13px; }
 .aplan .act { border-top:0; margin-top:0; }
