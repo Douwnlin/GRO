@@ -37,7 +37,7 @@ const Hands = (() => {
   // ---- reading ----
   const AREA_OF = { tasks: 'plan', notes: 'notes', track: 'track', mail: 'mail', money: 'money' };
   function read(area, search) {
-    if (area === 'settings') return { language: S.lang, look: S.look.global, pages: Object.keys(Views), dayStart: hhmm(S.dayStart), dayEnd: hhmm(S.dayEnd) };
+    if (area === 'settings') return { language: S.lang, look: S.look.global, pages: Object.keys(Views) };
     if (area === 'lists') return {
       projects: see().plan ? S.projects.map(p => ({ name: p.name, sections: p.sections })) : undefined, labels: see().plan ? S.labels.map(l => l.name) : undefined,
       mailFolders: see().mail ? (S.mailDirs || []).map(d => d.name) : undefined, deletedNotes: see().notes ? S.notes.filter(n => n.trashed).slice(0, 30).map(n => ({ id: n.id, title: cut(n.title || n.body, 80) })) : undefined,
@@ -230,7 +230,6 @@ const Hands = (() => {
     'targets.set': ['Change daily targets', 'track', a => { const next = Object.assign({}, TK().goals); let any = false;
       for (const k of ['kcal', 'p', 'c', 'f', 'water']) if (a[k] !== undefined) { next[k] = a[k] === null || a[k] === '' ? null : Math.max(0, num(a[k], k)); any = true; }
       if (!any) throw new Error('give kcal, p, c, f or water'); return edit(TK(), { goals: next }); }, true],
-    'day.hours': ['Change calendar hours', '', a => { const from = a.start === undefined ? S.dayStart : clock(a.start), to = a.end === undefined ? S.dayEnd : clock(a.end); if (to <= from) throw new Error('end must be after start'); return edit(S, { dayStart: from, dayEnd: to }); }],
     'language.set': ['Change language', '', a => { const l = LANGS.find(x => x.pack && [x.code, x.name.toLowerCase(), x.native.toLowerCase()].includes(String(a.language || a.code || '').toLowerCase()));
       if (!l) throw new Error('language must be one of ' + LANGS.filter(x => x.pack).map(x => x.name).join(', ')); const old = S.lang; setLanguage(l.code); return () => setLanguage(old); }, true]
   });
@@ -313,7 +312,7 @@ const Hands = (() => {
       'money.add{kind:in|out,name,amount,day?,every?month|year,month?,category?} (regular income or bill); money.update{id,...}; money.delete{id}; money.balance{amount}',
     track: 'routine.add{name,target,period:day|week|month}; routine.log{id} (did it once); routine.update{id,name?,target?,period?}; routine.delete{id}; timer.add{name}; timer.reset{id}; timer.update{id,name}; timer.delete{id}\n' +
       'measure.log{id,value}; measure.add{name,unit?,goal?}; measure.delete{id}; food.add{name,kcal,meal:b|l|d|s}; food.update{id,name?,kcal?,meal?}; food.delete{id}; drink.add{name,ml?,meal?,date?} (not water); water.add{glasses}; exercise.add{name,kcal}; exercise.delete{id}; targets.set{kcal?,p?,c?,f?,water?}',
-    app: 'day.hours{start?,end?} HH:MM; language.set{language}; look.set{key:theme|size|density|radius|font|accent,value}: theme auto|light|dark; size small|default|large; density compact|default|roomy; radius sharp|default|round; font default|serif|mono; accent "" or #1a9a9a|#2fa866|#e07b1a|#e0457b|#8b5cf6|#64748b\n' +
+    app: 'language.set{language}; look.set{key:theme|size|density|radius|font|accent,value}: theme auto|light|dark; size small|default|large; density compact|default|roomy; radius sharp|default|round; font default|serif|mono; accent "" or #1a9a9a|#2fa866|#e07b1a|#e0457b|#8b5cf6|#64748b\n' +
       'Project, label, folder and drink names and the allowed colours and categories come from read_app area lists.'
   };
   const TOOLS = [

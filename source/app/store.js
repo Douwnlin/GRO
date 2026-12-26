@@ -59,7 +59,7 @@ function dueInfo(due) {
 
 // ---- data ----
 const DEFAULTS = () => ({
-  tasks: [], projects: [], events: [], blocks: [], planDate: '', dayStart: 540, dayEnd: 1080, includeUndated: false,
+  tasks: [], projects: [], events: [], blocks: [], planDate: '', includeUndated: false,
   notes: [], labels: [], anna: {}, calMode: 'day', wins: {}, lang: 'en', connectors: [], mail: null, money: { balance: 0, currency: 'EUR', items: [] }, track: { timers: [], routines: [], metrics: [] },
   look: { global: {}, pages: {}, extras: {} }
 });

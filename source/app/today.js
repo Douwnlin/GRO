@@ -17,7 +17,15 @@ const evFor = d => S.events.filter(e => e.date === d);
 const todaysEvents = () => evFor(today());
 const todaysBlocks = () => (S.planDate === today() ? S.blocks : []);
 const taskTitle = id => (S.tasks.find(t => t.id === id) || {}).title || 'Deleted task';
-const makeProposal = () => Planner.plan({ tasks: plannable(), events: [...todaysEvents(), ...timedFor(today()).filter(x => !x.done)], blocks: todaysBlocks(), now: nowMin(), dayStart: S.dayStart, dayEnd: S.dayEnd });
+// The time to plan for is asked each time (planDialog); there are no set working hours.
+const makeProposal = () => Planner.plan({ tasks: plannable(), events: [...todaysEvents(), ...timedFor(today()).filter(x => !x.done)], blocks: todaysBlocks(), now: nowMin(), dayStart: TodayUI.from || 0, dayEnd: TodayUI.until || 1440 });
+// the calendar shows the whole day; the last line is its end
+const hourText = m => (m >= 1440 ? '23:59' : hhmm(m));
+// where to open it: a little before now, or before the first thing of the day. After that it stays where you scrolled to.
+function keepScroll(box, key, start) {
+  if (TodayUI.at && TodayUI.at.key === key) box.scrollTop = TodayUI.at.top; else { TodayUI.at = { key, top: 0 }; box.scrollTop = Math.max(0, start); TodayUI.at.top = box.scrollTop; }
+  box.onscroll = () => { if (TodayUI.at && TodayUI.at.key === key) TodayUI.at.top = box.scrollTop; };
+}
 const pxMin = () => ({ small: 0.9, default: 1.2, tall: 1.8 }[X('today', 'zoom', 'default')]);
 
 // ---- Day / Week / Month / Year ----
@@ -66,16 +74,16 @@ function drawCalBody() {
   const mode = calMode(), d = new Date(vd() + 'T00:00'), t0 = today();
   if (mode === 'week') {
     const mon = mondayOf(d), days = [...Array(7)].map((_, i) => Parse.addDays(mon, i)), map = occMap(days[0], days[6]), bm = billsMap(days[0], days[6]);
-    let lo = S.dayStart, hi = S.dayEnd;
-    days.forEach(x => (map[Parse.ymd(x)] || []).forEach(t => { if (t.time) { lo = Math.min(lo, toMin(t.time)); hi = Math.max(hi, toMin(t.time) + (t.mins || 30)); } }));
-    const first = Math.floor(lo / 60) * 60, last = Math.min(1440, Math.ceil(hi / 60) * 60), span = last - first;
+    let lo = 1440;
+    days.forEach(x => (map[Parse.ymd(x)] || []).forEach(t => { if (t.time) lo = Math.min(lo, toMin(t.time)); }));
+    const first = 0, last = 1440, span = last;
     const head = el('div', { class: 'wkrow wkhead' }, el('span', {}), days.map(x => { const k = Parse.ymd(x); return el('button', { class: 'wkday' + (k === t0 ? ' today' : '') + (k === vd() ? ' sel' : ''), onclick: () => calOpenDay(k) }, dayNames()[(x.getDay() + 6) % 7], el('b', {}, String(x.getDate()))); }));
     const all = el('div', { class: 'wkrow wkall' }, el('span', { class: 'wklbl' }, 'all day'), days.map(x => { const k = Parse.ymd(x); return el('div', { class: 'wkallc' },
       (map[k] || []).filter(t => !t.time).map(t => chipEl(t)), (bm[k] || []).map(billChip)); }));
     const scroll = el('div', { class: 'wkscroll' }), grid = el('div', { class: 'wkgrid' });
     scroll.append(grid); fill(body, el('div', { class: 'wk' }, head, all, scroll));
     const PX = Math.max(pxMin() * 0.5, (scroll.clientHeight - 2) / span); grid.style.height = span * PX + 'px';
-    const hours = el('div', { class: 'wkhours' }, [...Array(span / 60 + 1)].map((_, i) => el('i', { style: `top:${i * 60 * PX}px` }, hhmm(first + i * 60))));
+    const hours = el('div', { class: 'wkhours' }, [...Array(span / 60 + 1)].map((_, i) => el('i', { style: `top:${i * 60 * PX}px` }, hourText(i * 60))));
     const cols = days.map(x => {
       const k = Parse.ymd(x), isT = k === t0, items = (map[k] || []).filter(t => t.time).map(t => ({ taskId: t.id, start: toMin(t.time), end: Math.min(1440, toMin(t.time) + (t.mins || 30)), cls: 'timed' + (t.done ? ' done' : '') }));
       if (isT) todaysBlocks().forEach(b => items.push({ taskId: b.taskId, start: b.start, end: b.end, cls: 'task' }));
@@ -87,6 +95,7 @@ function drawCalBody() {
         isT && nowMin() >= first && nowMin() <= last ? el('div', { class: 'wknow', style: `top:${(nowMin() - first) * PX}px` }) : null);
     });
     grid.replaceChildren(hours, ...cols);
+    keepScroll(scroll, 'week ' + Parse.ymd(mon), (Math.min(days.some(x => Parse.ymd(x) === t0) ? nowMin() : 1440, lo === 1440 ? 480 : lo) - 60) * PX);
   } else if (mode === 'month') {
     const f1 = new Date(d.getFullYear(), d.getMonth(), 1), start = mondayOf(f1), weeks = Math.ceil((((f1.getDay() + 6) % 7) + new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) / 7);
     const end = Parse.addDays(start, weeks * 7 - 1), map = occMap(start, end), bm = billsMap(start, end);
@@ -117,15 +126,14 @@ Views.today = {
     TodayUI.proposal = null;
     const mode = calMode(), t0 = vd(), isToday = t0 === today(), vdt = new Date(t0 + 'T00:00'), day = mode === 'day';
     const unit = { day: 'day', week: 'week', month: 'month', year: 'year' }[mode];
-    const planBtn = day && isToday ? el('button', { class: 'primary', id: 'replan', onclick: () => { TodayUI.proposal = makeProposal(); drawBanner(); drawTimeline(); } },
+    const planBtn = day && isToday ? el('button', { class: 'primary', id: 'replan', onclick: planDialog },
       todaysBlocks().length ? 'Re-plan from now' : 'Plan my day') : null;
-    const opts = day && isToday ? el('button', { class: 'calicon', title: 'Day options', 'aria-label': 'Day options', onclick: dayOptions }, icon('gear')) : null;
     const nav = el('div', { class: 'daynav calnav' },
       el('button', { class: 'calicon', title: 'Previous ' + unit, onclick: () => calStep(-1) }, '‹'),
       el('h2', {}, calTitle(mode, vdt)),
       el('button', { class: 'calicon', title: 'Next ' + unit, onclick: () => calStep(1) }, '›'),
       TodayUI.date ? el('button', { class: 'ghost', onclick: () => { TodayUI.date = ''; commit(); } }, 'Today') : null,
-      el('span', { class: 'grow' }), planBtn, opts,
+      el('span', { class: 'grow' }), planBtn,
       el('div', { class: 'seg', role: 'group', 'aria-label': 'Calendar view' }, CAL_MODES.map(([m, label]) => el('button', { class: mode === m ? 'on' : '', 'aria-pressed': String(mode === m), onclick: () => calSetMode(m) }, label))));
     let allDay = null;
     if (day) {
@@ -145,14 +153,19 @@ Views.today = {
   tick() { if (!dialogOpen() && $('#timeline')) { drawBanner(); drawTimeline(); } else if (!dialogOpen() && calMode() === 'week') drawCalBody(); }
 };
 
-function dayOptions() {
+// "Plan my day" asks from when until when, every time
+function planDialog() {
   modal(close => {
-    const from = el('input', { type: 'time', value: hhmm(S.dayStart), onchange: e => { if (e.target.value) { S.dayStart = toMin(e.target.value); commit(); } } });
-    const to = el('input', { type: 'time', value: hhmm(S.dayEnd), onchange: e => { if (e.target.value) { S.dayEnd = toMin(e.target.value); commit(); } } });
-    return el('div', { class: 'dlg-body' }, el('h2', {}, 'Day options'),
-      el('div', { class: 'grid2' }, el('label', {}, 'Day starts', from), el('label', {}, 'Day ends', to)),
-      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: S.includeUndated, onchange: e => { S.includeUndated = e.target.checked; commit(); } }), 'Also plan tasks with no date'),
-      el('div', { class: 'dlg-actions' }, el('span', { class: 'grow' }), el('button', { class: 'primary', onclick: close }, 'Done')));
+    const from = el('input', { type: 'time', value: hhmm(Math.min(1435, Math.ceil(nowMin() / 5) * 5)) }), until = el('input', { type: 'time', value: TodayUI.until ? hhmm(Math.min(1439, TodayUI.until)) : '' }), msg = el('p', { class: 'hint' });
+    const go = () => {
+      const a = from.value && toMin(from.value), b = until.value && toMin(until.value);
+      if (!from.value || !until.value || b <= a) { msg.textContent = trString('Enter from when until when.'); (until.value ? from : until).focus(); return; }
+      TodayUI.from = a; TodayUI.until = b; close(); TodayUI.proposal = makeProposal(); drawBanner(); drawTimeline();
+    };
+    return el('div', { class: 'dlg-body' }, el('h2', {}, 'Plan my day'),
+      el('div', { class: 'grid2' }, el('label', {}, 'From', from), el('label', {}, 'Until', until)), msg,
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: S.includeUndated, onchange: e => { S.includeUndated = e.target.checked; save(); } }), 'Also plan tasks with no date'),
+      el('div', { class: 'dlg-actions' }, el('span', { class: 'grow' }), el('button', { class: 'ghost', onclick: close }, 'Cancel'), el('button', { class: 'primary', onclick: go }, 'Plan')));
   });
 }
 
@@ -196,14 +209,14 @@ function drawTimeline() {
     ...timedFor(d).map(b => ({ ...b, kind: 'task timed' + (b.done ? ' done' : ''), label: taskTitle(b.taskId) })),
     ...(isToday ? blocks : []).map(b => ({ ...b, kind: p ? 'task preview' : 'task', label: taskTitle(b.taskId), taskId: b.taskId }))
   ];
-  const first = Math.floor(Math.min(S.dayStart, ...items.map(i => i.start)) / 60) * 60;
-  const last = Math.ceil(Math.max(S.dayEnd, ...items.map(i => i.end)) / 60) * 60;
+  const first = 0, last = 1440;
   const PX = Math.max(minPx, wrap ? (wrap.clientHeight - 26) / (last - first) : minPx);
   const at = (n, top, h) => { n.style.top = (top - first) * PX + 'px'; if (h) n.style.height = h * PX + 'px'; return n; };
   const nodes = [];
-  for (let m = first; m <= last; m += 60) nodes.push(at(el('div', { class: 'hour' }, el('i', {}, hhmm(m))), m));
+  for (let m = first; m <= last; m += 60) nodes.push(at(el('div', { class: 'hour' }, el('i', {}, hourText(m))), m));
   items.forEach(i => nodes.push(at(el('div', { class: 'block ' + i.kind, onclick: i.taskId && !p ? () => openTask(i.taskId) : null }, `${hhmm(i.start)} ${i.label}`), i.start, i.end - i.start)));
   if (isToday && nowMin() >= first && nowMin() <= last) nodes.push(at(el('div', { id: 'now' }), nowMin()));
   tl.style.height = (last - first) * PX + 'px';
   fill(tl, nodes);
+  if (wrap) keepScroll(wrap, 'day ' + d, (Math.min(isToday ? nowMin() : 1440, items.length ? Math.min(...items.map(i => i.start)) : 480) - 60) * PX);
 }
