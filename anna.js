@@ -801,10 +801,6 @@ function annaSettings() {
         el('h4', {}, 'Voice'),
         el('label', {}, 'Dictation language', sel([['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], a.voice.lang, { onchange: e => { a.voice.lang = e.target.value; save(); } })),
         el('label', {}, 'English voice', sel(Speech.voices(), Speech.englishVoice(), { onchange: e => { a.voice.en = e.target.value; save(); draw(); } })),
-        Speech.englishVoice() !== 'chatterbox' ? null : (() => {
-          const shown = el('b', {}, Math.round(Speech.emotion() * 100) + ' %');
-          return el('label', {}, 'Emotion', el('div', { class: 'inline' }, el('input', { type: 'range', min: 0.3, max: 1, step: 0.05, value: Speech.emotion(), class: 'grow', 'aria-label': 'Emotion', oninput: e => { a.voice.emotion = +e.target.value; shown.textContent = Math.round(Speech.emotion() * 100) + ' %'; save(); } }), shown));
-        })(),
         (() => {
           const shown = el('b', {}, Speech.speed().toFixed(2) + '×');
           return el('label', {}, 'Speaking speed', el('div', { class: 'inline' }, el('input', { type: 'range', min: 0.8, max: 1.2, step: 0.05, value: Speech.speed(), class: 'grow', 'aria-label': 'Speaking speed', oninput: e => { a.voice.speed = +e.target.value; shown.textContent = Speech.speed().toFixed(2) + '×'; save(); } }), shown));

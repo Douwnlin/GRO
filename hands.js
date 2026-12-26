@@ -103,7 +103,7 @@ const Hands = (() => {
     'task.done': ['Complete task', 'plan', a => { const t = by(tasks(), a.id), done = a.done !== false; if (done && t.repeat && t.due) return edit(t, { due: Parse.nextDue(t.due, t.repeat) }); return edit(t, { done, doneAt: done ? Date.now() : 0 }); }],
     'task.delete': ['Delete task', 'plan', a => removed(tasks, a.id), true],
     'note.add': ['Add note', 'notes', a => { need(a.text || a.title, 'text'); return added(notes, { id: uid(), title: cut(a.title, 200), body: a.checklist ? '' : String(a.text || '').slice(0, 10000), items: a.checklist ? listItems(a.text, []) : null, color: '', pinned: false, trashed: false, created: Date.now() }); }],
-    'note.update': ['Change note', 'notes', a => { const n = by(notes(), a.id); const patch = pick({ title: a.title === undefined ? undefined : cut(a.title, 200) });
+    'note.update': ['Change note', 'notes', a => { const n = by(notes(), a.id); const patch = pick({ title: a.title === undefined ? undefined : cut(a.title, 200), color: a.color === undefined ? undefined : colourOf(a.color === 'none' ? '' : a.color, NCOLORS), pinned: typeof a.pinned === 'boolean' ? a.pinned : undefined });
       if (a.text !== undefined && n.items) patch.items = listItems(a.text, n.items); else if (a.text !== undefined) patch.body = String(a.text).slice(0, 10000);
       return edit(n, patch); }, true],
     'note.delete': ['Delete note', 'notes', a => edit(by(notes(), a.id), { trashed: true, trashedAt: Date.now() }), true],
@@ -148,8 +148,8 @@ const Hands = (() => {
   }
   function remindOf(v) {
     if (v === null || v === '' || v === 'none') return null;
-    const n = Number(v), ok = REMINDS.filter(r => r[0] !== '').map(r => +r[0]); if (!ok.includes(n)) throw new Error('remind is minutes before: ' + ok.join(', '));
-    Remind.ask(); return n;
+    const n = Number(v), ok = REMINDS.filter(r => r[0] !== '').map(r => +r[0]); if (!ok.includes(n)) throw new Error('remind is minutes before, one of ' + ok.join(', ') + '. To be reminded days before, add a task of its own on that earlier day');
+    if (!testing) Remind.ask(); return n;
   }
   const named = (list, name, what) => { const want = cut(name, 60).toLowerCase(), x = list.find(i => i.name.toLowerCase() === want || i.id === name); if (!x) throw new Error('no ' + what + ' with that name. There are: ' + (list.map(i => i.name).join(', ') || 'none yet')); return x; };
   const fresh = (list, name) => { const n = need(cut(name, 40), 'name'); if (list.some(x => x.name.toLowerCase() === n.toLowerCase())) throw new Error('that name is already used'); return n; };
@@ -176,6 +176,7 @@ const Hands = (() => {
     'note.check': ['Tick item', 'notes', a => { const n = by(notes(), a.id), want = need(cut(a.item, 200), 'item').toLowerCase(), list = n.items || [];
       const x = list.find(i => i.t.trim().toLowerCase() === want) || (list.filter(i => i.t.toLowerCase().includes(want)).length === 1 ? list.find(i => i.t.toLowerCase().includes(want)) : null);
       if (!x) throw new Error('no single item like that in the checklist'); return edit(x, { done: a.done !== false }); }],
+    'note.item': ['Add to list', 'notes', a => { const n = by(notes(), a.id); if (!n.items) throw new Error('that note is not a checklist'); const more = listItems([].concat(a.item).join('\n'), []); need(more.length, 'item'); return edit(n, { items: n.items.concat(more) }); }],
     'note.restore': ['Restore note', 'notes', a => edit(by(notes(), a.id), { trashed: false, trashedAt: 0 })],
     'project.add': ['Add project', 'plan', a => { const name = fresh(projects(), a.name); ensureProject(name); const p = projOf(name); return () => { S.projects = S.projects.filter(x => x !== p); }; }],
     'project.update': ['Change project', 'plan', a => { const p = named(projects(), a.name, 'project'), undos = [];
@@ -220,8 +221,9 @@ const Hands = (() => {
     'timer.update': ['Rename timer', 'track', a => edit(by(TK().timers, a.id), { name: need(cut(a.name, 80), 'name') }), true],
     'measure.add': ['Add measurement', 'track', a => added(() => TK().metrics, { id: uid(), name: need(cut(a.name, 80), 'name'), unit: cut(a.unit, 12), agg: 'last', goal: a.goal === undefined ? null : num(a.goal, 'goal'), entries: [] })],
     'measure.delete': ['Delete measurement', 'track', a => removed(() => TK().metrics, a.id), true],
-    'drink.add': ['Add drink', 'track', a => { const want = need(cut(a.name, 60), 'name').toLowerCase(), all = DRINKS.flatMap(([, sizes, ds]) => ds.map(d => drinkFood(d, sizes)));
-      const near = all.filter(d => d.name.toLowerCase().includes(want)), d = all.find(x => x.name.toLowerCase() === want) || (near.length === 1 ? near[0] : null);
+    'drink.add': ['Add drink', 'track', a => { const want = need(cut(a.name, 60), 'name').toLowerCase(); if (/^(?:(?:a |some )?(?:glass(?:es)? of )?(?:tap |still |mineral |sparkling )?water|(?:leitungs|mineral)?wasser)$/.test(want)) return OPS['water.add'][2]({ glasses: Math.max(1, Math.round(+a.glasses || (+a.ml || 250) / 250)) });
+      const all = DRINKS.flatMap(([, sizes, ds]) => ds.map(d => drinkFood(d, sizes)));
+      const near = all.filter(d => d.name.toLowerCase().includes(want)), d = all.find(x => x.name.toLowerCase() === want) || near.filter(x => x.name.toLowerCase().split(/[^\p{L}]+/u).includes(want.split(' ').pop())).sort((x, y) => x.name.length - y.name.length)[0] || (near.length === 1 ? near[0] : null);
       if (!d) throw new Error('not one drink in the library. ' + (near.length ? 'Did you mean: ' + near.map(x => x.name).join(', ') : 'Read area lists for the names, or use food.add'));
       const ml = a.ml === undefined ? d.portions[0][1] : Math.max(1, Math.min(5000, num(a.ml, 'ml'))), D = dayEdit(ymd(a.date) || today());
       return added(() => D.food, Object.assign(makeRecord(d, ml, oneOf(a.meal || mealNow(), ['b', 'l', 'd', 's'], 'meal')), { ml: true })); }],
@@ -257,12 +259,21 @@ const Hands = (() => {
   function undo(act) { const f = undos.get(act.id); if (!f) return; f(); undos.delete(act.id); act.state = 'undone'; mark(act); save(); }
   // Turns what the model asked for into changes; some run at once, the rest wait for the person.
   // changes that always wait for the button itself, such as deleting
+  // Would it work? Tried on a copy of the data, so the person never gets a button that fails. Gives the reason if not.
+  let testing = false;
+  const CANT_TRY = /^(?:mail|bob|language|look)\./;
+  function trial(act) {
+    if (CANT_TRY.test(act.op)) { if (/^mail\./.test(act.op) && !S.mail.some(m => m.id === act.args.id)) return 'no email with that id'; return ''; }
+    const real = S; testing = true;
+    try { S = JSON.parse(JSON.stringify(real)); OPS[act.op][2](act.args); return ''; } catch (e) { return e.message; } finally { S = real; testing = false; }
+  }
   const careful = op => !OPS[op] || !!OPS[op][3];
   function propose(changes, outside) {
     const acts = [], results = [], mode = anna().autonomy;
     if (typeof changes === 'string') { try { changes = JSON.parse(changes); } catch (e) { changes = []; } }
     (Array.isArray(changes) ? changes : changes && changes.op ? [changes] : []).slice(0, 50).forEach(c => {
       if (c && typeof c.op === 'string') c = Object.assign({}, c, { op: c.op.replace(/\.(remove|erase)$/, '.delete').replace(/\.(edit|change|rewrite|rename)$/, '.update').replace(/\.(complete|finish)$/, '.done') });
+      if (c && c.op === 'task.update' && c.done !== undefined) { const { op, done, ...rest } = c; if (Object.keys(rest).every(k => k === 'id' || k === 'title' || k === 'match')) c = { op: 'task.done', id: c.id, match: c.match, done: done !== false }; }
       const def = c && OPS[c.op];
       if (off()) return results.push({ op: c && c.op, result: 'not made: Anna is switched off' });
       if (!def) return results.push({ op: c && c.op, result: 'unknown operation' });
@@ -291,26 +302,27 @@ const Hands = (() => {
     return { acts, results };
   }
 
+  // what can be changed on each page, as the model is told
+  const HELP = {
+    plan: 'task.add{title,due?YYYY-MM-DD,time?HH:MM,hours?,priority?1-4,project?,section?,labels?,repeat?,notes?,remind?}; task.update{id,title?,due?,time?,hours?,priority?,project?,section?,labels?,repeat?,notes?,remind?} (repeat is words like "every monday", remind is minutes before: 0|5|10|30|60|1440; to be reminded days before something, add a task on that earlier day); task.done{id,done?}; task.delete{id}. A calendar entry is a task with due and time.\n' +
+      'project.add{name}; project.update{name,newName?,color?}; project.delete{name}; label.add{name,color?}; label.update{name,newName?,color?}; label.delete{name}',
+    notes: 'note.add{title?,text,checklist?}; note.update{id,title?,text?,color?} (for a checklist give every line, "[x] " marks a ticked one); note.item{id,item} (adds one line to a checklist); note.check{id,item,done}; note.pin{id,pinned}; note.color{id,color}; note.delete{id}; note.restore{id}',
+    mail: 'mail.read{id}; mail.unread{id}; mail.star{id}; mail.unstar{id}; mail.archive{id}; mail.trash{id}; mail.move{id,folder}; folder.add{name,parent?}; folder.update{name,newName?,color?}; folder.delete{name} (mail folders)',
+    money: 'account.add{name,currency,balance}; account.update{name,newName?,balance?}; account.delete{name}; payment.add{account,amount (negative is spending),name,date?,category?}; payment.category{id,category,remember?} (sorts one payment; remember true sorts all from that shop); payment.delete{id}\n' +
+      'asset.add{group:material|static|liquid|debt,name,value,currency?,rate?,pay?}; asset.update{id,newName?,value?,rate?,pay?}; asset.delete{id}; goal.add{name,target} (saving goal); goal.update{id,newName?,target?}; goal.delete{id}\n' +
+      'money.add{kind:in|out,name,amount,day?,every?month|year,month?,category?} (regular income or bill); money.update{id,...}; money.delete{id}; money.balance{amount}',
+    track: 'routine.add{name,target,period:day|week|month}; routine.log{id} (did it once); routine.update{id,name?,target?,period?}; routine.delete{id}; timer.add{name}; timer.reset{id}; timer.update{id,name}; timer.delete{id}\n' +
+      'measure.log{id,value}; measure.add{name,unit?,goal?}; measure.delete{id}; food.add{name,kcal,meal:b|l|d|s}; food.update{id,name?,kcal?,meal?}; food.delete{id}; drink.add{name,ml?,meal?,date?} (not water); water.add{glasses}; exercise.add{name,kcal}; exercise.delete{id}; targets.set{kcal?,p?,c?,f?,water?}',
+    app: 'day.hours{start?,end?} HH:MM; language.set{language}; look.set{key:theme|size|density|radius|font|accent,value}: theme auto|light|dark; size small|default|large; density compact|default|roomy; radius sharp|default|round; font default|serif|mono; accent "" or #1a9a9a|#2fa866|#e07b1a|#e0457b|#8b5cf6|#64748b\n' +
+      'Project, label, folder and drink names and the allowed colours and categories come from read_app area lists.'
+  };
   const TOOLS = [
     { type: 'function', function: { name: 'read_app', description: 'Read items from GRO with their ids. Use before changing or deleting an existing item.', parameters: { type: 'object', properties: { area: { type: 'string', enum: ['tasks', 'notes', 'mail', 'money', 'track', 'settings', 'lists'] }, search: { type: 'string', description: 'optional words to filter by' } }, required: ['area'] } } },
-    { type: 'function', function: { name: 'change_app', description: ['Make changes in GRO. Operations and their fields:',
-      'task.add{title,due?YYYY-MM-DD,time?HH:MM,hours?,priority?1-4,project?,section?,labels?,repeat?,notes?}; task.update{id,title?,due?,time?,hours?,priority?,project?,section?,labels?,repeat?,notes?} (repeat is words like "every monday", remind is minutes before: 0|5|10|30|60|1440); task.done{id,done?}; task.delete{id}. A calendar entry is a task with due and time.',
-      'note.add{title?,text,checklist?}; note.update{id,title?,text?} (for a checklist give every line, "[x] " marks a ticked one); note.check{id,item,done}; note.pin{id,pinned}; note.color{id,color}; note.delete{id}; note.restore{id}',
-      'project.add{name}; project.update{name,newName?,color?}; project.delete{name}; label.add{name,color?}; label.update{name,newName?,color?}; label.delete{name}',
-      'folder.add{name,parent?}; folder.update{name,newName?,color?}; folder.delete{name} (mail folders); mail.unread{id}; mail.unstar{id}',
-      'account.add{name,currency,balance}; account.update{name,newName?,balance?}; account.delete{name}; payment.add{account,amount (negative is spending),name,date?,category?}; payment.category{id,category,remember?}; payment.delete{id}',
-      'asset.add{group:material|static|liquid|debt,name,value,currency?,rate?,pay?}; asset.update{id,newName?,value?,rate?,pay?}; asset.delete{id}; goal.add{name,target}; goal.update{id,newName?,target?}; goal.delete{id}',
-      'routine.update{id,name?,target?,period?}; timer.update{id,name}; measure.add{name,unit?,goal?}; measure.delete{id}; drink.add{name,ml?,meal?,date?}; targets.set{kcal?,p?,c?,f?,water?}; day.hours{start?,end?} HH:MM; language.set{language}',
-      'Project, label, folder and drink names and the allowed colours and categories come from read_app area lists.',
-      'money.add{kind:in|out,name,amount,day?,every?month|year,month?,category?}; money.update{id,...}; money.delete{id}; money.balance{amount}',
-      'routine.add{name,target,period:day|week|month}; routine.log{id}; routine.delete{id}; timer.add{name}; timer.reset{id}; timer.delete{id}; measure.log{id,value}',
-      'food.add{name,kcal,meal:b|l|d|s}; water.add{glasses}; mail.read{id}; mail.star{id}; mail.archive{id}; mail.trash{id}; mail.move{id,folder}',
-      'food.update{id,name?,kcal?,meal?}; food.delete{id}; exercise.add{name,kcal}; exercise.delete{id}',
-      'look.set{key:theme|size|density|radius|font|accent,value}: theme auto|light|dark; size small|default|large; density compact|default|roomy; radius sharp|default|round; font default|serif|mono; accent "" or #1a9a9a|#2fa866|#e07b1a|#e0457b|#8b5cf6|#64748b'].join('\n'),
+    { type: 'function', function: { name: 'change_app', description: ['Make changes in GRO. Operations and their fields:', ...Object.values(HELP)].join('\n'),
       parameters: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'], additionalProperties: true } } }, required: ['changes'] } } }
   ];
   TOOLS.push({ type: 'function', function: { name: 'read_email', description: 'The whole text of one email. Get the id from read_app mail.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } } });
   // no arguments on purpose: the model decides whether to search, never what is sent
   const WEB = { type: 'function', function: { name: 'web_search', description: 'Search the internet for what the person asked, using their own words.', parameters: { type: 'object', properties: {} } } };
-  return { careful, TOOLS, WEB, readMail, read, propose, run, undo, skip, note, log, canUndo: act => undos.has(act.id) };
+  return { careful, trial, known: op => !!OPS[op], HELP, TOOLS, WEB, readMail, read, propose, run, undo, skip, note, log, canUndo: act => undos.has(act.id) };
 })();

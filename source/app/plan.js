@@ -128,7 +128,9 @@ const Job = (() => {
     if (!s.trim()) return f;
     const h = findHours(s), w = findWeekends(s), p = findPeople(s), r = findRate(s), d = findDeadline(s), st = findStart(s);
     if (h) f.hours = h; if (w !== null) f.weekends = w; if (p) f.people = p; if (r) f.rate = r; if (d) f.finishBy = d; else if (NODATE.test(s)) f.finishBy = 'none'; if (st) f.start = st;
-    const v = findDrive(s); if (v) f.drive = v; if (/\b(?:remind\w*|erinner\w*)\b/i.test(s) && !/\b(?:no|without|kein\w*|ohne|don'?t)\b[^.,;\n]{0,15}(?:remind|erinner)/i.test(s)) { const n = rx('\\b' + N + '\\s*(?:days?|tage?)\\s*(?:before|vorher|earlier|vor)').exec(s); f.remind = n ? number(n[1]) : 2; }
+    const v = findDrive(s); if (v) f.drive = v; if (!SIDE.test(s) && /\b(?:remind\w*|erinner\w*)\b/i.test(s) && !/\b(?:no|without|kein\w*|ohne|don'?t)\b[^.,;\n]{0,15}(?:remind|erinner)/i.test(s)) { const n = rx('\\b' + N + '\\s*(?:days?|tage?)\\s*(?:before|vorher|earlier|vor)').exec(s); f.remind = n ? number(n[1]) : 2; }
+    if (!f.rate) { const m = rx('\\b(?:paint|cover|streich\\w*)\\b[^.,;\\n\\d]{0,12}?\\b' + N + '\\s*(?:-|–|to|or|bis)\\s*' + N + '\\b(?!\\s*(?:hours?|h\\b|days?|doors?|rooms?|walls?|coats?|min|people|stunden|tage))').exec(s); if (m && number(m[1]) < number(m[2])) f.rate = number(m[1]) + '–' + number(m[2]) + ' m²/h'; }
+    const coats = rx('\\b' + N + '\\s*(?:coats?|layers?|anstriche?|mal streichen)\\b').exec(s); if (coats && number(coats[1]) <= 6) f.coats = number(coats[1]);
     if (!ask.length) { if (FREE.test(s) && s.trim().split(/\s+/).length < 12) f.free = true; return f; }
     // numbered answers belong to the numbered questions; the same count of fragments is taken in order
     const marks = [...s.matchAll(/(?:^|[\s,;])(\d)[.):]\s*(?=\S)/g)].filter((m, i) => +m[1] === i + 1);
@@ -163,6 +165,8 @@ const Job = (() => {
     return f;
   }
 
+  // something else in the middle of a job: "wait, first remind me to call mum"
+  const SIDE = /\bremind me (?:to|about|of|at|on|tomorrow)\b|\berinner\w* mich\b|\b(?:add|put|write|tick|log|delete|setz\w*|schreib\w*)\b[^.!?\n]{0,60}\b(?:to|on|from|in|auf) (?:my|the|meine[nr]?|die) (?:tasks?|to-?dos?|(?:\w+ )?list|notes?|calendar|\w*liste|notizen|kalender)\b/i;
   // ---- the job as it stands in this chat ----
   const DO = /\b(?:plan|planning|organi[sz]e|break\s?down|breakdown|schedule|arrange|sort out|planen?|plane|organisier\w*|aufteilen|einplanen)\b|\binto tasks\b|\bin aufgaben\b/i;
   const WHAT = /\b(?:e-?mails?|mails?|jobs?|projects?|clients?|customers?|auftrag|aufträge|projekte?|kunden?|baustelle)\b/i;
@@ -179,19 +183,22 @@ const Job = (() => {
     // what is remembered counts least, then what was said, the latest last
     (memory || []).forEach(t => { const k = understand(t, ''); ['hours', 'weekends', 'people', 'rate'].forEach(x => { if (k[x] !== undefined) f[x] = k[x]; }); });
     turns.forEach(m => {
-      if (m.role !== 'user') { if (m.text) { if (asked(m.text).length || /\?/.test(m.text)) question = m.text; prev = m;
+      if (m.role !== 'user') { if ((m.plans || []).length) question = '';   // a plan on the screen answers what was open
+        if ((m.plans || []).length && !m.text) prev = Object.assign({}, m, { text: '' });
+        if (m.text) { if (asked(m.text).length || /\?/.test(m.text)) question = m.text; prev = m;
         if ((m.text.match(/^\s*(?:[-•*]|\d+[.)])\s/gm) || []).length > 1 && /\d\s*(?:h\b|hours?|stunden|m²|m2)/i.test(m.text)) proposal = m.text;
         // what she repeats back and they do not correct is settled too, if they had said that figure
         const back = m.text.split(/\n|(?<=[.!?])\s+/).filter(x => !/\?/.test(x)).join('\n'), h = findHours(back), w = findWeekends(back), p = findPeople(back), r = findRate(back), said = n => (heard.match(rx('\\b' + N + '\\b', 'gi')) || []).some(x => number(x) === n);
         if (f.hours === undefined && h && said(h)) f.hours = h; if (f.weekends === undefined && w !== null && rx(W).test(heard)) f.weekends = w; if (f.people === undefined && p && (said(p) || ALONE.test(heard))) f.people = p; if (!f.rate && r && said(number(r.split(/[–\s]/)[0]))) f.rate = r;
       } return; }   // a remark in between does not close her question
-      heard += '\n' + (m.text || ''); const got = Object.assign({}, m.facts, understand(m.text, question)); Object.assign(f, got); if (m.now) Object.assign(mine, got);
+      if (SIDE.test(m.text || '')) return;
+      heard += '\n' + (m.text || ''); const got = Object.assign({}, m.facts, understand(m.text, question)); if (f.weekends !== undefined && got.weekends !== undefined && !rx(W).test(m.text) && findWeekends(m.text) === null) delete got.weekends; Object.assign(f, got); if (m.now) Object.assign(mine, got);
     });
     const waiting = turns.flatMap(m => m.plans || []).filter(p => p.state === 'wait').pop();
     const active = turns.some(m => m.role === 'user' && about(m.text || '')) || !!waiting, ask = asked(question);
-    const answering = !!prev && turns[turns.length - 2] === prev && (/\?/.test(prev.text) || ask.length > 0) && !/\?\s*$/.test(text.trim());
-    const go = active && !!prev && GO.test(text) && !/\?\s*$/.test(text.trim());
-    return { active, facts: f, mine, waiting, asked: ask, answering, prev, turns, go, proposal, here: active && (go || about(text) || (answering && ask.length > 0) || Object.keys(mine).length > 0) };
+    const answering = !!prev && !!prev.text && turns[turns.length - 2] === prev && (/\?/.test(prev.text) || ask.length > 0) && !/\?\s*$/.test(text.trim());
+    const side = SIDE.test(text), go = active && !side && !!prev && GO.test(text) && !/\?\s*$/.test(text.trim());
+    return { active, facts: f, mine, waiting, asked: ask, answering, prev, turns, go, proposal, here: active && !side && (go || about(text) || (answering && ask.length > 0) || Object.keys(mine).length > 0) };
   }
   const missing = f => (f.free ? [] : [f.hours === undefined && 'hours', f.weekends === undefined && 'weekends', f.people === undefined && 'people'].filter(Boolean));
   const NAMES = { hours: 'how many hours a work day is', weekends: 'whether to work on weekends', people: 'how many people will do the work', deadline: 'the finish date', rate: 'the work rate', size: 'the size' };
@@ -200,7 +207,7 @@ const Job = (() => {
     const gap = missing(f);
     return ['Settled, from what the person wrote (never ask about these again):',
       f.hours !== undefined ? '- A work day is ' + f.hours + ' hours' : '', f.weekends !== undefined ? '- Weekends: ' + (f.weekends ? 'yes' : 'no') : '', f.people !== undefined ? '- People: ' + f.people : '',
-      f.rate ? '- Work rate: ' + f.rate + (/–/.test(f.rate) ? ' (use the middle)' : '') : '', f.finishBy === 'none' ? '- No finish date' : f.finishBy ? '- Finish by: ' + f.finishBy : '', f.start ? '- Start: ' + f.start : '', f.drive ? '- Drive: ' + f.drive + ' minutes there and again back each day; GRO adds it, make no task for it' : '', f.remind ? '- A reminder before the finish date; GRO adds it, make no task for it' : '', f.free ? '- They leave the rest to you' : '',
+      f.rate ? '- Work rate: ' + f.rate + (/–/.test(f.rate) ? ' (use the middle)' : '') : '', f.finishBy === 'none' ? '- No finish date' : f.finishBy ? '- Finish by: ' + f.finishBy : '', f.coats ? '- Coats of paint: ' + f.coats + ' on everything that is painted' : '', f.start ? '- Start: ' + f.start : '', f.drive ? '- Drive: ' + f.drive + ' minutes there and again back each day; GRO adds it, make no task for it' : '', f.remind ? '- A reminder before the finish date; GRO adds it, make no task for it' : '', f.free ? '- They leave the rest to you' : '',
       sizes && sizes.length ? 'Sizes seen in the email: ' + sizes.join(', ') : '',
       gap.length ? 'Still needed: ' + gap.map(k => NAMES[k]).join('; ') + '. Ask only for this' + (f.rate ? '' : ', and for a work rate if the work needs one') + ', in one short message.'
         : 'Nothing more is needed about how they work. If the sizes' + (f.rate ? '' : ' and a work rate') + ' are known, call propose_plan now. Otherwise ask only for that.'].filter(Boolean).join('\n');
@@ -218,7 +225,12 @@ const Job = (() => {
     const set = t => new Set(String(t || '').toLowerCase().match(/[\p{L}\d]{3,}/gu) || []), x = set(a), y = set(b); if (x.size < 6 || y.size < 6) return false;
     let n = 0; x.forEach(w => { if (y.has(w)) n++; }); return n / Math.min(x.size, y.size) > 0.8 && Math.min(x.size, y.size) / Math.max(x.size, y.size) > 0.6;
   }
-  return { look, understand, checked, asked, missing, known, brief, line, tidy, same, findHours, findDeadline, findSizes, findWeekends, dateIn, about };
+  const mentions = (s, n) => (String(s).match(rx('\\b' + N + '\\b', 'gi')) || []).some(w => number(w) === n) || (n === 1 && /\b(?:an?|eine?n?) (?:hour|stunde)/i.test(s)) || (n === 0.5 && /half an hour|halbe stunde/i.test(s));
+  // was this figure really given as a speed: "10 m2 an hour", "8 to 10 per hour"?
+  const rateSaid = (s, mid, v) => [...String(s).matchAll(rx('\\b' + RANGE.replace('|oder', '|oder|and|und') + '[^.,;\\n\\d]{0,25}(?:/|\\bper|\\ban?|\\beach|\\bpro|\\bin der)\\s*(?:h\\b|hour|std|stunde)', 'gi'))].some(m => { const a = number(m[1]), b = m[2] ? number(m[2]) : a; return (mid >= a && mid <= b) || String(v).includes(String(a)); });
+  // the thing a size belongs to: "80 m2 of walls" gives "walls"
+  const sizeOf = (s, size) => { const i = String(s).indexOf(size), m = i < 0 ? null : /^[^\p{L}]*(?:of |von |an )?((?:\p{L}+ ){0,1}\p{L}+)/u.exec(String(s).slice(i + size.length)); return m ? m[1] : ''; };
+  return { number, rateSaid, sizeOf, mentions, look, SIDE, understand, checked, asked, missing, known, brief, line, tidy, same, findHours, findDeadline, findSizes, findWeekends, dateIn, about };
 })();
 
 const Plan = (() => {
@@ -239,18 +251,34 @@ const Plan = (() => {
   const first = v => { const m = String(v == null ? '' : v).match(/\d+(?:[.,]\d+)?/); return typeof v === 'number' ? v : m ? num(m[0]) : 0; };
   const middle = v => { const m = String(v == null ? '' : v).match(/\d+(?:[.,]\d+)?/g); return !m ? 0 : m[1] && /\d\s*(?:-|–|to|bis)\s*\d/.test(String(v)) ? (num(m[0]) + num(m[1])) / 2 : num(m[0]); };
   // With `agreed` the person has said yes already: hours that are still unknown are marked on the card instead of asked for.
-  function draft(a, f = {}, mails = [], agreed) {
+  // `source` is all that was said and read: a work rate or time per piece that nobody mentioned does not count.
+  // `before` is the plan being changed: a task whose figures were lost on the way keeps the hours it had.
+  function draft(a, f = {}, mails = [], agreed, source, before) {
     let list = a.tasks; if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }
     list = (Array.isArray(list) ? list : []).slice(0, 25).filter(t => t && typeof t === 'object');
     if (!list.length) return { error: 'A plan needs at least one task, each with a title and hours.' };
     const project = text(a.project || a.name || (mails[0] && mails[0].subject) || 'Job', 40);
-    const tasks = list.map(t => {
+    const told = v => !source || (String(v).match(/\d+(?:[.,]\d+)?/g) || []).every(n => Job.mentions(source, num(n)));
+    let tasks = list.map(t => {
+      // a speed in m² counts for a size in m², and says nothing about four doors
+      if (first(t.amount) && f.rate) t = Object.assign({}, t, { rate: !source || Job.findSizes(source).some(x => parseFloat(x.replace(',', '.')) === first(t.amount)) ? f.rate : '' });
+      else if (t.rate && source && !Job.rateSaid(source, middle(t.rate), t.rate)) t = Object.assign({}, t, { rate: '' });
+      if (t.hours_each && !/\b(?:per|each|every|pro|je) (?:coat|layer|anstrich)/i.test(source || '')) t = Object.assign({}, t, { times: 1 });   // "2 hours per door" is the whole door
+      if (t.hours_each && !told(t.hours_each)) t = Object.assign({}, t, { hours_each: 0 });
       // hours from a size and a work rate are worked out here: models get the sum wrong
-      const amount = first(t.amount), rate = middle(t.rate), times = Math.max(1, Math.round(first(t.times)) || 1), sum = amount > 0 && rate > 0 ? Math.ceil(amount * times / rate * 2) / 2 : 0;
+      if (f.coats && first(t.amount) && (first(t.times) || 1) === 1 && /paint|streich|anstrich/i.test(t.title || '') && !/coat|sand|schleif|\banstrich \d/i.test(t.title || '')) t = Object.assign({}, t, { times: f.coats });
+      const amount = first(t.amount), rate = middle(t.rate), times = Math.max(1, Math.round(first(t.times)) || 1), count = first(t.count), each = first(t.hours_each), sum = count > 0 && each > 0 ? Math.ceil(count * each * times * 2) / 2 : amount > 0 && rate > 0 ? Math.ceil(amount * times / rate * 2) / 2 : 0;
       const people = Math.round(first(t.people)) || f.people || 0;
       return { id: uid(), title: text(t.title || t.name || t.task, 120), hours: sum || first(t.hours), people: f.people ? Math.min(people, f.people) : people, due: day(t.due), time: clock(t.time), notes: text(t.notes, 300),
-        basis: sum ? `${amount}${times > 1 ? ' × ' + times : ''} ÷ ${Math.round(rate * 10) / 10}/h` : text(t.basis, 160) };
+        basis: sum && count > 0 && each > 0 ? `${count}${times > 1 ? ' × ' + times : ''} × ${each} h` : sum ? `${amount}${times > 1 ? ' × ' + times : ''} ÷ ${Math.round(rate * 10) / 10}/h` : text(t.basis, 160) };
     });
+    // one task per kind of work: coats that were listed one by one are put together
+    const plainTitle = t => t.title.replace(/[\s,–-]*\(?\b(?:(?:first|second|third|1st|2nd|3rd|final|erster|zweiter) coat|coat \d|(?:erster|zweiter|\d\.) anstrich|anstrich \d)\b\)?/i, '').trim();
+    const joined = []; tasks.forEach(t => { const name = plainTitle(t), was = name !== t.title && joined.find(x => x.coat && x.title === name); if (was) { was.hours += t.hours; was.basis = [was.basis, t.basis].filter(Boolean).join(' + '); } else joined.push(Object.assign(t, { coat: name !== t.title, title: name || t.title })); });
+    tasks = joined.filter(t => joined.length < 2 || !/^(?:plan|planung|create|organi[sz]e)\b/i.test(t.title)); tasks.forEach(t => delete t.coat);
+    // the same work listed twice is one task
+    tasks = tasks.filter((t, i) => tasks.findIndex(x => x.title.toLowerCase() === t.title.toLowerCase() && x.hours === t.hours) === i);
+    if (before) tasks.forEach(t => { const was = t.hours > 0 ? null : before.tasks.find(x => x.title.toLowerCase() === t.title.toLowerCase() && !(before.questions || []).some(q => q.includes(x.title))); if (was) { t.hours = was.hours; t.basis = was.basis; } });
     const open = agreed ? tasks.filter(t => t.title && !(t.hours > 0)).map(t => { t.hours = 1; return t.title; }) : [];
     const bad = tasks.filter(t => !t.title || !(t.hours > 0 && t.hours <= 2000)), gap = [];
     if (bad.length) gap.push('the size or work rate for: ' + bad.map(t => t.title || '?').join(', '));
