@@ -23,10 +23,6 @@ function anna() {
   a.agents.forEach((g, i) => { const d = AGENT_DEFAULTS[g.id] || {}; if (!g.priority) g.priority = d.priority || 3; if (!g.color) g.color = d.color || ['#e2d04a', '#4ae2e2', '#e24ab5', '#9ae24a'][i % 4]; if (!g.pace) g.pace = 1; });
   return a;
 }
-// Only https links on elevenlabs.io / elevenlabs.ai are accepted as the voice link.
-function voiceLinkOk(s) {
-  try { const u = new URL(s); return u.protocol === 'https:' && /(^|\.)elevenlabs\.(io|ai)$/.test(u.hostname); } catch (e) { return false; }
-}
 const KEYWORDS = {
   mail: /\b(e-?mail|mail|reply|inbox|send (a )?message)\b/i, notes: /\b(note|write down|remember|idea|jot)\b/i,
   money: /\b(pay|bill|rent|budget|subscription|invoice|salary|income|€|\$|money)\b/i,
@@ -708,11 +704,13 @@ Views.anna = {
           el('label', { class: 'switch', title: g.enabled ? 'Switch off' : 'Switch on' }, el('input', { type: 'checkbox', checked: g.enabled, onchange: e => { g.enabled = e.target.checked; save(); } }), el('span', {}, g.enabled ? 'On' : 'Off')),
           el('button', { class: 'ghost', title: 'Close', onclick: () => { AnnaUI.sel = ''; panel.hidden = true; } }, '✕')),
         el('p', { class: 'hint' }, agentStat(g.id) + ' · ' + a.log.filter(r => r.agent === g.id).length + ' requests routed'),
+        row('Name', el('input', { value: g.name, onchange: e => { g.name = e.target.value.trim() || g.name; commit(); } })),
         row('Priority ', el('div', { class: 'inline' }, prio, prioOut), '1 = closest to the sun: asked first and given work first.'),
         row('Pace', pace, 'Slow = thorough, fast = quick answers. Shown as orbit speed.'),
         row('Colour', el('input', { type: 'color', value: g.color, oninput: e => { g.color = e.target.value; save(); } })),
         row('Role', el('input', { value: g.role, onchange: e => { g.role = e.target.value; save(); } })),
-        row('Instructions', el('textarea', { rows: 4, placeholder: 'How this agent should behave (used when an LLM is connected)', value: g.instructions, onchange: e => { g.instructions = e.target.value; save(); } })));
+        row('Instructions', el('textarea', { rows: 4, placeholder: 'How this agent should behave (used when an LLM is connected)', value: g.instructions, onchange: e => { g.instructions = e.target.value; save(); } })),
+        el('button', { class: 'ghost small', onclick: () => { if (!confirm('Remove this agent?')) return; a.agents.splice(a.agents.indexOf(g), 1); AnnaUI.sel = ''; commit(); } }, 'Remove agent'));
       panel.hidden = false;
     }
     function drawProp() {
@@ -739,36 +737,25 @@ function annaSettings() {
   modal(close => {
     const box = el('div', { class: 'dlg-body annaset' });
     const draw = () => {
-      const link = el('input', { type: 'url', placeholder: 'https://elevenlabs.io/…  (your agent or voice link)', value: a.voice.link, class: 'grow' });
-      const linkMsg = el('small', { class: 'hint' }, a.voice.link ? (voiceLinkOk(a.voice.link) ? 'Link looks valid.' : 'Only https links on elevenlabs.io or elevenlabs.ai are accepted.') : 'Optional. Opens in a new tab from the link button.');
-      link.onchange = () => { const v = link.value.trim(); if (v && !voiceLinkOk(v)) { linkMsg.textContent = 'Only https links on elevenlabs.io or elevenlabs.ai are accepted.'; return; } a.voice.link = v; save(); draw(); };
       fill(box, el('h2', {}, 'Anna settings'),
         el('h4', {}, 'General'),
         el('label', {}, 'Name', el('input', { value: a.name, onchange: e => { a.name = e.target.value.trim() || 'Anna'; commit(); draw(); } })),
         el('label', {}, 'When Anna wants to act', sel([['ask', 'Ask me first (recommended)'], ['auto', 'Make changes, ask before deleting'], ['suggest', 'Only suggest, never act']], a.autonomy, { onchange: e => { a.autonomy = e.target.value; save(); } })),
         el('h4', {}, 'Language model'),
-        el('div', { class: a.llm.provider === 'deepseek' ? '' : 'grid2' },
-          el('label', {}, 'Provider', sel([['none', 'Not connected'], ['deepseek', 'DeepSeek'], ['anthropic', 'Anthropic Claude'], ['openai', 'OpenAI'], ['local', 'Local model'], ['other', 'Other']], a.llm.provider, { onchange: e => { const kept = a.llm.saved = a.llm.saved || {}; if (a.llm.key) kept[a.llm.provider] = a.llm.key; a.llm.provider = e.target.value; if (kept[a.llm.provider]) a.llm.key = kept[a.llm.provider]; else delete a.llm.key; a.llm.model = ''; save(); draw(); } })),
-          ['none', 'deepseek'].includes(a.llm.provider) ? null : el('label', {}, 'Model', el('input', { value: a.llm.model, placeholder: a.llm.provider === 'anthropic' ? CLAUDE_MODELS[0][0] : 'model name', onchange: e => { a.llm.model = e.target.value.trim(); save(); } }))),
-        a.llm.provider === 'local' || a.llm.provider === 'other' ? el('label', {}, 'Server address', el('input', { type: 'url', value: a.llm.url || '', placeholder: 'http://localhost:11434/v1', onchange: e => { a.llm.url = e.target.value.trim(); save(); } })) : null,
-        ['none', 'deepseek', 'local'].includes(a.llm.provider) ? null : el('label', {}, 'API key', el('input', { type: 'password', value: a.llm.key || '', autocomplete: 'new-password', spellcheck: false, onchange: e => { a.llm.key = e.target.value.trim(); save(); } })),
+        el('div', { class: a.llm.provider === 'local' ? 'grid2' : '' },
+          el('label', {}, 'Provider', sel([['none', 'Not connected'], ['local', 'Local model'], ['deepseek', 'DeepSeek'], ...(['none', 'local', 'deepseek'].includes(a.llm.provider) ? [] : [[a.llm.provider, 'Other']])], a.llm.provider, { onchange: e => { const kept = a.llm.saved = a.llm.saved || {}; if (a.llm.key) kept[a.llm.provider] = a.llm.key; a.llm.provider = e.target.value; if (kept[a.llm.provider]) a.llm.key = kept[a.llm.provider]; else delete a.llm.key; a.llm.model = ''; save(); draw(); } })),
+          a.llm.provider === 'local' ? el('label', {}, 'Model', el('input', { value: a.llm.model, placeholder: 'model name', onchange: e => { a.llm.model = e.target.value.trim(); save(); } })) : null),
+        a.llm.provider === 'local' ? el('label', {}, 'Server address', el('input', { type: 'url', value: a.llm.url || '', placeholder: 'http://localhost:11434/v1', onchange: e => { a.llm.url = e.target.value.trim(); save(); } })) : null,
         ['deepseek', 'local'].includes(a.llm.provider) ? Brain.settings(draw) : el('p', { class: 'hint' }, 'Chat works with DeepSeek or a local model. The key stays on this device and is never synced.'),
-        el('h4', {}, 'Voice (ElevenLabs)'),
-        el('label', {}, 'Voice link', el('div', { class: 'inline' }, link,
-          el('button', { type: 'button', disabled: !voiceLinkOk(a.voice.link), onclick: () => window.open(a.voice.link, '_blank', 'noopener') }, 'Open'))), linkMsg,
+        el('h4', {}, 'Voice'),
         el('div', { class: 'grid2' },
           el('label', {}, 'Dictation language', sel([['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], a.voice.lang, { onchange: e => { a.voice.lang = e.target.value; save(); } })),
           el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: a.voice.autoSend, onchange: e => { a.voice.autoSend = e.target.checked; save(); } }), 'Send when I stop speaking')),
-        window.groDesktop ? el('p', { class: 'hint' }, 'In the Windows app, press Win + H to speak.') : [el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!a.voice.wake, onchange: e => { a.voice.wake = e.target.checked; Wake.retry(); save(); } }), 'Listen for “Hey Anna”'),
+        window.groDesktop ? el('p', { class: 'hint' }, 'In the Windows app the microphone needs Speaches running on this PC. Without it, press Win + H to speak.') : [el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!a.voice.wake, onchange: e => { a.voice.wake = e.target.checked; Wake.retry(); save(); } }), 'Listen for “Hey Anna”'),
           el('p', { class: 'hint' }, 'Only while GRO is open and on screen. Your browser turns speech into text and may send the audio to its maker, such as Google or Microsoft.')],
-        el('h4', {}, 'Agents'),
-        a.agents.map((g, i) => el('div', { class: 'agrow' },
-          el('input', { type: 'checkbox', checked: g.enabled, title: 'On', onchange: e => { g.enabled = e.target.checked; commit(); } }),
-          el('input', { value: g.name, class: 'grow', onchange: e => { g.name = e.target.value.trim() || g.name; commit(); } }),
-          el('input', { value: g.role, class: 'agrole grow', onchange: e => { g.role = e.target.value; save(); } }),
-          el('button', { class: 'ghost', title: 'Remove agent', onclick: () => { a.agents.splice(i, 1); if (AnnaUI.sel === g.id) AnnaUI.sel = ''; commit(); draw(); } }, '✕'))),
+        el('p', { class: 'hint' }, 'To edit an agent, click its planet.'),
         el('div', { class: 'dlg-actions' },
-          el('button', { onclick: () => { a.agents.push({ id: uid(), name: 'New agent', enabled: true, role: 'Describe what this agent does.', instructions: '' }); commit(); draw(); } }, 'Add agent'),
+          el('button', { onclick: () => { const g = { id: uid(), name: 'New agent', enabled: true, role: 'Describe what this agent does.', instructions: '' }; a.agents.push(g); anna(); AnnaUI.sel = g.id; commit(); close(); } }, 'Add agent'),
           el('button', { class: 'ghost', onclick: () => { a.agents = DEFAULT_AGENTS(); AnnaUI.sel = ''; commit(); draw(); } }, 'Reset agents'),
           el('span', { class: 'grow' }), el('button', { class: 'primary', onclick: close }, 'Done')));
     };

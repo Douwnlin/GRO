@@ -132,7 +132,7 @@ const Brain = (() => {
     const length = { short: 'Answer in a few short sentences.', normal: 'Keep answers brief and useful.', detailed: 'Give thorough answers.' }[o.length];
     const agents = a.agents.filter(g => g.enabled && g.instructions).map(g => g.name + ': ' + g.instructions).join('\n');
     return [
-      'You are ' + a.name + ', the personal assistant inside GRO, a planner app. ' + length + ' Reply in the language the person writes in. Plain text, no Markdown tables or headings.',
+      'You are ' + a.name + ', the personal assistant inside GRO, a planner app. ' + (o.style ? '' : length) + ' Reply in the language the person writes in. Plain text, no Markdown tables or headings.',
       local() ? 'You run on the model "' + llm().model + '" on the person\'s own computer. Say so if asked.' : 'You run on the DeepSeek model "' + (llm().model || MODELS[0][0]) + '", connected with the person\'s own API key. Say so if asked.',
       'Answer any question, also ones that have nothing to do with the app. ' + (canSearch() ? 'For anything recent, changing or that you are unsure of (news, prices, weather, opening times, results), call web_search and name your sources. The search uses the person\'s own words; you cannot choose them.' : 'You cannot browse the internet, so say when something may be out of date.'),
       'GRO pages: Anna (this chat), Calendar, Mail, Notes, Tasks, Track (routines, timers, food, exercise, measurements), Money, Settings. The summary below is short: call read_app for full details and ids.',
@@ -342,14 +342,12 @@ const Brain = (() => {
   function settings(redraw) {
     const l = llm(), o = opts(), keyNote = el('small', { class: 'hint' }, l.key ? 'Saved.' : '');
     return [
-      local() ? el('label', {}, 'Answer length', sel([['short', 'Short'], ['normal', 'Normal'], ['detailed', 'Detailed']], o.length, { onchange: e => { o.length = e.target.value; save(); } })) : [
-      el('div', { class: 'grid2' },
-        el('label', {}, 'Model', sel(MODELS, l.model || MODELS[0][0], { onchange: e => { l.model = e.target.value; save(); } })),
-        el('label', {}, 'Answer length', sel([['short', 'Short'], ['normal', 'Normal'], ['detailed', 'Detailed']], o.length, { onchange: e => { o.length = e.target.value; save(); } }))),
+      local() ? null : [
+      el('label', {}, 'Model', sel(MODELS, l.model || MODELS[0][0], { onchange: e => { l.model = e.target.value; save(); } })),
       el('label', {}, 'API key', el('input', { type: 'password', value: l.key || '', autocomplete: 'new-password', spellcheck: false, oninput: e => { llm().key = e.target.value.trim(); save(); keyNote.textContent = llm().key ? 'Saved.' : ''; } })), keyNote],
       (() => {
         const box = (key, rows, hint) => el('textarea', { rows, maxlength: 2000, value: o[key], placeholder: hint, 'data-user': '', oninput: e => { o[key] = e.target.value.trim(); save(); } });
-        const place = el('input', { value: o.town || '', maxlength: 60, 'data-user': '', placeholder: town(), oninput: e => { o.town = e.target.value.trim(); save(); } });
+        const place = el('input', { value: o.town || '', maxlength: 60, 'data-user': '', placeholder: memory().map(m => (m.text.match(HOME) || [])[1]).filter(Boolean).pop() || '', oninput: e => { o.town = e.target.value.trim(); save(); } });
         const out = box('style', 6, 'Paste your output style here'), tone = box('toneText', 3, 'Describe the tone here');
         return el('div', { class: 'voice' },
           el('label', {}, 'Your town (used for weather)', place),
@@ -358,7 +356,7 @@ const Brain = (() => {
           el('label', {}, 'Tone', sel(TONES.map(t => [t[0], t[1]]), o.tone || 'natural', { onchange: e => { o.tone = e.target.value; const t = TONES.find(x => x[0] === o.tone); if (t[2]) { tone.value = o.toneText = t[2]; } else tone.focus(); save(); } })),
           el('label', {}, 'Tone prompt', tone));
       })(),
-      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.think, onchange: e => { o.think = e.target.checked; save(); } }), 'Think longer (slower, costs more)'),
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.think, onchange: e => { o.think = e.target.checked; save(); } }), local() ? 'Think longer (slower)' : 'Think longer (slower, costs more)'),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.learn, onchange: e => { o.learn = e.target.checked; save(); } }), 'Learn goals and preferences from our chats'),
       local() ? el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.webLocal, onchange: e => { o.webLocal = e.target.checked; save(); redraw(); } }), 'Search the web through Ollama (sends only the words you type)')
       : el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.web, onchange: e => { o.web = e.target.checked; save(); } }), 'Search the web when needed'),
