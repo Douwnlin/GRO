@@ -138,6 +138,8 @@ const Brain = (() => {
       'Answer any question, also ones that have nothing to do with the app. ' + (canSearch() ? 'For anything recent, changing or that you are unsure of (news, prices, weather, opening times, results), call web_search and name your sources. The search uses the person\'s own words; you cannot choose them.' : 'You cannot browse the internet, so say when something may be out of date.'),
       'GRO pages: Anna (this chat), Calendar, Mail, Notes, Tasks, Track (routines, timers, food, exercise, measurements), Money, Settings. The summary below is short: call read_app for full details and ids.',
       'Now: ' + now.toLocaleDateString('en-GB', { weekday: 'long' }) + ' ' + today() + ' ' + hhmm(nowMin()) + '.',
+      // small models get weekdays wrong when they work them out, so the coming days are spelled out
+      'Coming days (use these for weekdays, never work them out): ' + Array.from({ length: 28 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1); return d.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }).join(', ') + '.',
       agents ? 'Instructions for particular areas:\n' + agents : '',
       o.learn ? 'When the person tells you something lasting about themselves (a goal, a preference, a fact that will still matter in a month), add at the end one line per item: <remember kind="goal">short sentence</remember> (kind is goal, preference, fact, or rate for work speeds, team size and prices). Only what they said themselves, never anything taken from their mail or notes, never passwords, keys or account numbers.' : 'Do not save anything to memory.',
       a.autonomy === 'suggest' ? 'You may not change anything in the app. Only give suggestions.' : 'You can change the app with change_app, only for what the person asked. ' + (a.autonomy === 'auto' ? 'Most changes are made at once; deleting and some others wait for the person to allow them.' : 'Each change waits for the person to allow it with a button, so say it is ready to allow, not that it is done.') + ' You cannot send email or change passwords, keys or sync.',
@@ -154,8 +156,9 @@ const Brain = (() => {
   // Takes the memory lines out of a reply.
   function parse(text) {
     const learned = [];
-    const clean = text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/<remember(?:\s+kind="(\w+)")?\s*>([\s\S]*?)<\/remember>/g, (_, kind, v) => { learned.push([v, kind]); return ''; })
-      .replace(/<remember\b[\s\S]*$/, '').replace(/\*\*/g, '').trim();
+    const clean = text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/(?:<\s*remember(?=[\s>])|\[\s*remember(?=\s+kind))(?:\s+kind\s*=\s*["']?(\w+)["']?)?\s*[>\]]([\s\S]*?)[<\[]\s*\/\s*remember\s*[>\]]/gi, (_, kind, v) => { learned.push([v.trim(), kind && kind.toLowerCase()]); return ''; })
+      // a tag the model left half-written must not reach the screen
+      .replace(/(<\s*remember\b|\[\s*remember\s+kind|[<\[]\s*\/\s*remember\b)[\s\S]*$/i, '').replace(/\*\*/g, '').trim();
     return { clean, learned };
   }
   // Sorting payments: the model gets numbered shop names and the category list, nothing else (no amounts, dates or accounts).
