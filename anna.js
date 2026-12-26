@@ -149,8 +149,8 @@ function submitRequest(text) {
     AnnaUI.ask = ''; AnnaUI.chat = true;
     const before = (anna().chat || []).at(-1);
     // asked by voice, answered by voice
-    Brain.send(text).then(() => { const m = (anna().chat || []).at(-1); if (voiced && m && m !== before && m.role === 'assistant' && !m.error) Speech.say(m.text); });
-    return;
+    // resolves to true once she has answered (and, if asked by voice, finished speaking)
+    return Brain.send(text).then(async () => { const m = (anna().chat || []).at(-1); if (!m || m === before || m.role !== 'assistant' || m.error) return false; if (voiced) await Speech.say(m.text); return true; });
   }
   if (isQuestion(text)) { AnnaUI.ask = text; const hit = Object.keys(ASK_TOPICS).find(k => ASK_TOPICS[k].test(text)); if (anna().agents.some(x => x.id === hit)) { AnnaUI.lit = hit; AnnaUI.litAt = Date.now(); } App.render(); return; }
   AnnaUI.ask = '';
@@ -167,24 +167,46 @@ function confirmRequest(r) {
 const agentName = id => (anna().agents.find(x => x.id === id) || { name: 'Anna' }).name;
 
 // ---- voice ----
-function toggleListening(input) {
-  Speech.hush();
-  if (Speech.busy()) return Speech.record(input);
-  if (AnnaUI.listening && AnnaUI.rec) { AnnaUI.rec.stop(); return; }
-  // your own Speaches server when it is running, otherwise what the browser or Windows offers
-  Speech.available().then(up => (up ? Speech.record(input) : browserListening(input)));
-}
-function browserListening(input) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (window.groDesktop) { input.focus(); return toast('In the Windows app, press Win + H to speak.'); }
-  if (!SR) return toast('Voice dictation is not available in this browser. Typing and your ElevenLabs link still work.');
-  const rec = new SR(); AnnaUI.rec = rec; rec.lang = anna().voice.lang || 'en-US'; rec.interimResults = true; rec.continuous = false;
-  rec.onresult = e => { AnnaUI.spoken = true; input.value = AnnaUI.draft = [...e.results].map(r => r[0].transcript).join(' '); };
-  rec.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone permission was refused.' : e.error === 'network' || e.error === 'service-not-allowed' ? 'This browser has no speech service. Use Chrome or Edge, or press Win + H.' : e.error === 'no-speech' ? 'Nothing was heard. Check the microphone.' : 'Voice input stopped: ' + e.error);
-  rec.onend = () => { AnnaUI.listening = false; const b = $('#annamic'); if (b) b.classList.remove('on'); if (anna().voice.autoSend && input.value.trim()) { submitRequest(input.value); } };
-  AnnaUI.listening = true; const b = $('#annamic'); if (b) b.classList.add('on');
-  try { rec.start(); } catch (e) { AnnaUI.listening = false; }
-}
+// Voice mode: the mic starts a spoken conversation. You talk, a pause sends it, Anna answers aloud, then she listens again.
+const Talk = (() => {
+  let on = false, run = 0;
+  const show = () => { AnnaUI.listening = on; const b = document.getElementById('annamic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
+  const quiet = () => { Speech.cancel(); Speech.hush(); if (AnnaUI.rec) { AnnaUI.rec.abort(); AnnaUI.rec = null; } };
+  function end(note) { if (!on) return; on = false; run++; quiet(); show(); if (note) toast(note); }
+  // without Speaches: the browser's own speech recognition
+  function browserHear() {
+    return new Promise(done => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = new SR(), box = () => document.querySelector('.annain');
+      let said = '', failed = false;
+      AnnaUI.rec = rec; rec.lang = anna().voice.lang || 'en-US'; rec.interimResults = true; rec.continuous = false;
+      rec.onresult = e => { said = [...e.results].map(r => r[0].transcript).join(' '); if (box()) box().value = said; };
+      rec.onerror = e => {
+        if (e.error === 'aborted' || e.error === 'no-speech') return;
+        failed = true;
+        toast(e.error === 'not-allowed' ? 'Microphone permission was refused.' : e.error === 'network' || e.error === 'service-not-allowed' ? 'This browser has no speech service. Use Chrome or Edge, or run Speaches.' : 'Voice input stopped: ' + e.error);
+      };
+      rec.onend = () => { if (AnnaUI.rec === rec) AnnaUI.rec = null; if (box()) box().value = ''; done(failed ? null : said.trim()); };
+      try { rec.start(); toast('Listening…'); } catch (e) { done(null); }
+    });
+  }
+  async function listen(mine) {
+    const up = await Speech.available(); if (mine !== run) return;
+    if (!up && (window.groDesktop || !(window.SpeechRecognition || window.webkitSpeechRecognition))) return end(window.groDesktop ? 'Voice mode needs Speaches running on this PC.' : 'Voice mode is not available in this browser.');
+    const said = await (up ? Speech.record() : browserHear()); if (mine !== run) return;
+    if (!said) return end(said === '' ? 'Voice mode off: nothing was heard.' : '');
+    AnnaUI.spoken = true;
+    const answered = await submitRequest(said); if (mine !== run) return;
+    if (answered) listen(mine); else end();
+  }
+  function toggle() {
+    if (on) return end('Voice mode off.');
+    on = true; run++; Speech.hush(); Speech.unlock(); Wake.release(); show(); listen(run);
+  }
+  // the microphone never stays open out of sight
+  window.addEventListener('hashchange', () => { if (location.hash !== '#anna') end('Voice mode off.'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) end(); });
+  return { toggle, end };
+})();
 
 // ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
 // Orbit sizes follow the solar system: the orbits of Mercury, Earth, Jupiter, Saturn and Uranus, with the belt as far out as the
@@ -683,7 +705,7 @@ Views.anna = {
     setPause();
     const head = el('div', { class: 'annahead' }, el('span', {}), el('h1', { class: 'annatitle' }, a.name),
       el('div', { class: 'annabtns' }, pauseBtn,
-        el('button', { class: 'round', id: 'annamic', title: 'Voice input (push to talk)', 'aria-label': 'Voice input', onclick: () => { setOpen(true); toggleListening(input); } }, icon('mic')),
+        el('button', { class: 'round' + (AnnaUI.listening ? ' on' : ''), id: 'annamic', title: 'Voice mode', 'aria-label': 'Voice mode', 'aria-pressed': String(AnnaUI.listening), onclick: () => Talk.toggle() }, icon('mic')),
         el('button', { class: 'round', title: 'Settings', 'aria-label': 'Anna settings', onclick: annaSettings }, icon('gear'))));
     const cv = el('canvas', { class: 'galaxy', tabindex: 0, role: 'img', 'aria-label': 'A painted solar system: Anna is the sun and each planet is one of your agents. Arrow keys rotate, plus and minus zoom.' });
     const tip = el('div', { class: 'gtip', hidden: true, role: 'tooltip' });
@@ -748,10 +770,8 @@ function annaSettings() {
         a.llm.provider === 'local' ? el('label', {}, 'Server address', el('input', { type: 'url', value: a.llm.url || '', placeholder: 'http://localhost:11434/v1', onchange: e => { a.llm.url = e.target.value.trim(); save(); } })) : null,
         ['deepseek', 'local'].includes(a.llm.provider) ? Brain.settings(draw) : el('p', { class: 'hint' }, 'Chat works with DeepSeek or a local model. The key stays on this device and is never synced.'),
         el('h4', {}, 'Voice'),
-        el('div', { class: 'grid2' },
-          el('label', {}, 'Dictation language', sel([['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], a.voice.lang, { onchange: e => { a.voice.lang = e.target.value; save(); } })),
-          el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: a.voice.autoSend, onchange: e => { a.voice.autoSend = e.target.checked; save(); } }), 'Send when I stop speaking')),
-        window.groDesktop ? el('p', { class: 'hint' }, 'In the Windows app the microphone needs Speaches running on this PC. Without it, press Win + H to speak.') : [el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!a.voice.wake, onchange: e => { a.voice.wake = e.target.checked; Wake.retry(); save(); } }), 'Listen for “Hey Anna”'),
+        el('label', {}, 'Dictation language', sel([['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], a.voice.lang, { onchange: e => { a.voice.lang = e.target.value; save(); } })),
+        window.groDesktop ? el('p', { class: 'hint' }, 'In the Windows app, voice mode needs Speaches running on this PC.') : [el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!a.voice.wake, onchange: e => { a.voice.wake = e.target.checked; Wake.retry(); save(); } }), 'Listen for “Hey Anna”'),
           el('p', { class: 'hint' }, 'Only while GRO is open and on screen. Your browser turns speech into text and may send the audio to its maker, such as Google or Microsoft.')],
         el('p', { class: 'hint' }, 'To edit an agent, click its planet.'),
         el('div', { class: 'dlg-actions' },

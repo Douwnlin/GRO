@@ -126,5 +126,5 @@ const Wake = (() => {
     try { r.start(); rec = r; } catch (e) {}
   }
   setInterval(() => { try { check(); } catch (e) {} }, 1500);
-  return { heard, supported: !!SR, retry: () => { failed = false; } };
+  return { heard, supported: !!SR, retry: () => { failed = false; }, release: () => { if (rec) { const r = rec; rec = null; r.abort(); } } };
 })();
