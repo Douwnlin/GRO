@@ -750,3 +750,7 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .voice { display:flex; flex-direction:column; gap:10px; } .voice textarea { resize:vertical; width:100%; }
 .sans.chat .ahead.afoot { border-bottom:0; border-top:1px solid rgba(201,164,106,.25); padding:6px 8px; flex:none; } .sans.chat .ahead.afoot button:last-child { margin-left:auto; }
 .logrow.bad b, .logrow.bad i { color:#e2574a; opacity:1; }
+
+.mail .mpick { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 10px 8px; padding:2px 13px; min-height:34px; }
+.mail .mpick label { display:flex; align-items:center; gap:10px; cursor:pointer; color:var(--muted); font-size:13px; } .mail .mpick button, .mail .mpick summary { padding:3px 9px; font-size:12px; }
+.mail .mpick input, .mail .mcheck { width:16px; height:16px; margin:0; flex:none; accent-color:var(--accent); cursor:pointer; } .mail .mcheck { margin-top:2px; }

@@ -1,5 +1,5 @@
 // Mail page: folders, and private records (date, time, place, note) behind a 6-digit code. Real mail comes from gmail.js; without it the page shows sample messages.
-const MailUI = { folder: 'inbox', dir: '', sel: null, q: '' };
+const MailUI = { folder: 'inbox', dir: '', sel: null, q: '', picked: new Set() };
 const FOLDERS = [['inbox', 'Inbox', '📥'], ['starred', 'Starred', '★'], ['snoozed', 'Snoozed', '⏰'], ['sent', 'Sent', '➤'], ['archive', 'Archive', '🗄'], ['trash', 'Trash', '🗑']];
 
 // ---- folders (a small file system; a filed message has folder 'filed' and dir = folder id) ----
@@ -9,7 +9,7 @@ function dirTree(parent = '', depth = 0) {
   return mailDirs().filter(d => (dirById(d.parent) ? d.parent : '') === parent).sort((a, b) => a.name.localeCompare(b.name))
     .flatMap(d => [[d, depth], ...(depth < 6 ? dirTree(d.id, depth + 1) : [])]);
 }
-function showMail(folder, dir = '') { Object.assign(MailUI, { folder, dir, q: '', sel: null }); Views.mail.render($('.mail').parentNode); }
+function showMail(folder, dir = '') { MailUI.picked.clear(); Object.assign(MailUI, { folder, dir, q: '', sel: null }); Views.mail.render($('.mail').parentNode); }
 function fileMail(m, id) { mailDo(m, x => { x.folder = 'filed'; x.dir = id; }, 'Moved to folder'); }
 // A drawn folder, so it can take the folder's colour.
 function folderIcon(d) {
@@ -180,6 +180,29 @@ function mailDo(m, fn, msg) {
   drawMail();
   if (msg) toast(msg, 'Undo', () => { Object.assign(m, before); save(); drawMail(); });
 }
+// ---- several messages at once ----
+function pickedMail() { return mailList().filter(x => MailUI.picked.has(x.id)); }
+function bulkDo(fn, msg) {
+  const chosen = pickedMail(), before = chosen.map(m => ({ folder: m.folder, dir: m.dir, read: m.read }));
+  chosen.forEach(fn); MailUI.picked.clear();
+  if (!mailList().some(x => x.id === MailUI.sel)) MailUI.sel = null;
+  save(); drawMail();
+  if (msg) toast(msg, 'Undo', () => { chosen.forEach((m, i) => Object.assign(m, before[i])); save(); drawMail(); });
+}
+function pickAll(on) { MailUI.picked = new Set(on ? mailList().map(x => x.id) : []); drawMail(); }
+function pickBar(list) {
+  if (!list.length) return null;
+  const shown = list.filter(x => MailUI.picked.has(x.id)).length, all = shown === list.length;
+  const btn = (label, fn) => el('button', { onclick: fn }, label), to = (folder, msg) => () => bulkDo(x => { x.folder = folder; }, msg);
+  return el('div', { class: 'mpick' },
+    el('label', {}, el('input', { type: 'checkbox', checked: all, indeterminate: !!shown && !all, onchange: () => pickAll(!all) }), el('span', {}, 'Select all')),
+    shown ? [el('small', {}, String(shown)), el('span', { class: 'grow' }),
+      MailUI.folder !== 'archive' ? btn('Archive', to('archive', 'Archived')) : null,
+      MailUI.folder !== 'trash' ? btn('Delete', to('trash', 'Moved to trash')) : null,
+      MailUI.folder === 'trash' || MailUI.folder === 'archive' || MailUI.folder === 'filed' ? btn('Inbox', to('inbox', 'Moved to folder')) : null,
+      btn('Read', () => bulkDo(x => { x.read = true; })), btn('Unread', () => bulkDo(x => { x.read = false; })),
+      dirTree().length ? menu('📁 Move', dirTree().map(([d, n]) => ['— '.repeat(n) + d.name, () => bulkDo(x => { x.folder = 'filed'; x.dir = d.id; }, 'Moved to folder')])) : null] : null);
+}
 function menu(label, items) {
   const d = el('details', { class: 'menu' }, el('summary', {}, label),
     el('div', { class: 'menu-list' }, items.map(([t, fn]) => el('button', { onclick: () => { d.open = false; fn(); } }, t))));
@@ -257,11 +280,13 @@ function drawMail() {
   fill($('#mlist'),
     dir ? el('div', { class: 'mdir-title' }, folderIcon(dir), el('b', { class: 'grow', 'data-user': '1' }, dir.name), el('button', { class: 'ghost', onclick: () => folderDialog(dir) }, 'Edit')) : null,
     gmailBar(),
+    pickBar(list),
     S.mail.some(x => x.sample) && !Gmail.linked() ? el('div', { class: 'sample' }, el('span', { class: 'grow' }, 'Sample mail. No account connected.'),
       el('button', { class: 'ghost', onclick: () => { S.mail = S.mail.filter(x => !x.sample); MailUI.sel = null; save(); drawMail(); } }, 'Clear samples')) : null,
     ...list.flatMap(x => {
       const label = dayLabel(x.date), head = label !== group ? el('div', { class: 'mday' }, group = label) : null;
       return [head, el('div', { class: 'mrow2' + (x.read ? '' : ' unread') + (x.id === MailUI.sel ? ' on' : ''), draggable: true, ondragstart: e => e.dataTransfer.setData('text/plain', x.id), onclick: () => { MailUI.sel = x.id; x.read = true; save(); drawMail(); Gmail.load(x); } },
+        el('input', { type: 'checkbox', class: 'mcheck', 'aria-label': 'Select', checked: MailUI.picked.has(x.id), onclick: e => e.stopPropagation(), onchange: e => { if (e.target.checked) MailUI.picked.add(x.id); else MailUI.picked.delete(x.id); drawMail(); } }),
         el('div', { class: 'mbody' }, el('div', { class: 'mtop' }, el('span', { class: 'from', 'data-user': '1' }, x.folder === 'sent' ? x.to : x.from), el('small', {}, x.rec ? '🔒 ' : '', mailTime(x.date))),
           el('div', { class: 'msub', 'data-user': '1' }, x.subject), X('mail', 'snippets', true) ? el('div', { class: 'msnip', 'data-user': '1' }, x.body.replace(/\s+/g, ' ').slice(0, 90)) : null),
         el('button', { class: 'star' + (x.starred ? ' on' : ''), title: 'Star', onclick: e => { e.stopPropagation(); x.starred = !x.starred; save(); drawMail(); } }, x.starred ? '★' : '☆'))];
@@ -291,7 +316,7 @@ function drawMail() {
 Views.mail = {
   render(root) {
     root.replaceChildren(el('div', { class: 'mail' }, el('aside', { class: 'side', id: 'msides' }),
-      el('div', { class: 'mlist-col' }, el('input', { class: 'search', id: 'msearch', placeholder: 'Search mail (try is:unread, from:anna)', value: MailUI.q, oninput: e => { MailUI.q = e.target.value; drawMail(); } }), el('div', { id: 'mlist' })),
+      el('div', { class: 'mlist-col' }, el('input', { class: 'search', id: 'msearch', placeholder: 'Search', value: MailUI.q, oninput: e => { MailUI.q = e.target.value; MailUI.picked.clear(); drawMail(); } }), el('div', { id: 'mlist' })),
       el('div', { id: 'mpane' })));
     drawMail();
     Gmail.opened();
@@ -299,6 +324,7 @@ Views.mail = {
 };
 
 document.addEventListener('keydown', e => {
+  if (App.view === 'mail' && !dialogOpen() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox')) { e.preventDefault(); return pickAll(true); }
   if (App.view !== 'mail' || dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
   const list = mailList(), i = list.findIndex(x => x.id === MailUI.sel), m = list[i];
