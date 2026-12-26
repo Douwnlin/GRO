@@ -229,8 +229,8 @@ const Talk = (() => {
 
 // ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
 // Orbit sizes follow the solar system: the orbits of Mercury, Earth, Jupiter, Saturn and Uranus, with the belt as far out as the
-// Kuiper belt. Distances are the real ones (in AU) raised to the power 0.4; to true scale the inner orbits would sit inside the sun.
-const RINGS = [0, 150, 219, 422, 538, 713];
+// Kuiper belt. Distances are the real ones (in AU) raised to the power 0.4 and then spread well apart; to true scale the inner orbits would sit inside the sun.
+const RINGS = [0, 300, 438, 844, 1076, 1426];
 // each orbit is its own ellipse (sun off centre): stretch e, direction w, and a slight tilt inc about the line n
 const ORBITS = [null, { e: 0.04, w: 0.6, inc: 0.03, n: 1.2 }, { e: 0.05, w: 2.4, inc: -0.035, n: 0.2 }, { e: 0.05, w: 4.1, inc: 0.04, n: 2.3 }, { e: 0.08, w: 5.3, inc: -0.03, n: 4.0 }, { e: 0.06, w: 1.7, inc: 0.035, n: 5.2 }];
 function ringPoint(i, th) {
@@ -503,7 +503,7 @@ const agentStat = id => ({ tasks: agentCount(id) + ' open tasks', calendar: agen
 function project(x, y, z, W, H) {
   const cy = Math.cos(Galaxy.yaw), sy = Math.sin(Galaxy.yaw), cp = Math.cos(Galaxy.pitch), sp = Math.sin(Galaxy.pitch), cr = Math.cos(Galaxy.roll), sr = Math.sin(Galaxy.roll);
   const x1 = x * cy - z * sy, z1 = x * sy + z * cy, y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
-  const fit = Math.max(0.28, Math.min(1.6, Math.min(W / 1300, H / 740))), D = 3200;   // a long lens: the near side of the belt stays on screen
+  const fit = Math.max(0.28, Math.min(1.6, Math.min(W / 1300, H / 740))), D = 6400;   // a long lens: the near side of the belt stays on screen
   const far = (D / (D - z2)) * Galaxy.zoom, k = far * Math.max(0.55, fit * 1.05), sx = x1 * far * fit, sy2 = -y1 * far * fit;
   return { x: (Galaxy.cx || W / 2) + sx * cr - sy2 * sr, y: H / 2 + sx * sr + sy2 * cr, k, z: z2, v: [x1, y1, z2] };
 }
@@ -703,9 +703,9 @@ function galaxyPointer(cv, onSelect, onSun, onMoved, onBlank) {
         save(); onMoved(d.id); } else onSelect(d.id); }
     else if (!d.moved && d.id === 'sun') onSun(); else if (!d.moved && !d.id) onBlank(); };
   cv.ondblclick = e => { if (!hit(pos(e))) Object.assign(Galaxy, { yaw: 0.6, pitch: 0.55, zoom: 0.47, vel: [0, 0] }); };
-  cv.onwheel = e => { e.preventDefault(); Galaxy.zoom = Math.max(0.45, Math.min(2.6, Galaxy.zoom * Math.exp(-e.deltaY * 0.0012))); };
+  cv.onwheel = e => { e.preventDefault(); Galaxy.zoom = Math.max(0.22, Math.min(2.6, Galaxy.zoom * Math.exp(-e.deltaY * 0.0012))); };
   cv.onkeydown = e => { const k = { ArrowLeft: () => Galaxy.yaw -= 0.1, ArrowRight: () => Galaxy.yaw += 0.1, ArrowUp: () => Galaxy.pitch = Galaxy.pitch - 0.1, ArrowDown: () => Galaxy.pitch = Galaxy.pitch + 0.1,
-    '+': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '=': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '-': () => Galaxy.zoom = Math.max(0.45, Galaxy.zoom / 1.1) }[e.key]; if (k) { e.preventDefault(); k(); } };
+    '+': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '=': () => Galaxy.zoom = Math.min(2.6, Galaxy.zoom * 1.1), '-': () => Galaxy.zoom = Math.max(0.22, Galaxy.zoom / 1.1) }[e.key]; if (k) { e.preventDefault(); k(); } };
 }
 Views.anna = {
   render(root) {
