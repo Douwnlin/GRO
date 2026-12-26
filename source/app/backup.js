@@ -11,11 +11,11 @@
   const due = () => { const d = new Date(); if (d.getHours() < HOUR) d.setDate(d.getDate() - 1); return Parse.ymd(d); };
   const len = k => (S[k] || []).length;
   const track = () => S.track || {};
-  const hasData = () => ['tasks', 'notes', 'projects', 'labels', 'mailDirs', 'connectors'].some(len) || !!((S.money || {}).items || []).length ||
+  const hasData = () => ['tasks', 'notes', 'projects', 'labels', 'mailDirs', 'connectors'].some(len) || ['items', 'accounts', 'assets', 'goals'].some(k => ((S.money || {})[k] || []).length) ||
     ['timers', 'routines', 'metrics', 'dishes'].some(k => (track()[k] || []).length) || !!Object.keys(track().diary || {}).length;
   // Everything except this device's sync setup, window layout and API keys.
   function snapshot() {
-    const c = JSON.parse(JSON.stringify(S)); delete c.sync; delete c.wins; delete c.calMode;
+    const c = JSON.parse(JSON.stringify(S)); delete c.sync; delete c.wins; delete c.calMode; if (c.money) delete c.money.bank;
     (c.connectors || []).forEach(x => { x.key = ''; });
     if (c.anna && c.anna.llm) { delete c.anna.llm.key; delete c.anna.llm.saved; }
     if (c.photoAI) delete c.photoAI.key;
@@ -54,7 +54,7 @@
     S.mailDirs = add(S.mailDirs || [], old.mailDirs, 'id');
     for (const who in old.mailPlaces || {}) S.mailPlaces = Object.assign(S.mailPlaces || {}, { [who]: Object.assign({}, old.mailPlaces[who], (S.mailPlaces || {})[who]) });
     S.connectors = add(S.connectors || [], old.connectors, 'id');
-    S.money.items = add(S.money.items || [], (old.money || {}).items, 'id');
+    ['items', 'accounts', 'tx', 'assets', 'goals'].forEach(k => { S.money[k] = add(S.money[k] || [], (old.money || {})[k], 'id'); });
     const t = old.track || {};
     ['timers', 'routines', 'metrics', 'dishes'].forEach(k => { if (t[k]) S.track[k] = add(S.track[k] || [], t[k], 'id'); });
     if (t.diary) S.track.diary = Object.assign({}, t.diary, S.track.diary);
@@ -62,11 +62,12 @@
   // Make everything exactly as it was in the copy. API keys and the sync setup stay as they are here.
   function replace(old) {
     const keys = {}; (S.connectors || []).forEach(x => { keys[x.id] = x.key || ''; });
-    const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key;
+    const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key, bank = S.money && S.money.bank;
     S = Object.assign(DEFAULTS(), old, { sync: S.sync, wins: S.wins, calMode: S.calMode });
     (S.connectors || []).forEach(x => { x.key = keys[x.id] || ''; });
     if (annaKey) { S.anna = S.anna || {}; S.anna.llm = Object.assign({}, S.anna.llm, { key: annaKey }); }
     if (photoKey) S.photoAI = Object.assign({}, S.photoAI, { key: photoKey });
+    if (bank) S.money = Object.assign({}, S.money, { bank });
   }
   async function restore(rec, how) {
     let old; try { old = await load(rec); } catch (e) { toast('This backup cannot be opened.'); return; }

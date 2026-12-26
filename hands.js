@@ -58,7 +58,7 @@ const Hands = (() => {
     'money.add': ['Add money item', 'money', a => { const f = moneyFields(a); need(f.name, 'name'); need(f.amount, 'amount'); return added(money, { id: uid(), kind: oneOf(a.kind, ['in', 'out'], 'kind'), day: 1, every: 'month', month: new Date().getMonth() + 1, cat: '', ...f }); }],
     'money.update': ['Change money item', 'money', a => edit(by(money(), a.id), moneyFields(a)), true],
     'money.delete': ['Delete money item', 'money', a => removed(money, a.id), true],
-    'money.balance': ['Set balance', 'money', a => edit(S.money, { balance: num(a.amount, 'amount') }), true],
+    'money.balance': ['Set balance', 'money', a => { if ((S.money.accounts || []).length) throw new Error('The balance comes from the accounts. Change it under Money, Accounts.'); return edit(S.money, { balance: num(a.amount, 'amount') }); }, true],
     'routine.add': ['Add routine', 'track', a => added(() => TK().routines, { id: uid(), name: need(cut(a.name, 80), 'name'), target: Math.max(1, num(a.target || 1, 'target')), period: oneOf(a.period || 'week', ['day', 'week', 'month'], 'period'), logs: [] })],
     'routine.log': ['Count routine', 'track', a => { const r = by(TK().routines, a.id), at = Date.now(); r.logs.push(at); return () => { const i = r.logs.indexOf(at); if (i >= 0) r.logs.splice(i, 1); }; }],
     'routine.delete': ['Delete routine', 'track', a => removed(() => TK().routines, a.id), true],

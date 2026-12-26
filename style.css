@@ -758,3 +758,35 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .fd-drinks { display:flex; flex-direction:column; gap:12px; } .fd-drinks .search { width:100%; max-width:none; box-sizing:border-box; }
 .fd-cats { display:flex; flex-wrap:wrap; gap:6px; } .fd-cats button { border-radius:999px; padding:5px 12px; font-size:13px; } .fd-cats button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
 .fd-sizes { display:flex; flex-wrap:wrap; }
+
+/* money subpages */
+.mny { max-width:1020px; margin:0 auto; padding:22px; } .mny .tk-top { flex-wrap:wrap; margin-bottom:16px; }
+.mny .page.money { padding:0; max-width:none; margin:0; }
+.mny .col { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.mny .tk-tabs button { white-space:nowrap; }
+.mny .full { grid-column:1/-1; }
+.mbig { font-size:28px; font-weight:650; margin-bottom:10px; font-variant-numeric:tabular-nums; }
+.mny-empty { text-align:center; color:var(--muted); padding:14px 8px; }
+.mpie { display:flex; gap:28px; align-items:center; flex-wrap:wrap; justify-content:center; }
+.donut { width:210px; height:210px; flex:none; overflow:visible; } .donut circle { cursor:pointer; transition:stroke-width .15s; }
+.donut-sum { font-size:17px; font-weight:650; fill:var(--ink); }
+.mlegend { flex:1; min-width:250px; display:flex; flex-direction:column; }
+.mlegend button { display:grid; grid-template-columns:12px 1fr auto 42px; gap:10px; align-items:center; border:0; background:transparent; text-align:left; padding:6px 8px; }
+.mlegend button:hover, .mlegend button.on { background:var(--soft); } .mlegend i, .mdot { width:10px; height:10px; border-radius:50%; flex:none; } .mlegend small { color:var(--muted); text-align:right; }
+.mfoot { display:flex; flex-wrap:wrap; gap:16px 32px; border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+.money .mrow .grow { flex:1; }
+.macc { border-top:1px solid var(--line); padding:12px 0; }
+.macc-top { display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; border:0; background:transparent; text-align:left; padding:2px 4px; }
+.macc-bal { display:flex; flex-direction:column; align-items:flex-end; } .macc-bal b { font-size:20px; font-variant-numeric:tabular-nums; } .macc-bal small { color:var(--muted); }
+.macc-act { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; justify-content:flex-start; } .mny-empty .macc-act { justify-content:center; }
+.macc-log { margin-top:8px; }
+.mbanks { display:flex; flex-direction:column; gap:6px; max-height:220px; overflow:auto; }
+.mcheck { display:flex; align-items:center; gap:8px; }
+.mchart { width:100%; height:200px; display:block; } .mchart .axis { stroke:var(--line); vector-effect:non-scaling-stroke; }
+.mscale { display:flex; justify-content:space-between; color:var(--muted); gap:10px; flex-wrap:wrap; }
+.mkey { display:flex; gap:14px; } .mkey span { display:flex; align-items:center; gap:5px; } .mkey i { width:14px; height:3px; border-radius:2px; }
+.mplan { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; } .mplan label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); } .mplan input { width:100%; box-sizing:border-box; }
+.mgoal .bar { margin:6px 0 4px; }
+@media (max-width:820px) { .mny { padding:14px 12px; } .mny .tk-tabs { width:100%; overflow-x:auto; } .mny .tk-tabs button { flex:1; padding:7px 8px; } .donut { width:180px; height:180px; } }
+.mny .seg button { white-space:nowrap; }
+.mny .mlab { display:flex; flex-direction:column; min-width:0; } .mny .mlab small { color:var(--muted); }

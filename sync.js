@@ -83,6 +83,7 @@
     if (c.anna && c.anna.llm) { const llm = Object.assign({}, c.anna.llm); delete llm.key; delete llm.saved; c.anna = Object.assign({}, c.anna, { llm }); }
     if (c.anna) { c.anna = Object.assign({}, c.anna); delete c.anna.memory; delete c.anna.chat; }   // Anna's memory and chat stay on this device
     if (c.photoAI) { c.photoAI = Object.assign({}, c.photoAI); delete c.photoAI.key; }
+    if (c.money) { c.money = Object.assign({}, c.money); delete c.money.bank; }   // the bank connector password stays on this device
     return c;
   };
   const payload = () => stable(shared());
@@ -101,7 +102,7 @@
     } finally { clearTimeout(to); }
   }
   const fail = e => { st.err = e && e.name === 'AbortError' ? 'The server did not answer.' : (e && e.message === 'Failed to fetch' ? 'Cannot reach the server. Are you online?' : (e && e.message) || 'Sync failed.'); };
-  const isEmpty = () => !['tasks', 'notes', 'projects', 'blocks', 'labels', 'connectors', 'mailDirs'].some(k => (S[k] || []).length) && !((S.money || {}).items || []).length && !['timers', 'routines', 'metrics', 'dishes'].some(k => ((S.track || {})[k] || []).length) && !Object.keys((S.track || {}).diary || {}).length && !(S.track || {}).goals;
+  const isEmpty = () => !['tasks', 'notes', 'projects', 'blocks', 'labels', 'connectors', 'mailDirs'].some(k => (S[k] || []).length) && !['items', 'accounts', 'assets', 'goals'].some(k => ((S.money || {})[k] || []).length) && !['timers', 'routines', 'metrics', 'dishes'].some(k => ((S.track || {})[k] || []).length) && !Object.keys((S.track || {}).diary || {}).length && !(S.track || {}).goals;
   // Do not redraw under the person's hands: wait while a dialog is open, a text is being typed or something is dragged.
   const busyHands = () => {
     const a = document.activeElement;
@@ -121,13 +122,13 @@
     const keys = {}; (S.connectors || []).forEach(x => { keys[x.id] = x.key || ''; });
     const own = { memory: S.anna && S.anna.memory, chat: S.anna && S.anna.chat, actlog: S.anna && S.anna.actlog };
     const keptKeys = S.anna && S.anna.llm && S.anna.llm.saved;
-    const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key;
+    const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key, bank = S.money && S.money.bank;
     applying = true;
     try {
       S = Object.assign(DEFAULTS(), n, { sync: S.sync, wins: S.wins, calMode: S.calMode });
       S.track = Object.assign({ timers: [], routines: [], metrics: [] }, S.track);
       S.look = Object.assign({ global: {}, pages: {}, extras: {} }, S.look);
-      S.money = Object.assign({ balance: 0, currency: 'EUR', items: [] }, S.money);
+      S.money = Object.assign({ balance: 0, currency: 'EUR', items: [] }, S.money); if (bank) S.money.bank = bank;
       S.connectors = (S.connectors || []).map(x => Object.assign({}, x, { key: keys[x.id] || '' }));
       if (keptKeys) { S.anna = S.anna || {}; S.anna.llm = Object.assign({}, S.anna.llm, { saved: keptKeys }); }
       if (annaKey) { S.anna = S.anna || {}; S.anna.llm = Object.assign({}, S.anna.llm, { key: annaKey }); }
