@@ -195,15 +195,19 @@ const Talk = (() => {
   function browserHear() {
     return new Promise(done => {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = new SR(), box = () => document.querySelector('.annain');
-      let said = '', failed = false;
-      AnnaUI.rec = rec; rec.lang = anna().voice.lang || 'en-US'; rec.interimResults = true; rec.continuous = false;
-      rec.onresult = e => { said = [...e.results].map(r => r[0].transcript).join(' '); if (box()) box().value = said; };
+      let said = '', kept = '', failed = false, over = false, pause = 0;
+      AnnaUI.rec = rec; rec.lang = anna().voice.lang || 'en-US'; rec.interimResults = true; rec.continuous = true;
+      // it ends by a pause of yours, never by the browser's own time limit: then it is started again and goes on
+      const wait = () => { clearTimeout(pause); pause = setTimeout(() => { over = true; rec.stop(); }, Math.min(3000, 1800 + said.length * 8)); };
+      rec.onresult = e => { said = (kept + ' ' + [...e.results].map(r => r[0].transcript).join(' ')).replace(/\s+/g, ' ').trim(); wait(); if (box()) box().value = said; };
       rec.onerror = e => {
-        if (e.error === 'aborted' || e.error === 'no-speech') return;
-        failed = true;
+        if (e.error === 'aborted' || e.error === 'no-speech') { over = true; return; }
+        failed = over = true;
         toast(e.error === 'not-allowed' ? 'Microphone permission was refused.' : e.error === 'network' || e.error === 'service-not-allowed' ? 'This browser has no speech service. Use Chrome or Edge, or run Speaches.' : 'Voice input stopped: ' + e.error);
       };
-      rec.onend = () => { if (AnnaUI.rec === rec) AnnaUI.rec = null; if (box()) box().value = ''; done(failed ? null : said.trim()); };
+      rec.onend = () => {
+        if (!over && said && said !== kept && AnnaUI.rec === rec) { kept = said; try { rec.start(); wait(); return; } catch (e) { /* it ends here then */ } }
+        clearTimeout(pause); if (AnnaUI.rec === rec) AnnaUI.rec = null; if (box()) box().value = ''; done(failed ? null : said.trim()); };
       try { rec.start(); toast('Listening…'); } catch (e) { done(null); }
     });
   }

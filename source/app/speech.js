@@ -42,16 +42,13 @@ const Speech = (() => {
   }
   // the words that were heard: '' when nothing was said, null when something went wrong (already reported)
   async function transcribe(clip) {
-    waiting = true; toast('Turning speech into text…');
-    let said = null;
-    try {
+    for (let tries = 0; ; tries++) try {
       const r = await ask('/v1/audio/transcriptions', STT, () => {
         const form = new FormData(); form.append('file', clip, 'speech.wav'); form.append('model', STT); form.append('language', (anna().voice.lang || 'en').slice(0, 2));
         return { method: 'POST', body: form };
       });
-      said = String((await r.json()).text || '').replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim();
-    } catch (e) { checked = 0; toast('Speaches could not turn that into text: ' + e.message); }
-    waiting = false; return said;
+      return String((await r.json()).text || '').replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim();
+    } catch (e) { if (tries) { checked = 0; toast('Speaches could not turn that into text: ' + e.message); return null; } }
   }
   // how loud Anna's own sound is as it is played, for telling your voice from her echo
   function outLevel() {
@@ -59,6 +56,7 @@ const Speech = (() => {
     meter.getFloatTimeDomainData(wave); let sum = 0; for (const v of wave) sum += v * v;
     return Math.sqrt(sum / wave.length);
   }
+  // There is no time limit: while you talk, finished stretches are cut off at a pause and turned into text one after the other.
   // records until a pause, then gives the words back. With `guard` it first listens while Anna talks: nothing is kept or timed
   // until you speak over her, which stops her (guard.onCut), or until guard.over is cleared because she has finished.
   async function record(guard) {
@@ -71,24 +69,32 @@ const Speech = (() => {
     if (dropped) { stream.getTracks().forEach(t => t.stop()); live = null; return null; }
     return new Promise(give => {
       const ctx = new AudioContext({ sampleRate: 16000 }), source = ctx.createMediaStreamSource(stream), tap = ctx.createScriptProcessor(2048, 1, 1);
-      const parts = []; let count = 0, spoke = false, quiet = 0, floor = 1, done = false;
+      const parts = [], levels = []; let texts = Promise.resolve([]), fresh = false, talked = 0;
+      // hands over the first `n` blocks (all of them without n) as one stretch; silence alone is not sent
+      const handOver = n => {
+        const take = parts.splice(0, n === undefined ? parts.length : n), all = new Float32Array(take.reduce((t, p) => t + p.length, 0)); let at = 0;
+        for (const p of take) { all.set(p, at); at += p.length; }
+        count -= all.length; if (!fresh || !all.length) return; fresh = parts.length > 0;
+        const clip = wav(all, ctx.sampleRate); texts = texts.then(async list => list.concat([await transcribe(clip)]));
+      };
+      let count = 0, spoke = false, quiet = 0, floor = 1, done = false;
       let watching = !!guard, hits = 0, learned = 0, echo = 0; const recent = [];
       const stop = keep => {
         if (done) return; done = true; live = null;
         tap.onaudioprocess = null; source.disconnect(); tap.disconnect(); stream.getTracks().forEach(t => t.stop());
-        const rate = ctx.sampleRate; ctx.close();
+        if (keep && spoke) handOver();
+        ctx.close();
         if (!keep) return give(null);
         if (!spoke) return give('');
-        const all = new Float32Array(count); let at = 0;
-        for (const p of parts) { all.set(p, at); at += p.length; }
-        transcribe(wav(all, rate)).then(give);
+        waiting = true; toast('Turning speech into text…');
+        texts.then(list => { waiting = false; const heard = list.filter(t => t !== null); give(heard.length ? heard.join(' ').replace(/\s+/g, ' ').trim() : null); });
       };
       tap.onaudioprocess = e => {
         const d = e.inputBuffer.getChannelData(0); parts.push(new Float32Array(d)); count += d.length;
         let sum = 0; for (const v of d) sum += v * v;
         const level = Math.sqrt(sum / d.length), seconds = d.length / ctx.sampleRate;
-        floor = Math.min(floor, Math.max(level, 0.002));   // the room's own noise
         if (watching) {
+          floor = Math.min(floor, Math.max(level, 0.002));   // the room's own noise
           if (!guard.over) { watching = false; if (!hits) { parts.length = 0; count = 0; } quiet = 0; toast('Listening…'); return; }
           recent.push(outLevel()); if (recent.length > 4) recent.shift();
           const out = Math.max(...recent), loud = level > Math.max(0.025, floor * 4, echo * out * 1.8);
@@ -97,12 +103,20 @@ const Speech = (() => {
           else if (loud) hits++;
           else { hits = 0; if (out > 0.02) echo = Math.max(echo * 0.99, level / out); }
           while (parts.length > 8) count -= parts.shift().length;   // about a second, so your first word is not lost
-          if (hits >= 3) { watching = false; guard.over = false; spoke = true; quiet = 0; hush(); toast('Listening…'); guard.onCut(); }
+          if (hits >= 3) { watching = false; guard.over = false; spoke = fresh = true; quiet = 0; hush(); toast('Listening…'); guard.onCut(); }
           return;
         }
-        if (level > Math.max(0.012, floor * 3)) { spoke = true; quiet = 0; } else quiet += seconds;
-        // stops by itself after a pause, when nothing is said, or after half a minute
-        if ((spoke && quiet > 1.6) || (!spoke && quiet > 8) || count / ctx.sampleRate > 30) stop(true);
+        // the room's own noise is the quietest moment of the last 12 seconds, so a fan that starts later is not taken for talking
+        levels.push(level); if (levels.length * seconds > 12) levels.shift();
+        floor = Math.max(0.002, Math.min(...levels)); const top = Math.max(...levels), steady = levels.length * seconds > 6 && top < floor * 2;   // talking always goes up and down
+        if (!steady && level > Math.max(0.012, Math.min(floor * 3, floor + (top - floor) * 0.2))) { spoke = fresh = true; quiet = 0; talked += seconds; } else quiet += seconds;
+        // stops by itself only after a pause: a short one after a short sentence, a longer one to think when you have a lot to say
+        if ((spoke && quiet > Math.min(3, 1.6 + talked * 0.1)) || (!spoke && quiet > 8)) return stop(true);
+        const length = count / ctx.sampleRate;
+        if (length > 12 && quiet > 0.35) handOver();
+        else if (length > 26) {   // no pause at all: cut at the quietest block of the last four seconds
+          const last = Math.floor(4 / seconds), near = levels.slice(-last); handOver(parts.length - last + near.indexOf(Math.min(...near)) + 1);
+        }
       };
       source.connect(tap); tap.connect(ctx.destination);
       live = { drop: () => stop(false) }; if (!guard) toast('Listening…');

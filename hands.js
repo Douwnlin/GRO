@@ -256,6 +256,8 @@ const Hands = (() => {
   }
   function undo(act) { const f = undos.get(act.id); if (!f) return; f(); undos.delete(act.id); act.state = 'undone'; mark(act); save(); }
   // Turns what the model asked for into changes; some run at once, the rest wait for the person.
+  // changes that always wait for the button itself, such as deleting
+  const careful = op => !OPS[op] || !!OPS[op][3];
   function propose(changes, outside) {
     const acts = [], results = [], mode = anna().autonomy;
     if (typeof changes === 'string') { try { changes = JSON.parse(changes); } catch (e) { changes = []; } }
@@ -310,5 +312,5 @@ const Hands = (() => {
   TOOLS.push({ type: 'function', function: { name: 'read_email', description: 'The whole text of one email. Get the id from read_app mail.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } } });
   // no arguments on purpose: the model decides whether to search, never what is sent
   const WEB = { type: 'function', function: { name: 'web_search', description: 'Search the internet for what the person asked, using their own words.', parameters: { type: 'object', properties: {} } } };
-  return { TOOLS, WEB, readMail, read, propose, run, undo, skip, note, log, canUndo: act => undos.has(act.id) };
+  return { careful, TOOLS, WEB, readMail, read, propose, run, undo, skip, note, log, canUndo: act => undos.has(act.id) };
 })();
