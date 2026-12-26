@@ -258,12 +258,12 @@ const Job = (() => {
     if (m) { const n = m[1] === 'quarter' ? 15 : m[1] === 'half' ? 30 : number(m[1]); h = number(m[3]); if (/past|after/.test(m[2])) min = n; else { h -= 1; min = 60 - n; } }
     else if ((m = new RegExp('\\bhalf (' + HOURW + ')\\b').exec(t)) && !/half (?:an?|the)/.test(m[0])) { h = number(m[1]); min = 30; }
     else if ((m = new RegExp("\\b(?:at|around|from|by) (" + HOURW + ")\\b(?! (?:o'?clock )?(?:hours?|minutes?|days?|people|m2|sqm))").exec(t))) h = number(m[1]); else return '';
-    const late = /\b(?:in the evening|at night|tonight|pm|afternoon)\b/.test(t), early = /\b(?:in the morning|this morning|am)\b/.test(t); if (!early && h < 12 && (late || h < 7)) h += 12;
+    const late = /\b(?:evening|night|tonight|pm|afternoon)\b/.test(t), early = /\b(?:in the morning|this morning|am)\b/.test(t); if (!early && h < 12 && (late || h < 7)) h += 12;
     return h >= 0 && h < 24 && min >= 0 && min < 60 ? String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0') : '';
   }
   // "from twelve to one", "9 to 10:30": when it starts and how long it is
   function rangeIn(s) {
-    const C = '(\\d{1,2}(?::[0-5]\\d)?|' + HOURW + ')\\s*(am|pm)?', m = new RegExp('\\b(?:from |between )' + C + '\\s*(?:to|until|till|and|-|–)\\s*' + C + '\\b(?!\\s*(?:m2|sqm|square|hours?|days?|people))', 'i').exec(String(s)); if (!m) return null;
+    const C = '(\\d{1,2}(?::[0-5]\\d)?|' + HOURW + ')\\s*(am|pm)?', m = new RegExp('(?:\\b(?:from |between )|(?:day|tomorrow|today|tonight),? )' + C + '\\s*(?:to|until|till|and|-|–)\\s*' + C + '\\b(?!\\s*(?:m2|sqm|square|hours?|days?|people))', 'i').exec(String(s)); if (!m) return null;
     const at = (v, half) => { const [h, x] = /\d/.test(v) ? v.split(':') : [number(v), 0]; let n = +h; if (/pm/i.test(half || '') && n < 12) n += 12; return n * 60 + (+x || 0); };
     let a = at(m[1], m[2] || (m[4] && +number(m[1]) < +number(m[3]) ? m[4] : '')), b = at(m[3], m[4]); if (!m[2] && !m[4] && a < 420) { a += 720; b += 720; } while (b <= a) b += 720;
     return a < 1440 && b - a <= 720 ? { time: String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0'), mins: b - a } : null;

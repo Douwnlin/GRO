@@ -75,6 +75,8 @@ const Sense = (() => {
       const x = itemOf(c);
       // while she waits for a time or length, only the thing being prepared and what they name now
       if (o.pending && x && !Facts.score(Facts.terms(text), nameOf(x))) continue;
+      // "read the newest mail" means tell me, not tick it as read
+      if (c.op === 'mail.read' && !/\b(?:mark|set|flag|as read|all read)\b/i.test(text)) continue;
       // "dentist check on friday" is something new, although there is a "Dentist"
       if (x && c.op === 'task.update' && (c.due || c.time) && !Object.keys(c).some(k => !/^(?:op|id|title|due|time|hours|mins)$/.test(k)) && !CHANGE.test(text) && !(o.recent || []).includes(c.id) && !o.pending) {
         const extra = Facts.terms(text).filter(w => !Facts.score([w], nameOf(x)) && !/^\d/.test(w)); if (extra.length) { wrong.push(JSON.stringify(c) + ' is not right: they speak of something new, not of the existing "' + nameOf(x).slice(0, 60) + '". Use task.add with the name they say.'); continue; }
@@ -85,6 +87,8 @@ const Sense = (() => {
       if (/^note\.(?:append|item|update)$/.test(c.op) && x && /\bnote to (?:self|me|myself)\b|\b(?:make|write|take) (?:me )?a note\b/i.test(text) && !Facts.score(Facts.terms(text), x.title || '')) { out.push({ op: 'note.add', text: String(text).replace(/^\W*(?:(?:hey|anna|please|can you)[\s,]+)*(?:note to (?:self|me|myself)|(?:make|write|take) (?:me )?a note(?: (?:that|for me))?)[\s,:-]*/i, '').trim() }); continue; }
       // groceries belong on the shopping list they keep
       if (c.op === 'task.add' && !o.pending && !c.due && !c.time && /\bfrom the (?:shop|store|supermarket|grocer\w*)\b|\bgrocer(?:y|ies)\b|\bshopping list\b/i.test(text)) { const n = S.notes.find(y => !y.trashed && y.items && /shop|grocer/i.test(y.title)); if (n) { out.push({ op: 'note.append', id: n.id, text: String(c.title).replace(/^\s*(?:buy|get|pick up)\s+/i, '').split(/\s*(?:,|\band\b|&)\s*/i).filter(Boolean).join('\n') }); continue; } }
+      if (c.op === 'task.add' && !o.pending && /\b\d+(?:[.,]\d+)?\s*(?:€|euros?|eur|pounds?|£)?\s*(?:a|per|every|each) (?:year|month)\b/i.test(text)) {
+        const m = /\b(\d+(?:[.,]\d+)?)\s*(?:€|euros?|eur|pounds?|£)?\s*(?:a|per|every|each) (year|month)\b/i.exec(text), d = c.due || (o.days || [])[0] || ''; out.push(Object.assign({ op: 'money.add', kind: /\b(?:earn|salary|wage|get paid|income|i get)\b/i.test(text) ? 'in' : 'out', name: String(c.title).replace(/^\s*(?:pay|renew)\s+/i, ''), amount: +m[1].replace(',', '.'), every: m[2].toLowerCase() }, d ? { day: +d.slice(8) } : {}, d && /year/i.test(m[2]) ? { month: +d.slice(5, 7) } : {})); continue; }
       if (c.op === 'task.add' && !o.pending && /\b(?:\w+) times (?:a|per|every) (?:day|week|month)\b/i.test(text)) { wrong.push(JSON.stringify(c) + ' is not right: something done a number of times a day, week or month is a routine. Use routine.add{name,target,period}.'); continue; }
       if (c.op === 'task.add' && !o.pending && /\b(?:quit|gave up|stopped)\b.*\b(?:count|track|since|timer|streak)\b|\b(?:count|track)\b.*\b(?:since|days)\b/i.test(text)) { wrong.push(JSON.stringify(c) + ' is not right: this counts the time since something. Use timer.add{name,date}.'); continue; }
       // "the invoice to Weber has a deadline": that one is already there

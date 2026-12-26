@@ -38,6 +38,8 @@ const Facts = (() => {
     if ((m = /\b(20\d\d)\b/.exec(s))) return out(m[1] + '-01-01', m[1] + '-12-31', m[1]);
     if ((m = /\b(?:since|on|last) (sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(s))) { const back = (n.getDay() - WEEKDAYS.indexOf(m[1]) + 7) % 7 || 7, d = shiftDay(now, -back); return /since/.test(m[0]) ? out(d, now, 'since ' + m[1]) : out(d, d, 'last ' + m[1]); }
     if (/\b(?:today|tonight)\b/.test(s)) return out(now, now, 'today');
+    // one certain day: "the 6th of january", "on wednesday", "tomorrow"
+    const d = Job.dateIn(String(text), '', true); if (d) return Object.assign(out(d, d, d === shiftDay(now, 1) ? 'tomorrow' : 'on ' + nice(d)), { exact: true });
     return null;
   }
 
@@ -45,7 +47,7 @@ const Facts = (() => {
   const PLAIN = new Set(('the and for are was were has have had with that this what when where which who how much many long often does did you your mine can could would should will about from into onto over under than then them they there here just like please tell show give find get got let make made know see look want need any all some more most last next past week month year today yesterday tomorrow day days weeks months monday tuesday wednesday thursday friday saturday sunday '
     + 'spend spent spending money cost costs paid pay payment payments total average task tasks note notes email emails mail mails calendar list lists open read write wrote say says said time times thing things still left done ago since between each every per much been being our out not now too also really actually maybe hey anna okay').split(' '));
   const terms = text => [...new Set((String(text).toLowerCase().match(/[\p{L}\d][\p{L}\d&.-]*/gu) || []).map(w => w.replace(/[.-]+$/, '')).filter(w => w.length > 2 && !PLAIN.has(w) && !MONTHS.includes(w)))];
-  const stem = w => w.length > 4 ? w.replace(/(?:ies|es|s)$/, '') : w;
+  const stem = w => (w.length > 6 ? w.replace(/(?:ing|ed|ies|es|s)$/, '') : w.length > 4 ? w.replace(/(?:ies|es|s)$/, '') : w);
   // one letter wrong, missing, extra or swapped in a longer word: "shoping" is "shopping"
   function near(a, b) {
     if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;
@@ -89,6 +91,7 @@ const Facts = (() => {
       if (/\b(?:month(?:ly)?|average|compare|trend|year|history|usually|normally)\b/i.test(text)) { const n = at(today()), l = []; for (let i = 11; i >= 0; i--) { const x = month(n.getFullYear(), n.getMonth() - i), s = Object.values(spendIn(x.from, x.to)).reduce((a, c) => a + c.total, 0), e = earnedIn(x.from, x.to); if (s || e) l.push([x.from.slice(0, 7), s, e]); }
         if (l.length) { const full = l.slice(0, -1); out.push('Month by month, spent / came in: ' + l.map(x => x[0] + ' ' + cash(x[1]) + ' / ' + cash(x[2])).join('; ') + '.' + (full.length ? ' Average spent in the ' + full.length + ' finished months: ' + cash(full.reduce((s, x) => s + x[1], 0) / full.length) + '.' : '')); } }
     } else out.push('No payments are recorded yet.');
+    const acc = M.accounts.filter(a => score(words, a.name) || new RegExp('\\b' + a.name.toLowerCase().replace(/[^\p{L}\d ]/gu, '.') + '\\b').test(text.toLowerCase())); acc.forEach(a => out.push('Balance of ' + a.name + ' right now: ' + a.balance + ' ' + a.currency + ' (every change made in this talk is already in it; add nothing).'));
     if (M.accounts.length) out.push('Accounts: ' + M.accounts.map(a => a.name + ' ' + a.balance + ' ' + a.currency).join(', ') + '. Together ' + cash(M.accounts.reduce((s, a) => s + toBase(a.balance, a.currency), 0)) + '.'); else out.push('Available now: ' + cash(M.balance || 0) + '.');
     if (M.items.length) {
       const inc = M.items.filter(i => i.kind === 'in').reduce((s, i) => s + Calc.monthly(i), 0), o = M.items.filter(i => i.kind === 'out').reduce((s, i) => s + Calc.monthly(i), 0);
@@ -139,7 +142,7 @@ const Facts = (() => {
   function plan(text, when) {
     const out = [], open = S.tasks.filter(t => !t.done), done = S.tasks.filter(t => t.done), words = terms(text), now = today();
     out.push('Open tasks: ' + open.length + ', overdue ' + open.filter(t => t.due && t.due < now).length + ', without a date ' + open.filter(t => !t.due).length + '. Done today: ' + done.filter(t => t.doneAt >= at(now).getTime()).length + '.');
-    if (when && (when.from > shiftDay(now, 9) || when.to < now || when.to > shiftDay(now, 9) || /\b(?:done|did|finish\w*|complet\w*|how many|achieve\w*)\b/i.test(text))) {
+    if (when && (when.exact || when.from > shiftDay(now, 9) || when.to < now || when.to > shiftDay(now, 9) || /\b(?:done|did|finish\w*|complet\w*|how many|achieve\w*)\b/i.test(text))) {
       const a = at(when.from).getTime(), b = at(shiftDay(when.to, 1)).getTime(), fin = done.filter(t => t.doneAt >= a && t.doneAt < b);
       if (fin.length || when.from <= now) out.push('Finished ' + when.label + ': ' + fin.length + (fin.length ? ': ' + fin.slice(-30).map(t => '"' + cut(t.title, 70) + '"').join(', ') : '') + '.');
       const l = open.filter(t => t.due && !t.repeat && t.due >= when.from && t.due <= when.to).sort((x, y) => (x.due + (x.time || '99')).localeCompare(y.due + (y.time || '99'))); out.push('Open and planned ' + when.label + ' (' + when.from + ' to ' + when.to + '): ' + l.length + (l.length ? ': ' + l.slice(0, 40).map(lineOf).join('; ') : '') + '.');
@@ -149,7 +152,7 @@ const Facts = (() => {
     if (hits.length) out.push('Tasks that match "' + words.join(' ') + '": ' + hits.slice(0, hits.length > 8 ? 25 : 8).map(hits.length > 8 ? lineOf : more).join('\n  ') + '.');
     if (S.projects.length && /\bprojects?|sections?\b/i.test(text) || words.length && S.projects.some(p => score(words, p.name))) S.projects.filter(p => !words.length || !S.projects.some(q => score(words, q.name)) || score(words, p.name)).slice(0, 25).forEach(p => { const l = S.tasks.filter(t => t.project === p.name), o = l.filter(t => !t.done); out.push('Project ' + p.name + ': ' + o.length + ' open, ' + (l.length - o.length) + ' done, ' + r1(o.reduce((s, t) => s + (t.mins || 0), 0) / 60) + ' hours of open work' + (p.desc ? '; description: ' + cut(p.desc, 800) : '') + (p.sections.length ? '; sections: ' + p.sections.join(', ') : '') + (o.length ? '; open: ' + o.slice(0, 15).map(lineOf).join('; ') : '') + '.'); });
     // free time on a day they ask about
-    if (/\b(?:free|busy|available|gap|room|fit|clash|overlap)\b/i.test(text)) { const ds = Array.from({ length: when ? Math.min(14, Math.max(1, days(when.from < now ? now : when.from, when.to))) : 7 }, (_, i) => shiftDay(when && when.from > now ? when.from : now, i)); out.push('Times already taken: ' + ds.map(d => nice(d) + ': ' + (timedFor(d).filter(x => !x.done).sort((a, b) => a.start - b.start).map(x => hhmm(x.start) + '-' + (x.end >= 1440 ? '24:00' : hhmm(x.end)) + ' ' + cut((S.tasks.find(t => t.id === x.taskId) || {}).title, 40)).join(', ') || 'nothing, the whole day is free')).join('; ') + '.'); }
+    if (/\b(?:free|busy|available|gap|room|space|fit|clash|overlap)\b/i.test(text)) { const ds = Array.from({ length: when ? Math.min(14, Math.max(1, days(when.from < now ? now : when.from, when.to))) : 7 }, (_, i) => shiftDay(when && when.from > now ? when.from : now, i)); out.push('Times already taken: ' + ds.map(d => nice(d) + ': ' + (timedFor(d).filter(x => !x.done).sort((a, b) => a.start - b.start).map(x => hhmm(x.start) + '-' + (x.end >= 1440 ? '24:00' : hhmm(x.end)) + ' ' + cut((S.tasks.find(t => t.id === x.taskId) || {}).title, 40)).join(', ') || 'nothing, the whole day is free')).join('; ') + '.'); }
     return out;
   }
 
@@ -157,6 +160,7 @@ const Facts = (() => {
   const bodyOf = n => (n.items ? n.items.map(i => (i.done ? '[x] ' : '[ ] ') + i.t).join('\n') : n.body || '');
   function notes(text) {
     const all = S.notes.filter(n => !n.trashed), out = ['Notes: ' + all.length + '. Titles: ' + all.slice().sort((a, b) => b.created - a.created).slice(0, 80).map(n => '"' + (cut(n.title, 50) || cut(bodyOf(n), 40)) + '"').join(', ') + '.'], words = terms(text);
+    if (/\bshop\w*|\bstore\b|\bsupermarket\b|\bgrocer\w*/i.test(text)) all.filter(n => n.items && /shop|grocer/i.test(n.title)).forEach(n => out.push('Still to buy on the list "' + n.title + '": ' + (n.items.filter(i => !i.done).map(i => i.t).join(', ') || 'nothing') + '.'));
     const hits = best(all, words, n => n.title + ' ' + bodyOf(n), 6), newest = /\b(?:last|latest|newest|recent)\b/i.test(text) ? all.slice().sort((a, b) => b.created - a.created).slice(0, 2) : [];
     const veil = Brain.veil; let room = 9000; (hits.length ? hits : newest.length ? newest : all.length < 4 ? all : []).forEach(n => { const b = veil(bodyOf(n)).slice(0, Math.min(room, hits.length > 2 ? 3000 : 8000)); room -= b.length; if (b) out.push('Note "' + cut(n.title, 100) + '" from ' + Parse.ymd(new Date(n.created)) + (n.items ? ' (checklist, ' + n.items.filter(i => i.done).length + ' of ' + n.items.length + ' ticked)' : '') + ', whole text:\n' + b); });
     return out;
@@ -198,7 +202,7 @@ const Facts = (() => {
   // everything worked out for one question; the areas are already limited to what she may read
   function about(text, areas, before) {
     const when = span(text) || (before ? span(before) : null), words = terms(text), ask = words.length || !before ? text : before + ' ' + text;
-    return areas.filter(a => MAKERS[a]).map(a => { try { return MAKERS[a](ask, when).join('\n'); } catch (e) { return ''; } }).filter(Boolean).join('\n').slice(0, 20000);
+    return areas.filter(a => MAKERS[a]).map(a => { try { const past = when && when.exact && when.from > today() && (a === 'money' || a === 'track') ? /\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/i.test(ask) ? Object.assign({}, when, { from: shiftDay(when.from, -7), to: shiftDay(when.to, -7) }) : null : when; return MAKERS[a](ask, past).join('\n'); } catch (e) { return ''; } }).filter(Boolean).join('\n').slice(0, 20000);
   }
   return { sums, near, about, where, span, terms, score, best, more, bodyOf, nice, lineOf };
 })();
