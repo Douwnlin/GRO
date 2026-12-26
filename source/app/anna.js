@@ -158,7 +158,7 @@ function submitRequest(text) {
       if (voiced) {
         const r = AnnaUI.reveal, follow = setInterval(() => { if (r) { r.part = Math.max(r.part, Speech.progress()); Brain.reveal(); } }, 80);
         Talk.watch();
-        await Speech.say(m.text);
+        await Speech.say(m.text || trString(m.note || ''));
         clearInterval(follow); if (r) { r.part = 1; if (AnnaUI.reveal === r) { Brain.reveal(); AnnaUI.reveal = null; } }
       }
       return true;

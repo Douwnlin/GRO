@@ -1,5 +1,203 @@
 // Anna's draft plans: a job broken into tasks that the person edits and confirms. Nothing is created until they press Create.
 // Also the optional "Hey Anna" trigger.
+// What the person has told Anna about a job, read out of ordinary conversation. People answer in fragments, several answers
+// at once, out of order, with corrections later. The app keeps the result itself, so a small model does not have to.
+const Job = (() => {
+  const EN = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const DE = ['eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
+  const N = '(\\d{1,3}(?:[.,]\\d+)?|' + EN.concat(DE).join('|') + ')', RANGE = N + '(?:\\s*(?:-|–|to|or|bis|oder)\\s*' + N + ')?';
+  const H = '(?:hours?|hrs?|h|std\\.?|stunden?)';
+  const rx = (s, f = 'i') => new RegExp(s, f);
+  const number = w => { const s = String(w || '').toLowerCase(), i = Math.max(EN.indexOf(s), DE.indexOf(s)); return i >= 0 ? i + 1 : Number(s.replace(',', '.')) || 0; };
+  const dayLength = n => (n >= 1 && n <= 16 ? n : 0);
+
+  // ---- hours in a work day ----
+  const DAY = [rx('\\b' + RANGE + '[\\s-]*' + H + '[\\s-]*(?:(?:clean|full|net|solid|of)[\\s-]+)*(?:(?:work(?:ing)?|arbeits)[\\s-]*)?(?:days?|tage?)\\b'),
+    rx('\\b' + RANGE + '\\s*(?:clean |net |solid )?' + H + '\\s*(?:of work\\s*)?(?:max\\.?\\s*)?(?:a|per|each|every|pro|am|je|/)\\s*(?:work(?:ing)?\\s*)?(?:day|tag)\\b'),
+    rx('\\b(?:day|tag)s?\\b[^.,;\\n\\d]{0,20}\\b(?:is|are|of|ist|hat|sind)\\s+(?:about |around |etwa )?' + RANGE + '\\s*' + H + '\\b')];
+  // "from 8 to 4", "8am - 4pm", "8:00 bis 16:30"
+  const CLOCKS = /\b(?:(from|between|von|work|working|arbeite)\s+)?(\d{1,2})(?::([0-5]\d))?\s*(am|pm|uhr)?\s*(?:-|–|to|until|till|and|bis|und)\s*(\d{1,2})(?::([0-5]\d))?\s*(am|pm|uhr)?\b(?!\s*(?:m2|m²|sqm|qm|square|quadrat|h\b|hours?|hrs?|stunden?|people|days?|tage?|coats?|\d|\.|%))/gi;
+  function clockSpan(s) {
+    let m; CLOCKS.lastIndex = 0;
+    while ((m = CLOCKS.exec(s))) {
+      // "8 to 4" can only be a time of day; "8 to 10" needs a sign that it is one
+      if (!m[1] && !m[3] && !m[4] && !m[6] && !m[7] && !(+m[2] >= 5 && +m[2] <= 11 && +m[5] >= 1 && +m[5] <= 6 && +m[5] < +m[2] - 1)) continue;
+      let a = +m[2] + (+m[3] || 0) / 60, b = +m[5] + (+m[6] || 0) / 60;
+      if (/pm/i.test(m[7]) && b < 12) b += 12; if (/pm/i.test(m[4]) && a < 12) a += 12;
+      if (b <= a) b += 12;
+      if (a < 24 && b <= 24 && b - a >= 2 && b - a <= 16) return Math.round((b - a) * 4) / 4;
+    }
+    return 0;
+  }
+  const findHours = s => { for (const r of DAY) { const m = r.exec(s); if (m && dayLength(number(m[1]))) return number(m[1]); } return clockSpan(s); };
+
+  // ---- weekends ----
+  const W = '(?:weekends?|saturdays?|sundays?|wochenenden?|samstags?|sonntags?)', SAME = '[^.,;!?\\n]';
+  const FINE = '(?:too|also|ok(?:ay)?|fine|included|yes|possible|good|as well|no problem|not a problem|auch|ja|gut|möglich)\\b';
+  const YES1 = rx("\\b(?:don'?t mind|no problem|not a problem|happy to|kein problem)\\b" + SAME + '{0,30}\\b' + W + '\\b|\\b' + W + '\\s+(?:are|is|would be|sind|ist|gehen)\\s+' + FINE + '|\\bweek ?days and weekends\\b|\\b(?:7|seven|sieben) (?:days|tage)\\b');
+  const NO = rx("\\b(?:no|not|without|never|except|exclud\\w+|skip|avoid|don'?t|dont|won'?t|can'?t|kein\\w*|ohne|nicht|nie)\\b" + SAME + '{0,30}\\b' + W + '\\b|\\b' + W + "\\s+(?:(?:are|is|sind|ist)\\s+)?(?:off|free|excluded|out|no|nope|nein|frei|not\\b|nicht\\b)|\\b(?:only|just|nur)\\s+(?:on\\s+)?(?:week ?days|werktags?)\\b|\\bweek ?days only\\b|\\bmon(?:day|tag)?s?\\s*(?:-|–|to|till|until|through|bis)\\s*fr|\\b(?:5|five|fünf) (?:days|tage) (?:a|per|die|pro)\\b");
+  const YES2 = rx('\\b' + W + '\\s+' + FINE + '|\\b(?:with|includ\\w+|also|even|plus|on|do|work(?:ing)?|mit|inklusive|auch|am)\\s+(?:the |on |my |some )?' + W + '\\b');
+  const findWeekends = s => (YES1.test(s) ? true : NO.test(s) ? false : YES2.test(s) ? true : null);
+
+  // ---- people ----
+  const ALONE = /\b(?:just|only) (?:me|myself|i)\b|\bme only\b|\bby myself\b|\bon my own\b|\balone\b|\bsolo\b|\bone[- ]man\b|\bnur ich\b|\ballein(?:e)?\b|\bich selbst\b/i;
+  const MATE = 'colleagues?|friends?|mates?|helpers?|brothers?|partners?|workers?|others?|guys?|kollegen?|kollegin|helfer|freunde?|bruder';
+  function findPeople(s) {
+    let m = rx('\\bme (?:and|plus|\\+|with) (?:' + N + '|an?|my|another)\\b|\\bich und (?:' + N + '|eine?n?|mein\\w*)\\b').exec(s); if (m) return 1 + (number(m[1] || m[2]) || 1);
+    m = rx('\\bwith (?:' + N + '|an?|my|another)\\s+(?:' + MATE + ')\\b').exec(s); if (m) return 1 + (number(m[1]) || 1);
+    m = rx('\\b' + N + '\\s*(helpers?|helfer)\\b').exec(s); if (m) return 1 + Math.round(number(m[1]));
+    if (ALONE.test(s)) return 1;
+    m = rx('\\b' + N + '\\s*(?:people|persons?|workers?|guys|painters?|men|man|of us|leute|personen?|mann|maler)\\b').exec(s) || rx("\\bwe(?:'re| are)\\s+" + N + '\\b|\\bwir sind (?:zu )?' + N + '\\b').exec(s);
+    const n = m ? Math.round(number(m[1] || m[2])) : 0; return n >= 1 && n <= 50 ? n : 0;
+  }
+
+  // ---- how fast the work goes, and sizes ----
+  const AREA = '(?:m2|m²|m\\^2|sqm|qm|sq\\.? ?m(?:et(?:er|re)s?)?|square ?met(?:er|re)s?|quadratmetern?)';
+  const findRate = s => { const m = rx('\\b' + RANGE.replace('|oder', '|oder|and|und') + '\\s*' + AREA + '\\s*(?:/|per|an?|each|every|pro|in der|die)\\s*(?:hour|hr|h\\b|std|stunde)').exec(s); return m ? number(m[1]) + (m[2] ? '–' + number(m[2]) : '') + ' m²/h' : ''; };
+  const findSizes = s => [...new Set([...String(s).matchAll(rx('\\b\\d+(?:[.,]\\d+)?\\s*' + AREA + '(?!\\s*(?:/|per|an?|pro)\\s*h)', 'gi'))].map(m => m[0].replace(/\s+/g, ' ')))].slice(0, 6);
+
+  // ---- dates ----
+  const MONTH = [/^jan/, /^feb/, /^(mar|mär|mrz)/, /^apr/, /^(may|mai)$/, /^jun/, /^jul/, /^aug/, /^sep/, /^(oct|okt)/, /^nov/, /^(dec|dez)/];
+  const month = w => MONTH.findIndex(r => r.test(String(w).toLowerCase()));
+  const WD = [/^(sun|sonn)/, /^(mon)/, /^(tue|dien)/, /^(wed|mitt)/, /^(thu|donn)/, /^(fri|frei)/, /^(sat|sams)/];
+  // the first date in a piece of text, counted from "base"; bare allows a day on its own ("the 15th", "15.")
+  function dateIn(s, base, bare) {
+    const from = new Date((base || today()) + 'T00:00'), hits = [], last = (y, m) => new Date(y, m + 1, 0).getDate();
+    const put = (i, y, m, d) => { let year = y ? (y < 100 ? 2000 + y : y) : from.getFullYear(); if (!y && new Date(year, m, d) < from) year++; const x = new Date(year, m, d); if (x.getMonth() === m && x.getDate() === d) hits.push([i, Parse.ymd(x)]); };
+    const near = (i, n) => hits.push([i, Parse.ymd(Parse.addDays(from, n))]);
+    let m;
+    if ((m = /\b(\d{4})-(\d\d)-(\d\d)\b/.exec(s))) put(m.index, +m[1], m[2] - 1, +m[3]);
+    if ((m = /\b(\d{1,2})\.\s?(\d{1,2})\.(?:\s?(\d{4}|\d\d)\b)?/.exec(s))) put(m.index, +m[3] || 0, m[2] - 1, +m[1]);
+    if ((m = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d\d))?\b/.exec(s))) +m[2] > 12 ? put(m.index, +m[3] || 0, m[1] - 1, +m[2]) : put(m.index, +m[3] || 0, m[2] - 1, +m[1]);
+    for (const x of s.matchAll(/\b(\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:of\s+|day of\s+)?(\p{L}{3,9})\b\.?,?\s*(\d{4})?/giu)) if (month(x[2]) >= 0) { put(x.index, +x[3] || 0, month(x[2]), +x[1]); break; }
+    for (const x of s.matchAll(/(?<!\p{L})(\p{L}{3,9})\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b(?!\s*(?:m2|m²|sqm|hours?|h\b))(?:,?\s*(\d{4}))?/giu)) if (month(x[1]) >= 0) { put(x.index, +x[3] || 0, month(x[1]), +x[2]); break; }
+    if ((m = /\b(end|middle|mid|start|beginning|ende|mitte|anfang)[\s-]+(?:of |von )?(?:the |des |this |next )?(\p{L}+)/iu.exec(s))) {
+      const mo = month(m[2]), own = /^month|^monats?/i.test(m[2]), k = mo >= 0 ? mo : from.getMonth(), y = from.getFullYear() + (mo >= 0 && mo < from.getMonth() ? 1 : 0);
+      if (mo >= 0 || own) put(m.index, y, k, /^e/i.test(m[1]) ? last(y, k) : /^m/i.test(m[1]) ? 15 : 1);
+    }
+    if ((m = rx('\\bin (?:about |etwa )?(?:' + N + '|an?|einer?) (days?|weeks?|tagen?|wochen?)\\b').exec(s))) near(m.index, (number(m[1]) || 1) * (/^w/i.test(m[2]) ? 7 : 1));
+    if ((m = /\b(?:tomorrow|morgen)\b/i.exec(s))) near(m.index, 1);
+    if ((m = /\b(next |nächste[nr]? |kommende[nr]? )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag)\b/i.exec(s))) near(m.index, (WD.findIndex(r => r.test(m[2].toLowerCase())) - from.getDay() + 7) % 7 || 7);
+    if (!hits.length && bare && (m = /\b(?:the |am |zum )?(\d{1,2})(?:st|nd|rd|th|ten|\.(?!\d))(?![\p{L}\d])/iu.exec(s)) && +m[1] >= 1 && +m[1] <= 31) { const y = from.getFullYear(), k = from.getMonth(); +m[1] >= from.getDate() ? put(m.index, y, k, +m[1]) : put(m.index, k === 11 ? y + 1 : y, (k + 1) % 12, +m[1]); }
+    const h = hits.sort((a, b) => a[0] - b[0])[0]; return h ? h[1] : '';
+  }
+  const CUE = /\b(?:by|before|until|till|deadline|due|finish(?:ed)?|complete[d]?|done|no later than|latest|ready|bis(?: zum| spätestens)?|spätestens|fertig|frist)\b/gi;
+  const START = /\b(?:start(?:ing|en)?|begin(?:ning|nen)?|beginn|anfangen|ab)\b[^.,;!?\n]{0,30}/i;
+  function findDeadline(source, base) {
+    const s = String(source || '').replace(START, ' '); let c; CUE.lastIndex = 0;
+    while ((c = CUE.exec(s))) { const d = dateIn(s.slice(c.index + c[0].length).split(/[!?\n;]/)[0].slice(0, 60), base, true); if (d) return d >= today() ? d : ''; }
+    return '';
+  }
+  const findStart = s => { const m = START.exec(s); const d = m ? dateIn(m[0], '', true) : ''; return d >= today() ? d : ''; };
+  const NODATE = /\bno (?:real |fixed |set |hard )?(?:deadline|due date|end date|rush|hurry)\b|\bwhenever\b|\bflexible\b|\bopen[- ]ended\b|\bkeine? (?:frist|deadline|eile)\b|\begal wann\b/i;
+  const FREE = /\byou (?:can )?(?:decide|choose|pick)\b|\bup to you\b|\byour (?:call|choice)\b|\bwhatever\b(?! the)|\bdoes(?:n'?t| not) matter\b|\bdon'?t care\b|\bentscheide du\b|\bist (?:mir )?egal\b/i;
+
+  // ---- what was asked, so that a bare "7", "no" or "the 15th" can be understood ----
+  const ABOUT = {
+    hours: /\bhours?\b[^.?\n]{0,50}\b(?:day|daily)\b|\bwork(?:ing)?[ -]?(?:day|hours)\b|\bday(?:'s)? length\b|stunden[^.?\n]{0,40}\btag|arbeits(?:tag|zeit)/i,
+    weekends: /weekend|saturday|sunday|wochenende|samstag/i,
+    deadline: /deadline|\bfinish(?:ed)?\b[^.?\n]{0,25}\b(?:by|date)|\b(?:finish|end|due|completion) date|by when|\bwhen\b[^.?\n]{0,40}\b(?:done|finished|ready|complete|due|end)|\bdate\b[^.?\n]{0,30}\b(?:finish|done|complete|end)|bis wann|\bfertig\b|frist/i,
+    people: /how many (?:people|persons?|workers?|helpers?|painters?|of you)|\bteam\b|who (?:will|is|else)|\balone\b|anyone (?:else|help)|wie viele (?:leute|personen)|\ballein/i,
+    rate: /work rate|per hour|an hour|how (?:fast|quick)|pro stunde|\brate\b/i,
+    size: /\bsizes?\b|how (?:big|large)|\bareas? (?:in|size)|square met(?:er|re)s?(?! (?:per|an))|room dimensions|wie groß|fläche/i
+  };
+  function asked(text) {
+    const out = [];
+    String(text || '').split(/\n|(?<=[?!])\s+|(?<=[a-zäöüß)])\.\s+/i).filter(l => /\?/.test(l) || /^\s*(?:\d+[.)]|[-•*])\s/.test(l)).forEach(l => Object.keys(ABOUT).filter(k => ABOUT[k].test(l)).map(k => [l.search(ABOUT[k]), k]).sort((a, b) => a[0] - b[0]).forEach(([, k]) => { if (!out.includes(k)) out.push(k); }));
+    return out;
+  }
+  const FILL = "(?:(?:so|well|um+|uh+|ehm|okay|ok|yeah|about|around|roughly|maybe|usually|normally|probably|say|like|just|only|max(?:imum)?|ca\\.?|etwa|ungefähr|normalerweise|it'?s|i'?d say|i (?:usually |normally |can )?(?:work|do)|we (?:usually )?(?:work|do)|ich arbeite|meistens)[\\s,]*)*";
+  const ALLHOURS = rx('^\\W*' + FILL + RANGE + '\\s*' + H + '?\\s*(?:max|each|daily|net|clean|tops|or so|is (?:fine|good|ok)|täglich)?\\W*$');
+  const HOURS_IN = rx('\\b' + RANGE + '\\s*' + H + '\\b(?!\\s*(?:of |for |prep|paint|sand|clean|on the|für))', 'gi');
+  const YES = /^\W*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|of course|definitely|please do|ja|klar|gerne)\b/i, NOPE = /^\W*(?:no|nope|nah|not?|never|nein|nö|ne)\b/i;
+
+  // the details in one message, given what Anna had just asked
+  function understand(text, question) {
+    const all = String(text || '').replace(/[’`]/g, "'"), s = all.split(/(?<=[?\n])/).filter(x => !/\?\s*$/.test(x)).join('') || '', ask = asked(question), f = {};
+    if (!s.trim()) return f;
+    const h = findHours(s), w = findWeekends(s), p = findPeople(s), r = findRate(s), d = findDeadline(s), st = findStart(s);
+    if (h) f.hours = h; if (w !== null) f.weekends = w; if (p) f.people = p; if (r) f.rate = r; if (d) f.finishBy = d; else if (NODATE.test(s)) f.finishBy = 'none'; if (st) f.start = st;
+    if (!ask.length) { if (FREE.test(s) && s.trim().split(/\s+/).length < 12) f.free = true; return f; }
+    // numbered answers belong to the numbered questions; the same count of fragments is taken in order
+    const marks = [...s.matchAll(/(?:^|[\s,;])(\d)[.):]\s*(?=\S)/g)].filter((m, i) => +m[1] === i + 1);
+    let bits = marks.length > 1 ? marks.map((m, i) => s.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : undefined)) : s.split(/[,;\n]+|(?<!\d)\.\s+|\s+(?:and|und|but|aber)\s+/i).filter(x => /[\p{L}\d]/u.test(x));
+    const inOrder = marks.length > 1 || bits.length === ask.length;
+    const short = b => b.trim().split(/\s+/).length < 3;
+    bits.forEach((bit, i) => {
+      const only = ask.length === 1 ? ask[0] : inOrder ? ask[i] : '', has = k => f[k] !== undefined;
+      const m = ALLHOURS.exec(bit), unit = m && rx(H + '\\W*', 'i').test(bit.replace(/^\W*(?:\d|\p{L})+/u, ''));
+      if (!has('hours') && ask.includes('hours') && m && (unit || only === 'hours') && dayLength(number(m[1]))) f.hours = number(m[1]);
+      if (!has('weekends') && only === 'weekends') { if (YES.test(bit)) f.weekends = true; else if (NOPE.test(bit)) f.weekends = false; }
+      // a lone yes or no among other answers can only be about the weekends
+      if (!has('weekends') && bits.length > 1 && !inOrder && ask.includes('weekends') && short(bit)) { if (YES.test(bit)) f.weekends = true; else if (NOPE.test(bit)) f.weekends = false; }
+      if (!has('people') && only === 'people') { const n = rx('^\\W*' + FILL + N + '\\W*$').exec(bit); if (n) f.people = Math.round(number(n[1])); else if (/^\W*(?:me|myself|ich)\W*$/i.test(bit)) f.people = 1; }
+      if (!has('finishBy') && only === 'deadline') { const x = dateIn(bit, '', true); if (x && x >= today()) f.finishBy = x; else if (NOPE.test(bit) && short(bit) && !rx(W).test(bit)) f.finishBy = 'none'; }
+      if (!has('rate') && only === 'rate') { const n = rx('^\\W*' + FILL + RANGE + '\\W*(?:' + AREA + ')?\\W*$').exec(bit); if (n) f.rate = number(n[1]) + (n[2] ? '–' + number(n[2]) : '') + ' m²/h'; }
+    });
+    if (f.hours === undefined && ask.includes('hours')) { const hits = [...s.matchAll(HOURS_IN)]; if (hits.length === 1 && dayLength(number(hits[0][1]))) f.hours = number(hits[0][1]); }
+    if (f.finishBy === undefined && ask.includes('deadline')) { const x = dateIn(s.replace(START, ' '), '', false); if (x && x >= today()) f.finishBy = x; }
+    if (FREE.test(s)) f.free = true;
+    return f;
+  }
+  // details the model read out of a message count only if the message really holds them
+  function checked(x, text) {
+    const f = {}, s = String(text || ''), has = n => (s.match(rx('\\b' + N + '\\b', 'gi')) || []).some(w => number(w) === n); if (!x || typeof x !== 'object') return f;
+    const h = Number(x.hours_per_day), p = Math.round(Number(x.people)); if (dayLength(h) && has(h)) f.hours = h;
+    if (typeof x.weekends === 'boolean' && (rx(W).test(s) || YES.test(s) || NOPE.test(s) || /week|every day|jeden tag|woche/i.test(s))) f.weekends = x.weekends;
+    if (p >= 1 && p <= 50 && (has(p) || (p < 3 && /\b(?:me|i|my|we|myself|ich|wir|mein\w*)\b/i.test(s)))) f.people = p;
+    if (/^\d{4}-\d\d-\d\d$/.test(x.finish_by || '') && x.finish_by >= today() && (has(+x.finish_by.slice(8)) || dateIn(s, '', true))) f.finishBy = x.finish_by;
+    return f;
+  }
+
+  // ---- the job as it stands in this chat ----
+  const DO = /\b(?:plan|planning|organi[sz]e|break\s?down|breakdown|schedule|arrange|sort out|planen?|plane|organisier\w*|aufteilen|einplanen)\b|\binto tasks\b|\bin aufgaben\b/i;
+  const WHAT = /\b(?:e-?mails?|mails?|jobs?|projects?|clients?|customers?|auftrag|aufträge|projekte?|kunden?|baustelle)\b/i;
+  const NEW = /\b(?:new|another|next|other|different|second|neue[nrs]?|andere[nrs]?|nächste[nrs]?)\b[^.?!\n]{0,20}\b(?:job|project|client|customer|auftrag|projekt|kunde)\b/i;
+  const about = t => DO.test(t) && WHAT.test(t);
+  function look(log, text, memory, base) {
+    const list = log.filter(m => !m.error && !m.bob), done = list.map(m => !!(m.plans || []).some(p => p.state === 'done')).lastIndexOf(true);
+    let turns = list.slice(done + 1).concat({ role: 'user', text, now: true });
+    const fresh = turns.map((m, i) => i > 0 && m.role === 'user' && NEW.test(m.text || '')).lastIndexOf(true); if (fresh > 0) turns = turns.slice(fresh);
+    const f = {}, mine = {}; let question = '', prev = null;
+    // what is remembered counts least, then what was said, the latest last
+    (memory || []).forEach(t => { const k = understand(t, ''); ['hours', 'weekends', 'people', 'rate'].forEach(x => { if (k[x] !== undefined) f[x] = k[x]; }); });
+    turns.forEach(m => {
+      if (m.role !== 'user') { if (m.text) { if (asked(m.text).length || /\?/.test(m.text)) question = m.text; prev = m; } return; }   // a remark in between does not close her question
+      const got = Object.assign({}, m.facts, understand(m.text, question)); Object.assign(f, got); if (m.now) Object.assign(mine, got);
+    });
+    const waiting = turns.flatMap(m => m.plans || []).filter(p => p.state === 'wait').pop();
+    const active = turns.some(m => m.role === 'user' && about(m.text || '')) || !!waiting, ask = asked(question);
+    const answering = !!prev && turns[turns.length - 2] === prev && (/\?/.test(prev.text) || ask.length > 0) && !/\?\s*$/.test(text.trim());
+    return { active, facts: f, mine, waiting, asked: ask, answering, prev, turns, here: active && (about(text) || (answering && ask.length > 0) || Object.keys(mine).length > 0) };
+  }
+  const missing = f => (f.free ? [] : [f.hours === undefined && 'hours', f.weekends === undefined && 'weekends', f.people === undefined && 'people'].filter(Boolean));
+  const NAMES = { hours: 'how many hours a work day is', weekends: 'whether to work on weekends', people: 'how many people will do the work', deadline: 'the finish date', rate: 'the work rate', size: 'the size' };
+  const known = f => ['hours', 'weekends', 'people', 'rate'].filter(k => f[k] !== undefined).concat(f.finishBy ? ['deadline'] : [], f.free ? ['hours', 'weekends', 'people', 'deadline'] : []);
+  function brief(f, sizes) {
+    const gap = missing(f);
+    return ['Settled, from what the person wrote (never ask about these again):',
+      f.hours !== undefined ? '- A work day is ' + f.hours + ' hours' : '', f.weekends !== undefined ? '- Weekends: ' + (f.weekends ? 'yes' : 'no') : '', f.people !== undefined ? '- People: ' + f.people : '',
+      f.rate ? '- Work rate: ' + f.rate + (/–/.test(f.rate) ? ' (use the middle)' : '') : '', f.finishBy === 'none' ? '- No finish date' : f.finishBy ? '- Finish by: ' + f.finishBy : '', f.start ? '- Start: ' + f.start : '', f.free ? '- They leave the rest to you' : '',
+      sizes && sizes.length ? 'Sizes seen in the email: ' + sizes.join(', ') : '',
+      gap.length ? 'Still needed: ' + gap.map(k => NAMES[k]).join('; ') + '. Ask only for this' + (f.rate ? '' : ', and for a work rate if the work needs one') + ', in one short message.'
+        : 'Nothing more is needed about how they work. If the sizes' + (f.rate ? '' : ' and a work rate') + ' are known, call propose_plan now. Otherwise ask only for that.'].filter(Boolean).join('\n');
+  }
+  // the same in one short line for the screen
+  const line = f => [f.hours && f.hours + ' h', f.weekends !== undefined && wdShort(1) + '–' + wdShort(f.weekends ? 0 : 5), f.people && f.people + ' 👤', f.rate, f.finishBy && f.finishBy !== 'none' && '→ ' + new Date(f.finishBy + 'T00:00').toLocaleDateString(LC(), { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ');
+  // takes questions that are already answered out of a reply
+  function tidy(text, f) {
+    const ok = known(f), dull = l => { const a = asked(l); return a.length > 0 && a.every(k => ok.includes(k)); };
+    let n = 0; const lines = String(text).split('\n').map(l => l.split(/(?<=\?)\s+/).filter(x => !dull(x)).join(' ')).filter((l, i, a) => l.trim() || (i && a[i - 1].trim()));
+    return lines.map(l => /^\s*\d+[.)]\s/.test(l) ? l.replace(/^\s*\d+/, () => String(++n)) : l).join('\n').trim();
+  }
+  // two replies that say the same thing in nearly the same words
+  function same(a, b) {
+    const set = t => new Set(String(t || '').toLowerCase().match(/[\p{L}\d]{3,}/gu) || []), x = set(a), y = set(b); if (x.size < 6 || y.size < 6) return false;
+    let n = 0; x.forEach(w => { if (y.has(w)) n++; }); return n / Math.min(x.size, y.size) > 0.8 && Math.min(x.size, y.size) / Math.max(x.size, y.size) > 0.6;
+  }
+  return { look, understand, checked, asked, missing, known, brief, line, tidy, same, findHours, findDeadline, findSizes, findWeekends, dateIn, about };
+})();
+
 const Plan = (() => {
   const num = v => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
   const text = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -10,69 +208,43 @@ const Plan = (() => {
   const minutes = t => Math.max(15, Math.ceil(t.hours / t.people * 4) * 15);
   const hhm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 
-  // There is no preset work day: it is what the person said for this job or what is in memory, otherwise Anna asks.
-  // (A plan made before this, without one, fills the calendar's day.)
+  // There is no preset work day: it is what the person said, otherwise Anna asks. (An older plan without one fills the calendar's day.)
   const workDay = v => (num(v) > 0 ? Math.max(1, Math.min(16, num(v))) : Math.max(1, ((S.dayEnd || 1080) - (S.dayStart || 540)) / 60));
-  const WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-  const NUMBER = '(\\d{1,2}(?:[.,]\\d)?|' + WORDS.join('|') + ')';
-  const asNumber = w => (WORDS.includes(w.toLowerCase()) ? WORDS.indexOf(w.toLowerCase()) + 1 : num(w));
-  // "seven-hour clean work days", "7 hours a day", "7-Stunden-Tage", "6,5 Stunden pro Tag"
-  const DAY_LENGTH = [new RegExp('\\b' + NUMBER + '[\\s-]*(?:hours?|hrs?|h|stunden?)[\\s-]*(?:(?:clean|full|net|of)[\\s-]+)?(?:(?:work(?:ing)?|arbeits)[\\s-]*)?(?:days?\\b|tage?\\b)', 'i'),
-    new RegExp('\\b' + NUMBER + '\\s*(?:clean\\s+)?(?:hours?|hrs?|h|stunden?)\\s*(?:of work\\s*)?(?:a|per|each|every|pro|am|je)\\s*(?:work(?:ing)?\\s*)?(?:day|tag)\\b', 'i')];
-  function findHours(source) {
-    for (const r of DAY_LENGTH) { const m = r.exec(String(source || '')); if (m) { const n = asNumber(m[1]); if (n >= 1 && n <= 16) return n; } }
-    return 0;
-  }
-  // the model's figure counts only if the person gave that number while talking about the day, or as a short answer on its own
-  function wasSaid(v, said) {
-    const n = num(v); if (!(n >= 1 && n <= 16)) return false;
-    const has = t => (t.match(new RegExp('\\b' + NUMBER + '\\b', 'gi')) || []).some(w => asNumber(w) === n);
-    return said.some(t => has(t) && (t.trim().split(/\s+/).length <= 4 || /\b(days?|daily|tage?|täglich|shift|schicht)\b/i.test(t)));
-  }
 
-  // A finish date written in a message or email: "by 15th of January", "deadline 15.01.", "bis zum 15. Januar".
-  const MONTHS = [/^jan/, /^(feb)/, /^(mar|mär|mae)/, /^apr/, /^(may|mai)$/, /^(jun|june|juni)/, /^(jul)/, /^aug/, /^sep/, /^(oct|okt)/, /^nov/, /^(dec|dez)/];
-  const CUE = /\b(?:by|before|until|till|deadline|due|finish(?:ed)?|complete[d]?|done|no later than|ready|bis(?: zum| spätestens)?|spätestens|fertig)\b/gi;
-  function findDeadline(source) {
-    const s = String(source || ''), now = today();
-    const at = (y, m, d) => {
-      let year = y ? (y < 100 ? 2000 + y : y) : +now.slice(0, 4);
-      const make = () => { const x = new Date(year, m, d); return x.getMonth() === m && x.getDate() === d ? Parse.ymd(x) : ''; };
-      let out = make(); if (out && !y && out < now) { year++; out = make(); }
-      return out >= now ? out : '';
-    };
-    const month = w => MONTHS.findIndex(r => r.test(w.toLowerCase()));
-    let cue; CUE.lastIndex = 0;
-    while ((cue = CUE.exec(s))) {
-      const near = s.slice(cue.index, cue.index + 70);
-      const found = [];
-      let m = /\b(\d{4})-(\d\d)-(\d\d)\b/.exec(near); if (m) found.push([m.index, at(+m[1], m[2] - 1, +m[3])]);
-      m = /\b(\d{1,2})\.(\d{1,2})\.(\d{4}|\d\d)?/.exec(near); if (m) found.push([m.index, at(+m[3] || 0, m[2] - 1, +m[1])]);
-      for (const r of [/\b(\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:of\s+)?([A-Za-zä]{3,9})\b,?\s*(\d{4})?/g, /\b([A-Za-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?\b,?\s*(\d{4})?/g]) {
-        let x; while ((x = r.exec(near))) { const dayFirst = /\d/.test(x[1]), mo = month(dayFirst ? x[2] : x[1]); if (mo >= 0) { found.push([x.index, at(+x[3] || 0, mo, +(dayFirst ? x[1] : x[2]))]); break; } }
-      }
-      const hit = found.filter(f => f[1]).sort((x, y) => x[0] - y[0])[0];
-      if (hit) return hit[1];
-    }
-    return '';
-  }
-
-  // Turns what the model asked for into a draft, or says what is missing so it asks instead of guessing.
-  // "said" is what the person wrote and "mails" the emails read for this job, newest first.
-  function draft(a, said = [], mails = [], known = []) {
-    const list = Array.isArray(a.tasks) ? a.tasks.slice(0, 25) : [];
-    const project = text(a.project, 40);
-    if (!project || !list.length) return { error: 'A plan needs a project name and at least one task.' };
-    const tasks = list.map(t => ({ id: uid(), title: text(t.title, 120), hours: num(t.hours), people: Math.round(num(t.people)), due: day(t.due), time: clock(t.time), notes: text(t.notes, 300), basis: text(t.basis, 160) }));
-    const bad = tasks.filter(t => !t.title || !(t.hours > 0 && t.hours <= 2000) || !(t.people >= 1 && t.people <= 50));
-    if (bad.length) return { error: 'Hours and people are missing for: ' + bad.map(t => t.title || '?').join(', ') + '. Ask the person for the sizes, work rates or team size. Do not guess.' };
-    if (typeof a.weekends !== 'boolean') return { error: 'Ask the person whether work may be planned on weekends, then call again with weekends true or false. Do not decide it for them.' };
-    const hoursPerDay = said.map(findHours).find(Boolean) || (wasSaid(a.hoursPerDay, said) ? num(a.hoursPerDay) : 0) || known.map(findHours).find(Boolean) || 0;
-    if (!hoursPerDay) return { error: 'Ask the person how many hours a work day is for this job, then call again with hoursPerDay. Do not decide it for them.' };
-    const finishBy = said.map(findDeadline).find(Boolean) || (day(a.finishBy) >= today() ? a.finishBy : '') || mails.map(findDeadline).find(Boolean) || '';
-    const plan = { id: uid(), weekends: a.weekends, hoursPerDay, finishBy, project, summary: text(a.summary, 400), start: day(a.start), questions: (Array.isArray(a.questions) ? a.questions : []).map(q => text(q, 200)).filter(Boolean).slice(0, 5), tasks, state: 'wait' };
+  // Turns what the model asked for into a draft, or says what is missing so it asks instead of guessing. "f" holds what the
+  // person said (see Job); it counts more than the model's figures. "mails" are the emails read for the job.
+  const first = v => { const m = String(v == null ? '' : v).match(/\d+(?:[.,]\d+)?/); return typeof v === 'number' ? v : m ? num(m[0]) : 0; };
+  const middle = v => { const m = String(v == null ? '' : v).match(/\d+(?:[.,]\d+)?/g); return !m ? 0 : m[1] && /\d\s*(?:-|–|to|bis)\s*\d/.test(String(v)) ? (num(m[0]) + num(m[1])) / 2 : num(m[0]); };
+  function draft(a, f = {}, mails = []) {
+    let list = a.tasks; if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }
+    list = (Array.isArray(list) ? list : []).slice(0, 25).filter(t => t && typeof t === 'object');
+    if (!list.length) return { error: 'A plan needs at least one task, each with a title and hours.' };
+    const project = text(a.project || a.name || (mails[0] && mails[0].subject) || 'Job', 40);
+    const tasks = list.map(t => {
+      // hours from a size and a work rate are worked out here: models get the sum wrong
+      const amount = first(t.amount), rate = middle(t.rate), times = Math.max(1, Math.round(first(t.times)) || 1), sum = amount > 0 && rate > 0 ? Math.ceil(amount * times / rate * 2) / 2 : 0;
+      const people = Math.round(first(t.people)) || f.people || 0;
+      return { id: uid(), title: text(t.title || t.name || t.task, 120), hours: sum || first(t.hours), people: f.people ? Math.min(people, f.people) : people, due: day(t.due), time: clock(t.time), notes: text(t.notes, 300),
+        basis: sum ? `${amount}${times > 1 ? ' × ' + times : ''} ÷ ${Math.round(rate * 10) / 10}/h` : text(t.basis, 160) };
+    });
+    const bad = tasks.filter(t => !t.title || !(t.hours > 0 && t.hours <= 2000)), gap = [];
+    if (bad.length) gap.push('the size or work rate for: ' + bad.map(t => t.title || '?').join(', '));
+    if (tasks.some(t => !(t.people >= 1 && t.people <= 50))) { if (f.free) tasks.forEach(t => { t.people = t.people || 1; }); else gap.push('how many people will do the work'); }
+    const hoursPerDay = f.hours || (f.free ? workDay(a.hoursPerDay) : 0); if (!hoursPerDay) gap.push('how many hours a work day is for this job');
+    const weekends = f.weekends !== undefined ? f.weekends : f.free ? a.weekends === true : null; if (weekends === null) gap.push('whether to work on weekends');
+    if (gap.length) return { error: 'Not shown yet. Ask the person for exactly this, all in one short message, and nothing else: ' + gap.join('; ') + '. Do not guess.' };
+    const from = mails.map(m => Job.findDeadline(m.text, String(m.date || '').slice(0, 10))).find(Boolean) || '';
+    const finishBy = f.finishBy === 'none' ? '' : f.finishBy || from || (day(a.finishBy) >= today() ? a.finishBy : '');
+    const plan = { id: uid(), weekends, hoursPerDay, finishBy, project, summary: text(a.summary, 400), start: f.start || day(a.start), questions: (Array.isArray(a.questions) ? a.questions : []).map(q => text(q, 200)).filter(Boolean).filter(q => !Job.asked(q + '?').some(k => Job.known(f).includes(k))).slice(0, 5), tasks, state: 'wait' };
     schedule(plan);
     return { plan };
+  }
+  // the plan on screen with something changed ("make it 6 hours a day")
+  function adjust(plan, f) {
+    const next = Object.assign(JSON.parse(JSON.stringify(plan)), { id: uid(), state: 'wait' });
+    if (f.hours) next.hoursPerDay = f.hours; if (f.weekends !== undefined) next.weekends = f.weekends; if (f.finishBy) next.finishBy = f.finishBy === 'none' ? '' : f.finishBy; if (f.start) next.start = f.start;
+    if (f.people) next.tasks.forEach(t => { t.people = f.people; });
+    schedule(next); return next;
   }
 
   // Calendar slots: each day is filled up to the work day's length, starting when the calendar day starts, around what is
@@ -153,9 +325,9 @@ const Plan = (() => {
     project: { type: 'string' }, summary: { type: 'string', description: 'client, place, deadline' },
     finishBy: { type: 'string', description: 'the date the job must be finished YYYY-MM-DD, taken from the email or the person' }, hoursPerDay: { type: 'number', description: 'length of a work day in hours, only as the person said; otherwise ask first' }, start: { type: 'string', description: 'first possible day YYYY-MM-DD' },
     weekends: { type: 'boolean', description: 'may work be planned on Saturday and Sunday; only as the person said, otherwise ask first' },
-    tasks: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, hours: { type: 'number', description: 'total work hours for this task' }, people: { type: 'integer' }, due: { type: 'string', description: 'only if a fixed day was given' }, time: { type: 'string' }, notes: { type: 'string' }, basis: { type: 'string', description: 'how the hours were worked out, e.g. 80 m2 / 10 m2 per hour' } }, required: ['title', 'hours', 'people'] } },
-    questions: { type: 'array', items: { type: 'string' }, description: 'things still unclear that do not change the hours' } }, required: ['project', 'tasks', 'weekends', 'hoursPerDay'] } } };
-  return { findDeadline, findHours, draft, schedule, create, undo, card, TOOL };
+    tasks: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, amount: { type: 'number', description: 'size of the work, e.g. 80 for 80 m2' }, rate: { type: 'string', description: 'work rate per hour for that size, e.g. 8-10' }, times: { type: 'integer', description: 'how often, e.g. 2 for two coats' }, hours: { type: 'number', description: 'total work hours, only for work without a size and rate' }, people: { type: 'integer' }, due: { type: 'string', description: 'only if a fixed day was given' }, time: { type: 'string' }, notes: { type: 'string' }, basis: { type: 'string', description: 'how the hours were worked out, e.g. 80 m2 / 10 m2 per hour' } }, required: ['title'] } },
+    questions: { type: 'array', items: { type: 'string' }, description: 'things still unclear that do not change the hours' } }, required: ['project', 'tasks'] } } };
+  return { draft, adjust, schedule, create, undo, card, TOOL };
 })();
 
 // ---- "Hey Anna": off unless switched on. It listens only while GRO is open and on screen. ----
