@@ -106,7 +106,7 @@ const Plan = (() => {
 const Wake = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null, armed = 0, failed = false;
-  const wanted = () => !!(SR && !window.groDesktop && anna().voice.wake && !failed && !document.hidden && !AnnaUI.listening && !Brain.options().off);
+  const wanted = () => !!(SR && !window.groDesktop && anna().voice.wake && !failed && !document.hidden && !AnnaUI.listening && !AnnaUI.speaking && !Brain.options().off);
   const HEY = /\b(?:hey|hi|hallo|okay|ok)[,.!]?\s+an+a\b[,.!?]?\s*(.*)$/i;
   function heard(said) {
     const hit = said.match(HEY);
@@ -114,7 +114,7 @@ const Wake = (() => {
     if (command === null) return;
     if (!command) { armed = Date.now() + 8000; toast('Listening…'); return; }
     armed = 0; if (App.view !== 'anna') location.hash = '#anna';
-    AnnaUI.chat = true; submitRequest(command);
+    AnnaUI.chat = true; AnnaUI.spoken = true; submitRequest(command);
   }
   function check() {
     if (!wanted()) { if (rec) { const r = rec; rec = null; r.abort(); } return; }

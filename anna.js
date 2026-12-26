@@ -18,7 +18,7 @@ function anna() {
   a.name = a.name || 'Anna'; a.autonomy = a.autonomy || 'ask';
   a.agents = a.agents && a.agents.length ? a.agents : DEFAULT_AGENTS();
   a.llm = keepObj(a.llm, { provider: 'none', model: '' });
-  a.voice = keepObj(a.voice, { link: '', lang: 'en-US', autoSend: false });
+  a.voice = keepObj(a.voice, { link: '', lang: 'en-US', autoSend: false, server: 'http://localhost:8000' });
   a.log = a.log || [];
   a.agents.forEach((g, i) => { const d = AGENT_DEFAULTS[g.id] || {}; if (!g.priority) g.priority = d.priority || 3; if (!g.color) g.color = d.color || ['#e2d04a', '#4ae2e2', '#e24ab5', '#9ae24a'][i % 4]; if (!g.pace) g.pace = 1; });
   return a;
@@ -148,7 +148,14 @@ function answerCard(q, onClose) {
 function submitRequest(text) {
   text = text.trim(); if (!text) return;
   if (Brain.options().off) return toast('Anna is switched off. Turn her on in Settings.');
-  if (Brain.ready()) { AnnaUI.ask = ''; AnnaUI.chat = true; Brain.send(text); return; }
+  const voiced = AnnaUI.spoken; AnnaUI.spoken = false; Speech.hush();
+  if (Brain.ready()) {
+    AnnaUI.ask = ''; AnnaUI.chat = true;
+    const before = (anna().chat || []).at(-1);
+    // asked by voice, answered by voice
+    Brain.send(text).then(() => { const m = (anna().chat || []).at(-1); if (voiced && m && m !== before && m.role === 'assistant' && !m.error) Speech.say(m.text); });
+    return;
+  }
   if (isQuestion(text)) { AnnaUI.ask = text; const hit = Object.keys(ASK_TOPICS).find(k => ASK_TOPICS[k].test(text)); if (anna().agents.some(x => x.id === hit)) { AnnaUI.lit = hit; AnnaUI.litAt = Date.now(); } App.render(); return; }
   AnnaUI.ask = '';
   const agent = routeRequest(text), a = anna();
@@ -165,12 +172,18 @@ const agentName = id => (anna().agents.find(x => x.id === id) || { name: 'Anna' 
 
 // ---- voice ----
 function toggleListening(input) {
+  Speech.hush();
+  if (Speech.busy()) return Speech.record(input);
+  if (AnnaUI.listening && AnnaUI.rec) { AnnaUI.rec.stop(); return; }
+  // your own Speaches server when it is running, otherwise what the browser or Windows offers
+  Speech.available().then(up => (up ? Speech.record(input) : browserListening(input)));
+}
+function browserListening(input) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (window.groDesktop) { input.focus(); return toast('In the Windows app, press Win + H to speak.'); }
   if (!SR) return toast('Voice dictation is not available in this browser. Typing and your ElevenLabs link still work.');
-  if (AnnaUI.listening && AnnaUI.rec) { AnnaUI.rec.stop(); return; }
   const rec = new SR(); AnnaUI.rec = rec; rec.lang = anna().voice.lang || 'en-US'; rec.interimResults = true; rec.continuous = false;
-  rec.onresult = e => { input.value = AnnaUI.draft = [...e.results].map(r => r[0].transcript).join(' '); };
+  rec.onresult = e => { AnnaUI.spoken = true; input.value = AnnaUI.draft = [...e.results].map(r => r[0].transcript).join(' '); };
   rec.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone permission was refused.' : e.error === 'network' || e.error === 'service-not-allowed' ? 'This browser has no speech service. Use Chrome or Edge, or press Win + H.' : e.error === 'no-speech' ? 'Nothing was heard. Check the microphone.' : 'Voice input stopped: ' + e.error);
   rec.onend = () => { AnnaUI.listening = false; const b = $('#annamic'); if (b) b.classList.remove('on'); if (anna().voice.autoSend && input.value.trim()) { submitRequest(input.value); } };
   AnnaUI.listening = true; const b = $('#annamic'); if (b) b.classList.add('on');
@@ -660,7 +673,7 @@ Views.anna = {
     Brain.adopt();
     const send = () => { const v = input.value; AnnaUI.draft = ''; if (v.trim()) submitRequest(v); else setOpen(false); };
     const input = el('input', { class: 'annain', autocomplete: 'off', 'aria-label': 'Type a message', value: AnnaUI.draft,
-      oninput: e => { AnnaUI.draft = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') send(); else if (e.key === 'Escape') setOpen(false); },
+      oninput: e => { AnnaUI.draft = e.target.value; if (!e.target.value) AnnaUI.spoken = false; }, onkeydown: e => { if (e.key === 'Enter') send(); else if (e.key === 'Escape') setOpen(false); },
       onblur: () => setTimeout(() => { if (input.isConnected && !input.value.trim() && !bar.contains(document.activeElement)) setOpen(false); }, 150) });
     const bubble = el('button', { class: 'sbubble', title: 'Type a message', 'aria-label': 'Type a message', onclick: () => { if (Brain.ready() && Brain.hasChat() && !AnnaUI.chat) { AnnaUI.chat = AnnaUI.open = true; return App.render(); } setOpen(true); input.focus(); } }, icon('chat'));
     const bar = el('div', { class: 'sbar' + (AnnaUI.open ? ' open' : '') }, bubble, input, el('button', { class: 'ssend', title: 'Send', 'aria-label': 'Send', onclick: send }, '➤'));
