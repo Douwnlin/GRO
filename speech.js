@@ -87,10 +87,47 @@ const Speech = (() => {
   const unlock = () => { if (window.AudioContext) { audio = audio || new AudioContext(); audio.resume(); } };
   // ---- speaking ----
   const german = t => /[äöüß]/i.test(t) || (t.match(/\b(ich|und|nicht|ist|der|die|das|ein|eine|du|mit|für|auf)\b/gi) || []).length >= 2;
-  const plain = t => String(t || '').replace(/https?:\/\/\S+/g, '').replace(/[*_#`>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 1200);
+  const plain = t => String(t || '').replace(/https?:\/\/\S+/g, '').replace(/[*_#`>|]+/g, '').replace(/\s+/g, ' ').trim();
+  // ---- pacing: one sentence or line at a time with a breath between, and a little longer at commas ----
+  const BREATH = 0.45, LINE = 0.55, COMMA = 0.2;
+  function pieces(reply) {
+    const out = []; let room = 1200;
+    for (const line of String(reply || '').split(/\n+/)) {
+      const parts = [];
+      for (const bit of plain(line).split(/(?<=[.!?…]["”’')\]]?)\s+(?=["“‘'(\[]?[\p{Lu}\p{N}])/u)) {
+        const before = parts[parts.length - 1];
+        // "Dr. Braun", "z. B." and "26. Dezember" are not the end of a sentence
+        if (before && (/(?<!\p{L})(\p{L}|Mr|Mrs|Ms|Dr|Prof|St|vs|bzw|ca|Nr|No|Str)\.$/u.test(before) || (/\d\.$/.test(before) && /^(Jan|Feb|März|Mär|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez|Stock|Etage|Mal\b)/.test(bit)))) parts[parts.length - 1] += ' ' + bit;
+        else if (bit) parts.push(bit);
+      }
+      parts.forEach((text, i) => { if (room <= 0) return; out.push({ text: text.slice(0, room), pause: i === parts.length - 1 ? LINE : BREATH }); room -= text.length; });
+    }
+    return out;
+  }
+  // the voice already stops briefly at a comma, colon or dash: those stops are found in the sound and drawn out
+  function stretch(sound, text) {
+    const marks = (text.match(/[,;:](?=\s)|\s[–—-]\s/g) || []).length;
+    if (!marks) return sound;
+    const d = sound.getChannelData(0), rate = sound.sampleRate, step = Math.round(rate / 100);
+    let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v));
+    const gaps = []; let from = -1, heard = false;
+    for (let at = 0; at + step <= d.length; at += step) {
+      let loud = 0; for (let i = at; i < at + step; i++) loud = Math.max(loud, Math.abs(d[i]));
+      if (loud < peak * 0.03) { if (from < 0) from = at; continue; }
+      if (heard && from >= 0 && at - from >= rate * 0.06) gaps.push({ mid: (from + at) >> 1, long: at - from });
+      heard = true; from = -1;
+    }
+    const chosen = gaps.sort((a, b) => b.long - a.long).slice(0, marks).map(g => g.mid).sort((a, b) => a - b);
+    if (!chosen.length) return sound;
+    const extra = Math.round(rate * COMMA), made = audio.createBuffer(1, d.length + extra * chosen.length, rate), o = made.getChannelData(0);
+    let read = 0, write = 0;
+    for (const mid of chosen) { o.set(d.subarray(read, mid), write); write += mid - read + extra; read = mid; }
+    o.set(d.subarray(read), write);
+    return made;
+  }
   function hush() {
     turn++; AnnaUI.speaking = false;
-    if (playing) { try { playing.stop(); } catch (e) {} playing = null; }
+    if (playing) { for (const n of playing) { try { n.stop(); } catch (e) {} } playing = null; }
     if (window.speechSynthesis) window.speechSynthesis.cancel();
   }
   // how loud Anna is right now, 0 to 1: jumps up with each sound and falls away softly, so the sun can pulse with it
@@ -114,20 +151,32 @@ const Speech = (() => {
     return new Promise(res => { u.onend = u.onerror = () => { AnnaUI.speaking = false; res(); }; synth.speak(u); });
   }
   async function say(reply) {
-    const text = plain(reply); if (!text) return;
-    hush(); const mine = turn, lang = german(text) ? 'de' : 'en';
-    if (!(await available())) { if (mine === turn) await ownVoice(text, lang); return; }
+    const list = pieces(reply); if (!list.length) return;
+    hush(); const mine = turn, lang = german(list.map(x => x.text).join(' ')) ? 'de' : 'en';
+    const rest = from => list.slice(from).map(x => x.text).join(' ');
+    if (!(await available())) { if (mine === turn) await ownVoice(rest(0), lang); return; }
     const [model, voice] = VOICES[lang];
+    let n = 0, when = 0, last = null;
     try {
-      const r = await ask('/v1/audio/speech', model, () => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, voice, input: text, response_format: 'wav' }) }));
-      audio = audio || new AudioContext(); await audio.resume();
-      const sound = await audio.decodeAudioData(await r.arrayBuffer());
-      if (mine !== turn) return;   // you started talking again, or a newer reply came
-      if (!meter) { meter = audio.createAnalyser(); meter.fftSize = 1024; wave = new Float32Array(meter.fftSize); meter.connect(audio.destination); }
-      playing = audio.createBufferSource(); playing.buffer = sound; playing.connect(meter);
-      AnnaUI.speaking = true;
-      await new Promise(res => { playing.onended = () => { if (mine === turn) AnnaUI.speaking = false; res(); }; playing.start(); });
-    } catch (e) { checked = 0; if (mine === turn) await ownVoice(text, lang); }
+      // each sentence is fetched while the one before is playing, so she starts sooner too
+      for (; n < list.length; n++) {
+        const r = await ask('/v1/audio/speech', model, () => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, voice, input: list[n].text, response_format: 'wav' }) }));
+        audio = audio || new AudioContext(); await audio.resume();
+        const sound = stretch(await audio.decodeAudioData(await r.arrayBuffer()), list[n].text);
+        if (mine !== turn) return;   // you started talking again, or a newer reply came
+        if (!meter) { meter = audio.createAnalyser(); meter.fftSize = 1024; wave = new Float32Array(meter.fftSize); meter.connect(audio.destination); }
+        const node = audio.createBufferSource(); node.buffer = sound; node.connect(meter);
+        last = new Promise(done => { node.onended = done; });
+        when = Math.max(audio.currentTime + 0.02, when); node.start(when); when += sound.duration + list[n].pause;
+        (playing = playing || []).push(node); AnnaUI.speaking = true;
+      }
+    } catch (e) {
+      checked = 0; if (mine !== turn) return;
+      if (last) await last;
+      if (mine === turn) await ownVoice(rest(n), lang);
+      return;
+    }
+    await last; if (mine === turn) AnnaUI.speaking = false;
   }
   return { available, record, cancel, unlock, say, hush, level };
 })();

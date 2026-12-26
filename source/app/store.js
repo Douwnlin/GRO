@@ -95,6 +95,10 @@ function toast(msg, label, fn) {
   const t = $('#toast');
   t.replaceChildren(msg, label ? el('button', { onclick: () => { fn(); t.hidden = true; } }, label) : '');
   t.hidden = false;
+  // on Anna's page it sits just above her chat button, centred with it
+  const bar = document.querySelector('.space .sbar'), r = bar && bar.getBoundingClientRect();
+  Object.assign(t.style, r && r.width ? { left: r.left + r.width / 2 + 'px', bottom: innerHeight - r.top + 10 + 'px', width: 'max-content', maxWidth: Math.min(520, 2 * Math.min(r.left + r.width / 2, innerWidth - r.left - r.width / 2) - 16) + 'px' }
+    : { left: '', bottom: '', width: '', maxWidth: '' });
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => { t.hidden = true; }, 5000);
 }
