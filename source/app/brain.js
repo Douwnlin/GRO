@@ -154,12 +154,14 @@ const Brain = (() => {
     ].filter(Boolean).join('\n\n');
   }
   // Takes the memory lines out of a reply.
+  // The notes about earlier turns that go to the model with the history are not part of an answer. Models copy them.
+  const bare = s => String(s || '').replace(/[ \t]*\[\s*(?:emails? read for this|change buttons shown|a plan for)\b[^\]]*(?:\]|$)/gi, '').trim();
   function parse(text) {
     const learned = [];
     const clean = text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/(?:<\s*remember(?=[\s>])|\[\s*remember(?=\s+kind))(?:\s+kind\s*=\s*["']?(\w+)["']?)?\s*[>\]]([\s\S]*?)[<\[]\s*\/\s*remember\s*[>\]]/gi, (_, kind, v) => { learned.push([v.trim(), kind && kind.toLowerCase()]); return ''; })
       // a tag the model left half-written must not reach the screen
       .replace(/(<\s*remember\b|\[\s*remember\s+kind|[<\[]\s*\/\s*remember\b)[\s\S]*$/i, '').replace(/\*\*/g, '').trim();
-    return { clean, learned };
+    return { clean: bare(clean), learned };
   }
   // Small models often write a change out as text instead of using the tool, so no button appears. Such a list is read here
   // and offered with the usual buttons; it never runs by itself.
@@ -370,6 +372,7 @@ const Brain = (() => {
     const kept = (m.saved || []).map(id => memory().find(x => x.id === id)).filter(Boolean);
     const acts = (m.acts || []).filter(x => x.op), waiting = acts.filter(x => x.state === 'wait');
     return el('div', { class: 'msg ' + (m.role === 'user' ? 'me' : 'her') + (m.error ? ' err' : '') },
+      (m.role === 'assistant' && m.text && (m.text = bare(m.text)), null),   // answers saved before this was fixed
       m.text ? (m.error ? el('p', {}, m.text) : AnnaUI.reveal && m.role === 'assistant' && m.at === AnnaUI.reveal.at ? el('p', { id: 'annareveal', 'data-user': '' }, upTo(m.text, AnnaUI.reveal.part) || '…') : el('p', { 'data-user': '' }, m.text)) : null,
       m.why ? el('p', { class: 'hint', 'data-user': '' }, m.why) : null,
       m.note ? el('p', { class: 'hint' }, m.note) : null,
