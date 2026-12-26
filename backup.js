@@ -52,6 +52,7 @@
     add(S.tasks, old.tasks, 'id'); add(S.projects, old.projects, 'name'); add(S.labels, old.labels, 'name'); add(S.notes, old.notes, 'id');
     S.projects.forEach(p => { const o = (old.projects || []).find(x => x.name === p.name); p.sections = [...new Set([...(p.sections || []), ...((o && o.sections) || [])])]; });
     S.mailDirs = add(S.mailDirs || [], old.mailDirs, 'id');
+    for (const who in old.mailPlaces || {}) S.mailPlaces = Object.assign(S.mailPlaces || {}, { [who]: Object.assign({}, old.mailPlaces[who], (S.mailPlaces || {})[who]) });
     S.connectors = add(S.connectors || [], old.connectors, 'id');
     S.money.items = add(S.money.items || [], (old.money || {}).items, 'id');
     const t = old.track || {};

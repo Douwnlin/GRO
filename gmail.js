@@ -24,7 +24,21 @@ const Gmail = (function () {
     const q = new URLSearchParams({ client_id: id, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, state });
     setTimeout(() => location.assign(AUTH + '?' + q), 300);   // gives the saved data a moment to reach the disk
   }
+  // Which folder (or snooze) each message of an account is in. It outlasts a disconnect, travels with sync, and holds only Gmail's message numbers.
+  function remember() {
+    const current = st.address || S.gmailAddress || '';
+    (S.mail || []).filter(m => m.gmail).forEach(m => {
+      const who = (m.acct || current).toLowerCase(); if (!who) return;
+      const all = (S.mailPlaces = S.mailPlaces || {}), map = (all[who] = all[who] || {});
+      if (m.folder === 'filed') map[m.gid] = m.dir ? { folder: 'filed', dir: m.dir } : { folder: 'filed' };
+      else if (m.folder === 'snoozed') map[m.gid] = { folder: 'snoozed', snoozeUntil: m.snoozeUntil };
+      else delete map[m.gid];
+    });
+  }
+  // The remembered place of a message, if it still makes sense: not trashed in Gmail, and the folder still exists.
+  const recall = (p, place) => !p || place === 'trash' ? null : p.folder === 'filed' && p.dir && !(S.mailDirs || []).some(d => d.id === p.dir) ? null : p;
   function disconnect() {
+    remember();
     ss.removeItem(TK); ss.removeItem(DRAFT);
     S.gmailOn = false; st.address = ''; st.err = ''; st.last = 0;
     S.mail = (S.mail || []).filter(m => !m.gmail || m.rec);   // messages with a private record stay
@@ -50,7 +64,7 @@ const Gmail = (function () {
     const t = token(); if (!t) throw new Error('expired');
     const r = await fetch(API + path, { method: opt.method || 'GET', headers: Object.assign({ authorization: 'Bearer ' + t }, opt.body ? { 'content-type': 'application/json' } : {}), body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store', credentials: 'omit' });
     if (r.status === 401) { ss.removeItem(TK); throw new Error('expired'); }
-    if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} throw new Error(m || 'Gmail answered ' + r.status + '.'); }
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} throw Object.assign(new Error(m || 'Gmail answered ' + r.status + '.'), { status: r.status }); }
     return r.status === 204 ? {} : r.json();
   }
 
@@ -110,7 +124,7 @@ const Gmail = (function () {
     return pushing;
   }
   let pushT = 0;
-  const changed = () => { if (!token()) return; clearTimeout(pushT); pushT = setTimeout(push, 500); };
+  const changed = () => { remember(); if (!token()) return; clearTimeout(pushT); pushT = setTimeout(push, 500); };
 
   async function refresh() {
     if (st.busy || !token()) return;
@@ -122,13 +136,22 @@ const Gmail = (function () {
       for (const [q, n] of [['labelIds=INBOX', 40], ['labelIds=SENT', 15], ['labelIds=TRASH&includeSpamTrash=true', 10], ['labelIds=STARRED', 15]]) {
         ((await api('messages?maxResults=' + n + '&' + q)).messages || []).forEach(x => ids.set(x.id, true));
       }
-      const got = [], list = [...ids.keys()];
-      for (let i = 0; i < list.length; i += 8) got.push(...await Promise.all(list.slice(i, i + 8).map(id => api('messages/' + id + '?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Message-ID'))));
-      const old = new Map((S.mail || []).filter(m => m.gmail).map(m => [m.gid, m]));
+      remember();
+      const acct = st.address.toLowerCase(); S.gmailAddress = st.address;
+      const places = ((S.mailPlaces = S.mailPlaces || {})[acct] = S.mailPlaces[acct] || {});
+      const old = new Map((S.mail || []).filter(m => m.gmail && (!m.acct || m.acct === acct)).map(m => [m.gid, m]));
+      // filed or snoozed mail that is too old to be in the lists above is fetched one by one, so it comes back too
+      const lost = new Set(Object.keys(places).filter(id => !ids.has(id) && !old.has(id)).slice(0, 300));
+      const got = [], list = [...ids.keys(), ...lost];
+      const one = id => api('messages/' + id + '?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Message-ID')
+        .catch(e => { if (e.status !== 404) throw e; delete places[id]; return null; });   // deleted for good in Gmail
+      for (let i = 0; i < list.length; i += 8) got.push(...(await Promise.all(list.slice(i, i + 8).map(one))).filter(Boolean));
       const fresh = got.map(g => {
         const labels = g.labelIds || [], place = placeOf(labels), from = person(header(g, 'from'));
         const srv = { read: !labels.includes('UNREAD'), starred: labels.includes('STARRED'), place };
-        const m = old.get(g.id) || { id: 'g-' + g.id, gid: g.id, gmail: true, folder: place };
+        const back = !old.has(g.id) && recall(places[g.id], place);
+        const m = old.get(g.id) || Object.assign({ id: 'g-' + g.id, gid: g.id, gmail: true, folder: place }, back);
+        m.acct = acct;
         const local = m.folder === 'filed' || m.folder === 'snoozed';
         // A change made here that has not reached Gmail yet (for example while this list was loading) wins.
         const dirty = !!m.srv && (!!m.read !== m.srv.read || !!m.starred !== m.srv.starred || localPlace(m) !== m.srv.place);
@@ -136,8 +159,11 @@ const Gmail = (function () {
         return Object.assign(m, state, { tid: g.threadId, mid: header(g, 'message-id'), from: from.name, addr: from.addr, to: header(g, 'to'), subject: header(g, 'subject') || '(no subject)', body: entity(g.snippet), date: new Date(+g.internalDate).toISOString(), srv });
       });
       // Older ones that were not fetched: keep what you archived, filed, snoozed or gave a record.
-      const keep = [...old.values()].filter(m => !ids.has(m.gid) && (m.rec || ['filed', 'snoozed', 'archive'].includes(m.folder))).slice(0, 150);
-      S.mail = [...(S.mail || []).filter(m => !m.gmail && !m.sample), ...fresh, ...keep];
+      const rest = [...old.values()].filter(m => !ids.has(m.gid) && !lost.has(m.gid));
+      const keep = [...rest.filter(m => m.rec || m.folder === 'filed' || m.folder === 'snoozed'), ...rest.filter(m => !m.rec && m.folder === 'archive').slice(0, 150)];
+      // records of another account stay where they are
+      const other = (S.mail || []).filter(m => m.gmail && m.acct && m.acct !== acct && m.rec);
+      S.mail = [...(S.mail || []).filter(m => !m.gmail && !m.sample), ...other, ...fresh, ...keep];
       st.last = Date.now(); save();
     } catch (e) { if (e.message !== 'expired') st.err = e.message === 'Failed to fetch' ? 'Cannot reach Gmail. Are you online?' : e.message; }
     st.busy = false; redraw(); changed();
