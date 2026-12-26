@@ -178,7 +178,7 @@ const agentName = id => (anna().agents.find(x => x.id === id) || { name: 'Anna' 
 // Voice mode: the mic starts a spoken conversation. You talk, a pause sends it, Anna answers aloud, then she listens again.
 const Talk = (() => {
   let on = false, run = 0;
-  const show = () => { AnnaUI.listening = on; const b = document.getElementById('annamic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
+  const show = () => { AnnaUI.listening = on; const b = document.getElementById('annamic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) { AnnaUI.open = true; b.parentElement.classList.add('open'); } } };
   const quiet = () => { Speech.cancel(); Speech.hush(); if (AnnaUI.rec) { AnnaUI.rec.abort(); AnnaUI.rec = null; } };
   function end(note) { if (!on) return; on = false; run++; quiet(); show(); if (note) toast(note); }
   // without Speaches: the browser's own speech recognition
@@ -553,7 +553,7 @@ function startGalaxy(cv, getW, tip) {
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const a = anna(), real = Math.min(0.05, (now - (Galaxy.last || now)) / 1000); Galaxy.last = now;
-    const dt = a.paused ? 0 : real * 0.4; Galaxy.gt += dt;   // everything moves on this clock, stretched to 40% speed
+    const dt = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : real * 0.4; Galaxy.gt += dt;   // everything moves on this clock, stretched to 40% speed
     const time = Galaxy.gt, tcx = AnnaUI.sel && W > 900 ? (W - 320) / 2 : W / 2; // keep the system clear of the open panel
     Galaxy.cx = (Galaxy.cx || tcx) + (tcx - (Galaxy.cx || tcx)) * Math.min(1, real * 6);
     if (!Galaxy.drag) { Galaxy.yaw += Galaxy.vel[0] * real; Galaxy.pitch += Galaxy.vel[1] * real; const slow = Math.exp(-real * 2.6); Galaxy.vel = [Galaxy.vel[0] * slow, Galaxy.vel[1] * slow]; }
@@ -703,24 +703,18 @@ Views.anna = {
     const send = () => { const v = input.value; AnnaUI.draft = ''; if (v.trim()) submitRequest(v); else setOpen(false); };
     const input = el('input', { class: 'annain', autocomplete: 'off', 'aria-label': 'Type a message', value: AnnaUI.draft,
       oninput: e => { AnnaUI.draft = e.target.value; if (!e.target.value) AnnaUI.spoken = false; }, onkeydown: e => { if (e.key === 'Enter') send(); else if (e.key === 'Escape') setOpen(false); },
-      onblur: () => setTimeout(() => { if (input.isConnected && !input.value.trim() && !bar.contains(document.activeElement)) setOpen(false); }, 150) });
+      onblur: () => setTimeout(() => { if (input.isConnected && !input.value.trim() && !AnnaUI.listening && !bar.contains(document.activeElement)) setOpen(false); }, 150) });
     const bubble = el('button', { class: 'sbubble', title: 'Type a message', 'aria-label': 'Type a message', onclick: () => { if (Brain.ready() && Brain.hasChat() && !AnnaUI.chat) { AnnaUI.chat = AnnaUI.open = true; return App.render(); } setOpen(true); input.focus(); } }, icon('chat'));
-    const bar = el('div', { class: 'sbar' + (AnnaUI.open ? ' open' : '') }, bubble, input, el('button', { class: 'ssend', title: 'Send', 'aria-label': 'Send', onclick: send }, '➤'));
+    const mic = el('button', { class: 'round smic' + (AnnaUI.listening ? ' on' : ''), id: 'annamic', title: 'Voice mode', 'aria-label': 'Voice mode', 'aria-pressed': String(AnnaUI.listening), onpointerdown: e => e.preventDefault(), onclick: () => Talk.toggle() }, icon('mic'));
+    const bar = el('div', { class: 'sbar' + (AnnaUI.open || AnnaUI.listening ? ' open' : '') }, bubble, input, mic, el('button', { class: 'ssend', title: 'Send', 'aria-label': 'Send', onclick: send }, '➤'));
     function setOpen(on) { AnnaUI.open = on; bar.classList.toggle('open', on); if (!on) input.blur(); }
-    const pauseBtn = el('button', { class: 'round', onclick: () => { a.paused = !a.paused; save(); setPause(); } });
-    function setPause() { const t = a.paused ? 'Resume animation' : 'Pause animation'; pauseBtn.title = t; pauseBtn.setAttribute('aria-label', t); pauseBtn.textContent = a.paused ? '▶' : '❚❚'; }
-    if (a.paused === undefined) a.paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setPause();
-    const head = el('div', { class: 'annahead' }, el('span', {}), el('h1', { class: 'annatitle' }, a.name),
-      el('div', { class: 'annabtns' }, pauseBtn,
-        el('button', { class: 'round' + (AnnaUI.listening ? ' on' : ''), id: 'annamic', title: 'Voice mode', 'aria-label': 'Voice mode', 'aria-pressed': String(AnnaUI.listening), onclick: () => Talk.toggle() }, icon('mic')),
-        el('button', { class: 'round', title: 'Settings', 'aria-label': 'Anna settings', onclick: annaSettings }, icon('gear'))));
+    const head = el('div', { class: 'annahead' }, el('span', {}), el('h1', { class: 'annatitle' }, a.name));
     const cv = el('canvas', { class: 'galaxy', tabindex: 0, role: 'img', 'aria-label': 'A painted solar system: Anna is the sun and each planet is one of your agents. Arrow keys rotate, plus and minus zoom.' });
     const tip = el('div', { class: 'gtip', hidden: true, role: 'tooltip' });
     const close = () => { AnnaUI.sel = ''; panel.hidden = true; };
     const toggle = id => { if (AnnaUI.sel === id) return close(); AnnaUI.sel = id; drawPanel(); };
     const keys = el('ul', { class: 'gkeys', 'aria-label': 'Agents' }, a.agents.map(g => el('li', {}, el('button', {
-      'data-user': '1', onfocus: () => { Galaxy.focus = g.id; }, onblur: () => { Galaxy.focus = ''; }, onclick: () => toggle(g.id) }, g.name + ': ' + g.role + (g.enabled ? '' : ' (off)')))));
+      'data-user': '1', onfocus: () => { Galaxy.focus = g.id; }, onblur: () => { Galaxy.focus = ''; }, onclick: () => toggle(g.id) }, g.name + ': ' + g.role + (g.enabled ? '' : ' (off)')))), el('li', {}, el('button', { onclick: annaSettings }, 'Anna settings')));
     const panel = el('aside', { class: 'spanel', hidden: true }), prop = el('div', { class: 'sprop', hidden: true }), ans = el('div', { class: 'sans', hidden: true, role: 'status' });
     const space = el('div', { class: 'space' }, cv,
       tip, keys, panel, prop, ans,

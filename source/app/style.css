@@ -571,14 +571,12 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .space .ssend { flex:none; width:40px; height:40px; margin-right:5px; border:0; border-radius:999px; background:var(--accent); color:#fff; padding:0; }
 .space .sbar:not(.open) .annain, .space .sbar:not(.open) .ssend { display:none; }
 .space .sbar.open .sbubble { display:none; }
+.space .sbar:not(.open) .smic { display:none; }
+.space .smic { flex:none; margin-right:4px; border:0; background:transparent; }
+.space .smic.on { background:var(--bad); }
 .space .sprop { bottom:84px; }
 @media (prefers-reduced-motion: reduce) { .space .sbar { transition:none; } }
-/* Anna: mic and settings sit bottom right */
-.space .annahead { bottom:18px; align-items:start; }
-.space .annabtns { position:absolute; right:0; bottom:4px; }
 .space .spanel { bottom:78px; max-height:none; }
-.space .sbar.open { width:min(560px, calc(100% - 232px)); }
-@media (max-width:640px) { .space .annabtns { bottom:64px; } .space .sbar.open { width:calc(100% - 32px); } .space .spanel { bottom:134px; } }
 
 /* settings: clean cards */
 .sbody { max-width:720px; }
@@ -595,7 +593,6 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .lang .lb { font-size:16px; }
 .sbody .sec-row { display:flex; gap:10px; align-items:center; } .sbody .sec-list { display:flex; flex-direction:column; gap:6px; }
 /* Anna: painted orrery */
-.space .annabtns .round { font-size:12px; }
 .gtip { position:absolute; z-index:5; width:max-content; max-width:250px; padding:5px 18px 7px; pointer-events:none; text-align:center; font-size:12.5px; line-height:1.35; isolation:isolate; } .gtip[hidden] { display:none; }
 .gtip::before, .gtip::after { content:''; position:absolute; z-index:-1; clip-path:polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%); }
 .gtip::before { inset:0; background:#c9a46a; } .gtip::after { inset:1px; background:rgba(8,8,26,.93); }
@@ -638,9 +635,6 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .sans ul { list-style:none; margin:0; padding:0; } .sans li { display:flex; justify-content:space-between; gap:12px; padding:3px 0; font-size:14px; } .sans li .at { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sans li small { flex:none; display:flex; gap:6px; margin-left:auto; color:#a9a5c6; } .sans li small:first-child { flex:1; justify-content:space-between; } .sans p { margin:6px 0; }
 .sans li.more small { justify-content:flex-start; }
-.space .annabtns { flex-direction:column; }
-.space .spanel { right:74px; }   /* room for the button column */
-@media (max-width:640px) { .space .spanel { bottom:78px; } .space .sans { left:12px; transform:none; width:calc(100% - 86px); } }
 /* ---- lock screen (web and phone). Kept here: style.css is copied over the web build, so it must hold these. ---- */
 #vault { position:fixed; inset:0; z-index:1000; display:flex; overflow:auto; padding:24px 16px; box-sizing:border-box; background:radial-gradient(ellipse at 50% 30%, #232846, #101222 70%); color:#ece8f8; font-family:system-ui, -apple-system, "Segoe UI", sans-serif; }
 #vault .vbox { margin:auto; width:100%; max-width:360px; box-sizing:border-box; display:flex; flex-direction:column; align-items:stretch; gap:12px; padding:32px 28px 28px; text-align:center; background:rgba(22,25,46,.92); border:1px solid rgba(255,255,255,.09); border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,.45); }
