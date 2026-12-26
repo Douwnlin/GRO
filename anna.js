@@ -751,6 +751,8 @@ Views.anna = {
     else if (AnnaUI.ask) { fill(ans, answerCard(AnnaUI.ask, closeAns)); ans.hidden = false; }
     galaxyPointer(cv, toggle, annaSettings, () => { if (AnnaUI.sel) drawPanel(); }, close);   // moving a planet doesn't open its panel
     space.onkeydown = e => { if (e.key === 'Escape') { if (!panel.hidden) close(); closeAns(); } };
+    // clicking off the chat box closes it, and the text bar with it (not while voice mode is listening)
+    space.onpointerdown = e => { if (bar.contains(e.target) || ans.contains(e.target)) return; if (!ans.hidden) closeAns(); if (AnnaUI.open && !AnnaUI.listening) setOpen(false); };
     Galaxy.focus = Galaxy.hover = '';
     startGalaxy(cv, null, tip);
   }

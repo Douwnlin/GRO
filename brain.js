@@ -118,7 +118,7 @@ const Brain = (() => {
       out.push('Routines: ' + (T.routines.map(r => { const a = periodStart(Date.now(), r.period); return r.name + ' ' + countIn(r, a, periodNext(a, r.period)) + '/' + r.target + ' per ' + r.period; }).join('; ') || 'none'));
       if (T.timers.length) out.push('Time since: ' + T.timers.map(x => x.name + ' ' + Math.floor((Date.now() - x.start) / 86400000) + ' days').join('; '));
     }
-    if (see.mail) out.push('Unread emails in the inbox: ' + (S.mail || []).filter(m => m.folder === 'inbox' && !m.read).length + ' (read_app mail shows them)');
+    if (see.mail) { const inbox = (S.mail || []).filter(m => m.folder === 'inbox'); out.push('Email inbox: ' + inbox.length + ' emails, ' + inbox.filter(m => !m.read).length + ' unread. These are counts only, and read emails matter too: call read_app with area mail to see them.'); }
     if (see.money) {
       const due = Calc.occurrences(S.money.items || [], new Date(t0 + 'T00:00'), new Date(shiftDay(t0, 30) + 'T00:00'));
       const pm = period(1, 0), byCat = Object.entries(spendIn(pm.from, pm.to)).map(([c, v]) => c + ' ' + moneyFmt(v.total)).join(', ');
@@ -212,6 +212,13 @@ const Brain = (() => {
           catch (e) { note = failed(e); Hands.note('Web search', note); }
           live = '';
         }
+      }
+      // small local models often answer about email without looking: the app reads it for them first
+      if (here && o.see.mail && /\b(e-?mails?|mails?|inbox|posteingang)\b/i.test(text)) {
+        const found = await Hands.readMail(text); outside = true; Hands.note('Read', 'mail');
+        if (Array.isArray(found)) mails.push(...found.slice(0, 3).map(m => m.id));
+        messages.push({ role: 'assistant', content: '', tool_calls: [{ id: 'call_mail', type: 'function', function: { name: 'read_app', arguments: '{"area":"mail"}' } }] },
+          { role: 'tool', tool_call_id: 'call_mail', content: JSON.stringify(found).slice(0, 40000) });
       }
       for (let round = 0; round < 6 && !error; round++) {
         wait();
