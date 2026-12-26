@@ -38,6 +38,10 @@ const Hands = (() => {
   const AREA_OF = { tasks: 'plan', notes: 'notes', track: 'track', mail: 'mail', money: 'money' };
   function read(area, search) {
     if (area === 'settings') return { language: S.lang, look: S.look.global, pages: Object.keys(Views), dayStart: hhmm(S.dayStart), dayEnd: hhmm(S.dayEnd) };
+    if (area === 'lists') return {
+      projects: see().plan ? S.projects.map(p => ({ name: p.name, sections: p.sections })) : undefined, labels: see().plan ? S.labels.map(l => l.name) : undefined,
+      mailFolders: see().mail ? (S.mailDirs || []).map(d => d.name) : undefined, deletedNotes: see().notes ? S.notes.filter(n => n.trashed).slice(0, 30).map(n => ({ id: n.id, title: cut(n.title || n.body, 80) })) : undefined,
+      drinks: DRINKS.flatMap(c => c[2].map(d => d[0])), languages: LANGS.filter(l => l.pack).map(l => l.name), colours: PALETTE, noteColours: NCOLORS.filter(Boolean), paymentCategories: CATS };
     if (!AREA_OF[area]) throw new Error('unknown area');
     if (!see()[AREA_OF[area]]) return { blocked: 'The person has not allowed Anna to read this. It can be ticked in Anna settings.' };
     const q = cut(search, 100);
@@ -46,10 +50,10 @@ const Hands = (() => {
     if (area === 'notes') return S.notes.filter(n => !n.trashed && has(q, noteText(n))).sort((a, b) => b.created - a.created).slice(0, 60).map(n => ({ id: n.id, title: cut(n.title, 120), text: cut(n.items ? n.items.map(i => (i.done ? '[x] ' : '[ ] ') + i.t).join('; ') : n.body, q ? 3000 : 600) }));
     if (area === 'mail') return findMail(q);
     if (area === 'money') return { currency: S.money.currency, balance: S.money.balance, net_worth: wealthTotals().net,
-      accounts: (S.money.accounts || []).map(a => ({ name: a.name, balance: a.balance, currency: a.currency })),
-      assets: (S.money.assets || []).map(a => ({ name: a.name, group: a.group, value: a.value, currency: a.currency })),
-      goals: (S.money.goals || []).map(g => ({ name: g.name, target: g.target })),
-      payments: (S.money.tx || []).filter(t => has(q, t.name, t.cat, t.date)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80).map(t => ({ date: t.date, name: t.name, amount: t.amount, currency: t.currency, category: t.cat })), items: (S.money.items || []).filter(i => has(q, i.name, i.cat)).slice(0, 150).map(i => ({ id: i.id, kind: i.kind, name: i.name, amount: i.amount, day: i.day, every: i.every, month: i.every === 'year' ? i.month : undefined, category: i.cat || undefined })) };
+      accounts: (S.money.accounts || []).map(a => ({ id: a.id, name: a.name, balance: a.balance, currency: a.currency })),
+      assets: (S.money.assets || []).map(a => ({ id: a.id, name: a.name, group: a.group, value: a.value, currency: a.currency })),
+      goals: (S.money.goals || []).map(g => ({ id: g.id, name: g.name, target: g.target })),
+      payments: (S.money.tx || []).filter(t => has(q, t.name, t.cat, t.date)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80).map(t => ({ id: t.id, date: t.date, name: t.name, amount: t.amount, currency: t.currency, category: t.cat })), items: (S.money.items || []).filter(i => has(q, i.name, i.cat)).slice(0, 150).map(i => ({ id: i.id, kind: i.kind, name: i.name, amount: i.amount, day: i.day, every: i.every, month: i.every === 'year' ? i.month : undefined, category: i.cat || undefined })) };
     const T = TK(), days = Object.keys(T.diary || {}).sort().slice(-7);
     return {
       routines: T.routines.map(r => { const a = periodStart(Date.now(), r.period); return { id: r.id, name: r.name, done: countIn(r, a, periodNext(a, r.period)), target: r.target, period: r.period }; }),
@@ -81,6 +85,7 @@ const Hands = (() => {
   const mail = (id, patch) => { const m = by(S.mail, id), undo = edit(m, patch); if (m.gmail) Gmail.changed(); return () => { undo(); if (m.gmail) Gmail.changed(); }; };
   const taskFields = a => pick({ title: a.title === undefined ? undefined : need(cut(a.title, 200), 'title'), due: a.due === undefined ? undefined : ymd(a.due), time: a.time === undefined ? undefined : hm(a.time),
     priority: a.priority === undefined ? undefined : Math.min(4, Math.max(1, num(a.priority, 'priority'))), desc: a.notes === undefined ? undefined : String(a.notes).slice(0, 2000), repeat: a.repeat === undefined ? undefined : repeatOf(a.repeat), mins: lengthOf(a),
+    remind: a.remind === undefined ? undefined : remindOf(a.remind),
     labels: a.labels === undefined ? undefined : [].concat(a.labels).join(',').split(',').map(x => cut(x, 30).replace(/^@/, '')).filter(Boolean).slice(0, 10) });
   // how long it takes, given as hours or minutes
   const lengthOf = a => { const m = a.mins !== undefined ? Number(a.mins) : a.hours !== undefined ? Number(a.hours) * 60 : NaN; return m > 0 ? Math.round(Math.min(720, Math.max(5, m))) : undefined; };
@@ -97,8 +102,10 @@ const Hands = (() => {
     'task.update': ['Change task', 'plan', a => { const t = by(tasks(), a.id), f = taskFields(a); if (a.project !== undefined) f.project = cut(a.project, 40) ? ensureProject(cut(a.project, 40)) : ''; if (a.section !== undefined) f.section = sectionIn(f.project === undefined ? t.project : f.project, a.section); if (f.repeat && !(f.due || t.due)) f.due = today(); (f.labels || []).forEach(n => ensureLabel(n)); return edit(t, f); }],
     'task.done': ['Complete task', 'plan', a => { const t = by(tasks(), a.id), done = a.done !== false; if (done && t.repeat && t.due) return edit(t, { due: Parse.nextDue(t.due, t.repeat) }); return edit(t, { done, doneAt: done ? Date.now() : 0 }); }],
     'task.delete': ['Delete task', 'plan', a => removed(tasks, a.id), true],
-    'note.add': ['Add note', 'notes', a => { need(a.text || a.title, 'text'); return added(notes, { id: uid(), title: cut(a.title, 200), body: String(a.text || '').slice(0, 10000), items: null, color: '', pinned: false, trashed: false, created: Date.now() }); }],
-    'note.update': ['Change note', 'notes', a => { const n = by(notes(), a.id); return edit(n, pick({ title: a.title === undefined ? undefined : cut(a.title, 200), body: a.text === undefined ? undefined : String(a.text).slice(0, 10000), items: a.text === undefined ? undefined : null })); }, true],
+    'note.add': ['Add note', 'notes', a => { need(a.text || a.title, 'text'); return added(notes, { id: uid(), title: cut(a.title, 200), body: a.checklist ? '' : String(a.text || '').slice(0, 10000), items: a.checklist ? listItems(a.text, []) : null, color: '', pinned: false, trashed: false, created: Date.now() }); }],
+    'note.update': ['Change note', 'notes', a => { const n = by(notes(), a.id); const patch = pick({ title: a.title === undefined ? undefined : cut(a.title, 200) });
+      if (a.text !== undefined && n.items) patch.items = listItems(a.text, n.items); else if (a.text !== undefined) patch.body = String(a.text).slice(0, 10000);
+      return edit(n, patch); }, true],
     'note.delete': ['Delete note', 'notes', a => edit(by(notes(), a.id), { trashed: true, trashedAt: Date.now() }), true],
     'money.add': ['Add money item', 'money', a => { const f = moneyFields(a); need(f.name, 'name'); need(f.amount, 'amount'); return added(money, { id: uid(), kind: oneOf(a.kind, ['in', 'out'], 'kind'), day: 1, every: 'month', month: new Date().getMonth() + 1, cat: '', ...f }); }],
     'money.update': ['Change money item', 'money', a => edit(by(money(), a.id), moneyFields(a)), true],
@@ -127,9 +134,106 @@ const Hands = (() => {
       const old = S.look.global[key]; S.look.global[key] = value; return () => { if (old === undefined) delete S.look.global[key]; else S.look.global[key] = old; }; }]
   };
 
+  // ---- the rest of the app: lists, projects, folders, note details, money, tracking, safe settings ----
+  // a checklist stays a checklist: one line per item, and an item keeps its tick unless the line says otherwise
+  function listItems(text, old) {
+    const left = old.slice();
+    return String(text || '').slice(0, 10000).split('\n').map(line => {
+      const m = /^\s*(?:[-*]\s*)?(?:\[( |x|X)?\])?\s*(.*)$/.exec(line), t = m[2].trim(); if (!t) return null;
+      const i = left.findIndex(x => x.t.trim().toLowerCase() === t.toLowerCase()), was = i < 0 ? null : left.splice(i, 1)[0];
+      return { t, done: m[1] !== undefined ? m[1].toLowerCase() === 'x' : !!(was && was.done) };
+    }).filter(Boolean);
+  }
+  function remindOf(v) {
+    if (v === null || v === '' || v === 'none') return null;
+    const n = Number(v), ok = REMINDS.filter(r => r[0] !== '').map(r => +r[0]); if (!ok.includes(n)) throw new Error('remind is minutes before: ' + ok.join(', '));
+    Remind.ask(); return n;
+  }
+  const named = (list, name, what) => { const want = cut(name, 60).toLowerCase(), x = list.find(i => i.name.toLowerCase() === want || i.id === name); if (!x) throw new Error('no ' + what + ' with that name. There are: ' + (list.map(i => i.name).join(', ') || 'none yet')); return x; };
+  const fresh = (list, name) => { const n = need(cut(name, 40), 'name'); if (list.some(x => x.name.toLowerCase() === n.toLowerCase())) throw new Error('that name is already used'); return n; };
+  const colourOf = (v, list) => { if (v === undefined) return undefined; const c = String(v || '').toLowerCase(); if (c && !list.includes(c)) throw new Error('colour must be one of ' + list.filter(Boolean).join(', ')); return c; };
+  // several edits made as one change, undone together and in reverse
+  const many = undos => () => undos.slice().reverse().forEach(u => u());
+  const gone = (get, set, item) => { const i = get().indexOf(item); set(get().filter(x => x !== item)); return () => { if (!get().includes(item)) { const l = get().slice(); l.splice(i, 0, item); set(l); } }; };
+  const projects = () => S.projects, labels = () => S.labels;
+  const money2 = v => Math.round(v * 100) / 100;
+  const cur = v => { const c = String(v || S.money.currency || 'EUR').toUpperCase(); return oneOf(c, ['EUR', 'GBP', 'USD', 'CHF'], 'currency'); };
+  // money changes also move the total at the top of the page, both ways
+  const settled = undo => { syncBalance(); return () => { undo(); syncBalance(); }; };
+  const account = a => named(MD().accounts, a.account !== undefined ? a.account : a.id !== undefined ? a.id : a.name, 'account');
+  const asset = a => named(MD().assets, a.id !== undefined ? a.id : a.name, 'asset');
+  const goal = a => named(MD().goals, a.id !== undefined ? a.id : a.name, 'goal');
+  const payment = a => by(MD().tx, a.id);
+  const assetFields = a => pick({ name: a.newName !== undefined ? need(cut(a.newName, 80), 'name') : undefined, group: a.group === undefined ? undefined : oneOf(a.group, ['material', 'static', 'liquid', 'debt'], 'group'), value: a.value === undefined ? undefined : Math.abs(num(a.value, 'value')),
+    currency: a.currency === undefined ? undefined : cur(a.currency), rate: a.rate === undefined ? undefined : num(a.rate, 'rate'), pay: a.pay === undefined ? undefined : Math.abs(num(a.pay, 'pay')) });
+  const clock = v => { const t = hm(v); need(t, 'time'); return toMin(t); };
+
+  Object.assign(OPS, {
+    'note.pin': ['Pin note', 'notes', a => edit(by(notes(), a.id), { pinned: a.pinned !== false })],
+    'note.color': ['Colour note', 'notes', a => edit(by(notes(), a.id), { color: colourOf(need(a.color, 'color') === 'none' ? '' : a.color, NCOLORS) })],
+    'note.check': ['Tick item', 'notes', a => { const n = by(notes(), a.id), want = need(cut(a.item, 200), 'item').toLowerCase(), list = n.items || [];
+      const x = list.find(i => i.t.trim().toLowerCase() === want) || (list.filter(i => i.t.toLowerCase().includes(want)).length === 1 ? list.find(i => i.t.toLowerCase().includes(want)) : null);
+      if (!x) throw new Error('no single item like that in the checklist'); return edit(x, { done: a.done !== false }); }],
+    'note.restore': ['Restore note', 'notes', a => edit(by(notes(), a.id), { trashed: false, trashedAt: 0 })],
+    'project.add': ['Add project', 'plan', a => { const name = fresh(projects(), a.name); ensureProject(name); const p = projOf(name); return () => { S.projects = S.projects.filter(x => x !== p); }; }],
+    'project.update': ['Change project', 'plan', a => { const p = named(projects(), a.name, 'project'), undos = [];
+      const colour = colourOf(a.color, PALETTE);
+      if (a.newName !== undefined && cut(a.newName, 40) !== p.name) { const next = cut(a.newName, 40).toLowerCase() === p.name.toLowerCase() ? cut(a.newName, 40) : fresh(projects(), a.newName); S.tasks.filter(t => t.project === p.name).forEach(t => undos.push(edit(t, { project: next }))); undos.push(edit(p, { name: next })); }
+      if (colour) undos.push(edit(p, { color: colour })); return many(undos); }, true],
+    'project.delete': ['Delete project', 'plan', a => { const p = named(projects(), a.name, 'project'), undos = S.tasks.filter(t => t.project === p.name).map(t => edit(t, { project: '', section: '' }));
+      undos.push(gone(projects, l => { S.projects = l; }, p)); return many(undos); }, true],
+    'label.add': ['Add label', 'plan', a => { const name = fresh(labels(), cut(a.name, 30).replace(/^@/, '').replace(/\s+/g, '_')); const l = ensureLabel(name, colourOf(a.color, PALETTE)); return () => { S.labels = S.labels.filter(x => x !== l); }; }],
+    'label.update': ['Change label', 'plan', a => { const l = named(labels(), a.name, 'label'), undos = [], colour = colourOf(a.color, PALETTE);
+      if (a.newName !== undefined) { const next = need(cut(a.newName, 30).replace(/^@/, '').replace(/\s+/g, '_'), 'newName'); if (next !== l.name) { if (labels().some(x => x !== l && x.name.toLowerCase() === next.toLowerCase())) throw new Error('that name is already used');
+        S.tasks.filter(t => t.labels.includes(l.name)).forEach(t => undos.push(edit(t, { labels: t.labels.map(n => (n === l.name ? next : n)) }))); undos.push(edit(l, { name: next })); } }
+      if (colour) undos.push(edit(l, { color: colour })); return many(undos); }, true],
+    'label.delete': ['Delete label', 'plan', a => { const l = named(labels(), a.name, 'label'), undos = S.tasks.filter(t => t.labels.includes(l.name)).map(t => edit(t, { labels: t.labels.filter(n => n !== l.name) }));
+      undos.push(gone(labels, x => { S.labels = x; }, l)); return many(undos); }, true],
+    'mail.unread': ['Mark as unread', 'mail', a => mail(a.id, { read: false })],
+    'mail.unstar': ['Remove star', 'mail', a => mail(a.id, { starred: false })],
+    'folder.add': ['Add mail folder', 'mail', a => added(mailDirs, { id: uid(), name: fresh(mailDirs(), a.name), color: colourOf(a.color, PALETTE) || '', parent: a.parent ? named(mailDirs(), a.parent, 'folder').id : '' })],
+    'folder.update': ['Change mail folder', 'mail', a => { const d = named(mailDirs(), a.name, 'folder'); return edit(d, pick({ name: a.newName === undefined || cut(a.newName, 40) === d.name ? undefined : fresh(mailDirs(), a.newName), color: colourOf(a.color, PALETTE) })); }, true],
+    'folder.delete': ['Delete mail folder', 'mail', a => { const d = named(mailDirs(), a.name, 'folder'), undos = mailDirs().filter(x => x.parent === d.id).map(x => edit(x, { parent: d.parent }));
+      S.mail.filter(m => m.dir === d.id).forEach(m => undos.push(edit(m, m.folder === 'filed' ? { dir: '', folder: 'archive' } : { dir: '' }))); undos.push(gone(mailDirs, l => { S.mailDirs = l; }, d)); return many(undos); }, true],
+    'account.add': ['Add account', 'money', a => settled(added(() => MD().accounts, { id: uid(), name: fresh(MD().accounts, a.name), currency: cur(a.currency), balance: money2(num(a.balance || 0, 'balance')), kind: 'bank' })), true],
+    'account.update': ['Change account', 'money', a => settled(edit(account(a), pick({ name: a.newName === undefined ? undefined : need(cut(a.newName, 40), 'name'), balance: a.balance === undefined ? undefined : money2(num(a.balance, 'balance')) }))), true],
+    'account.delete': ['Delete account and its payments', 'money', a => { const x = account(a), tx = MD().tx.filter(t => t.acc === x.id), undo = gone(() => MD().accounts, l => { MD().accounts = l; }, x); MD().tx = MD().tx.filter(t => t.acc !== x.id);
+      return settled(() => { undo(); MD().tx.push(...tx); }); }, true],
+    'payment.add': ['Add payment', 'money', a => { const x = account(a), v = money2(num(a.amount, 'amount')); need(v, 'amount');
+      const t = { id: uid(), acc: x.id, date: ymd(a.date) || today(), amount: v, currency: x.currency, name: need(cut(a.name, 80), 'name'), cat: a.category ? oneOf(a.category, [...CATS, 'Income', 'Transfer'], 'category') : v > 0 ? 'Income' : 'Other', src: 'manual' };
+      const was = x.balance; x.balance = money2(x.balance + v); MD().tx.push(t); return settled(() => { x.balance = was; MD().tx = MD().tx.filter(y => y !== t); }); }, true],
+    'payment.category': ['Sort payment', 'money', a => { const t = payment(a), cat = oneOf(a.category, [...CATS, 'Income', 'Transfer'], 'category'), key = shopKey(t.name);
+      const old = MD().tx.map(x => [x, x.cat]), rule = MD().rules[key]; setCategory(t, cat, !!a.remember);
+      return () => { old.forEach(([x, c]) => { x.cat = c; }); if (rule === undefined) delete MD().rules[key]; else MD().rules[key] = rule; }; }],
+    'payment.delete': ['Delete payment', 'money', a => { const t = payment(a), x = MD().accounts.find(y => y.id === t.acc), d = t.debt && MD().assets.find(y => y.id === t.debt), was = x && x.balance, owed = d && d.value, list = MD().tx.slice();
+      removeTx(t); return settled(() => { if (x) x.balance = was; if (d) d.value = owed; MD().tx = list; }); }, true],
+    'asset.add': ['Add asset or debt', 'money', a => { const f = assetFields(a); need(f.group, 'group'); need(f.value, 'value');
+      return added(() => MD().assets, { id: uid(), currency: cur(a.currency), rate: f.group === 'material' ? -10 : 0, pay: 0, ...f, name: need(cut(a.name, 80), 'name') }); }, true],
+    'asset.update': ['Change asset or debt', 'money', a => edit(asset(a), assetFields(a)), true],
+    'asset.delete': ['Delete asset or debt', 'money', a => gone(() => MD().assets, l => { MD().assets = l; }, asset(a)), true],
+    'goal.add': ['Add money goal', 'money', a => added(() => MD().goals, { id: uid(), name: fresh(MD().goals, a.name), target: Math.max(1, num(a.target, 'target')) })],
+    'goal.update': ['Change money goal', 'money', a => edit(goal(a), pick({ name: a.newName === undefined ? undefined : need(cut(a.newName, 40), 'name'), target: a.target === undefined ? undefined : Math.max(1, num(a.target, 'target')) })), true],
+    'goal.delete': ['Delete money goal', 'money', a => gone(() => MD().goals, l => { MD().goals = l; }, goal(a)), true],
+    'routine.update': ['Change routine', 'track', a => edit(by(TK().routines, a.id), pick({ name: a.name === undefined ? undefined : need(cut(a.name, 80), 'name'), target: a.target === undefined ? undefined : Math.max(1, num(a.target, 'target')), period: a.period === undefined ? undefined : oneOf(a.period, ['day', 'week', 'month'], 'period') })), true],
+    'timer.update': ['Rename timer', 'track', a => edit(by(TK().timers, a.id), { name: need(cut(a.name, 80), 'name') }), true],
+    'measure.add': ['Add measurement', 'track', a => added(() => TK().metrics, { id: uid(), name: need(cut(a.name, 80), 'name'), unit: cut(a.unit, 12), agg: 'last', goal: a.goal === undefined ? null : num(a.goal, 'goal'), entries: [] })],
+    'measure.delete': ['Delete measurement', 'track', a => removed(() => TK().metrics, a.id), true],
+    'drink.add': ['Add drink', 'track', a => { const want = need(cut(a.name, 60), 'name').toLowerCase(), all = DRINKS.flatMap(([, sizes, ds]) => ds.map(d => drinkFood(d, sizes)));
+      const near = all.filter(d => d.name.toLowerCase().includes(want)), d = all.find(x => x.name.toLowerCase() === want) || (near.length === 1 ? near[0] : null);
+      if (!d) throw new Error('not one drink in the library. ' + (near.length ? 'Did you mean: ' + near.map(x => x.name).join(', ') : 'Read area lists for the names, or use food.add'));
+      const ml = a.ml === undefined ? d.portions[0][1] : Math.max(1, Math.min(5000, num(a.ml, 'ml'))), D = dayEdit(ymd(a.date) || today());
+      return added(() => D.food, Object.assign(makeRecord(d, ml, oneOf(a.meal || mealNow(), ['b', 'l', 'd', 's'], 'meal')), { ml: true })); }],
+    'targets.set': ['Change daily targets', 'track', a => { const next = Object.assign({}, TK().goals); let any = false;
+      for (const k of ['kcal', 'p', 'c', 'f', 'water']) if (a[k] !== undefined) { next[k] = a[k] === null || a[k] === '' ? null : Math.max(0, num(a[k], k)); any = true; }
+      if (!any) throw new Error('give kcal, p, c, f or water'); return edit(TK(), { goals: next }); }, true],
+    'day.hours': ['Change calendar hours', '', a => { const from = a.start === undefined ? S.dayStart : clock(a.start), to = a.end === undefined ? S.dayEnd : clock(a.end); if (to <= from) throw new Error('end must be after start'); return edit(S, { dayStart: from, dayEnd: to }); }],
+    'language.set': ['Change language', '', a => { const l = LANGS.find(x => x.pack && [x.code, x.name.toLowerCase(), x.native.toLowerCase()].includes(String(a.language || a.code || '').toLowerCase()));
+      if (!l) throw new Error('language must be one of ' + LANGS.filter(x => x.pack).map(x => x.name).join(', ')); const old = S.lang; setLanguage(l.code); return () => setLanguage(old); }, true]
+  });
+
   // A short line saying exactly what would change, using the item's current name.
   function detail(op, a) {
-    const lists = { task: S.tasks, note: S.notes, money: S.money.items, routine: TK().routines, timer: TK().timers, measure: TK().metrics, mail: S.mail };
+    const lists = { task: S.tasks, note: S.notes, money: S.money.items, routine: TK().routines, timer: TK().timers, measure: TK().metrics, mail: S.mail, account: S.money.accounts, asset: S.money.assets, goal: S.money.goals, payment: S.money.tx };
     const item = a.id && (lists[op.split('.')[0]] || []).find(x => x.id === a.id);
     const name = item ? item.title || item.name || item.subject || cut(item.body, 60) : '';
     const rest = Object.entries(a).filter(([k]) => !['op', 'id'].includes(k)).map(([k, v]) => k + ': ' + cut(v, 80)).join(', ');
@@ -162,7 +266,7 @@ const Hands = (() => {
       const args = Object.assign({}, c); delete args.op;
       const kind = c.op.split('.')[0];
       if ((kind === 'task' || kind === 'note') && !c.op.endsWith('.add')) {
-        const list = kind === 'task' ? S.tasks : S.notes.filter(n => !n.trashed);
+        const list = kind === 'task' ? S.tasks : S.notes.filter(n => !n.trashed === (c.op !== 'note.restore'));
         if (!list.some(x => x.id === args.id)) {
           const want = String(args.id || args.match || (c.op.endsWith('.update') ? '' : args.title) || '').trim().toLowerCase();
           const same = want ? list.filter(x => String(x.title || '').toLowerCase() === want) : [];
@@ -183,10 +287,16 @@ const Hands = (() => {
   }
 
   const TOOLS = [
-    { type: 'function', function: { name: 'read_app', description: 'Read items from GRO with their ids. Use before changing or deleting an existing item.', parameters: { type: 'object', properties: { area: { type: 'string', enum: ['tasks', 'notes', 'mail', 'money', 'track', 'settings'] }, search: { type: 'string', description: 'optional words to filter by' } }, required: ['area'] } } },
+    { type: 'function', function: { name: 'read_app', description: 'Read items from GRO with their ids. Use before changing or deleting an existing item.', parameters: { type: 'object', properties: { area: { type: 'string', enum: ['tasks', 'notes', 'mail', 'money', 'track', 'settings', 'lists'] }, search: { type: 'string', description: 'optional words to filter by' } }, required: ['area'] } } },
     { type: 'function', function: { name: 'change_app', description: ['Make changes in GRO. Operations and their fields:',
-      'task.add{title,due?YYYY-MM-DD,time?HH:MM,hours?,priority?1-4,project?,section?,labels?,repeat?,notes?}; task.update{id,title?,due?,time?,hours?,priority?,project?,section?,labels?,repeat?,notes?} (repeat is words like "every monday"); task.done{id,done?}; task.delete{id}. A calendar entry is a task with due and time.',
-      'note.add{title?,text}; note.update{id,title?,text?}; note.delete{id}',
+      'task.add{title,due?YYYY-MM-DD,time?HH:MM,hours?,priority?1-4,project?,section?,labels?,repeat?,notes?}; task.update{id,title?,due?,time?,hours?,priority?,project?,section?,labels?,repeat?,notes?} (repeat is words like "every monday", remind is minutes before: 0|5|10|30|60|1440); task.done{id,done?}; task.delete{id}. A calendar entry is a task with due and time.',
+      'note.add{title?,text,checklist?}; note.update{id,title?,text?} (for a checklist give every line, "[x] " marks a ticked one); note.check{id,item,done}; note.pin{id,pinned}; note.color{id,color}; note.delete{id}; note.restore{id}',
+      'project.add{name}; project.update{name,newName?,color?}; project.delete{name}; label.add{name,color?}; label.update{name,newName?,color?}; label.delete{name}',
+      'folder.add{name,parent?}; folder.update{name,newName?,color?}; folder.delete{name} (mail folders); mail.unread{id}; mail.unstar{id}',
+      'account.add{name,currency,balance}; account.update{name,newName?,balance?}; account.delete{name}; payment.add{account,amount (negative is spending),name,date?,category?}; payment.category{id,category,remember?}; payment.delete{id}',
+      'asset.add{group:material|static|liquid|debt,name,value,currency?,rate?,pay?}; asset.update{id,newName?,value?,rate?,pay?}; asset.delete{id}; goal.add{name,target}; goal.update{id,newName?,target?}; goal.delete{id}',
+      'routine.update{id,name?,target?,period?}; timer.update{id,name}; measure.add{name,unit?,goal?}; measure.delete{id}; drink.add{name,ml?,meal?,date?}; targets.set{kcal?,p?,c?,f?,water?}; day.hours{start?,end?} HH:MM; language.set{language}',
+      'Project, label, folder and drink names and the allowed colours and categories come from read_app area lists.',
       'money.add{kind:in|out,name,amount,day?,every?month|year,month?,category?}; money.update{id,...}; money.delete{id}; money.balance{amount}',
       'routine.add{name,target,period:day|week|month}; routine.log{id}; routine.delete{id}; timer.add{name}; timer.reset{id}; timer.delete{id}; measure.log{id,value}',
       'food.add{name,kcal,meal:b|l|d|s}; water.add{glasses}; mail.read{id}; mail.star{id}; mail.archive{id}; mail.trash{id}; mail.move{id,folder}',
