@@ -3,7 +3,7 @@
 const Speech = (() => {
   const STT = 'Systran/faster-whisper-small';
   const VOICES = { de: ['speaches-ai/piper-de_DE-kerstin-low', 'kerstin'], en: ['speaches-ai/piper-en_GB-alba-medium', 'alba'] };
-  let checked = 0, up = false, live = null, waiting = false, audio = null, playing = null, turn = 0, meter = null, wave = null, beat = 0, glow = 0, seen = 0, marks = [], own = null;
+  let checked = 0, up = false, live = null, waiting = false, audio = null, playing = null, turn = 0, meter = null, wave = null, beat = 0, glow = 0, seen = 0, marks = [], own = null, gain = null;
   // only ever an address on this computer
   const base = () => {
     try { const u = new URL(anna().voice.server || 'http://localhost:8000'); return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) ? u.origin : ''; } catch (e) { return ''; }
@@ -158,10 +158,13 @@ const Speech = (() => {
     const synth = window.speechSynthesis; if (!synth) return Promise.resolve();
     const voice = synth.getVoices().filter(v => v.localService && v.lang.slice(0, 2) === lang).sort((a, b) => /female|zira|hedda|katja|hazel|susan/i.test(b.name) - /female|zira|hedda|katja|hazel|susan/i.test(a.name))[0];
     if (!voice) return Promise.resolve();
-    const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; AnnaUI.speaking = true; own = { from: from || 0, t0: performance.now(), at: 0, len: text.length };
+    const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; u.volume = loudness(); AnnaUI.speaking = true; own = { from: from || 0, t0: performance.now(), at: 0, len: text.length };
     u.onstart = u.onboundary = e => { beat = 0.85; if (own && e.charIndex) own.at = e.charIndex; };
     return new Promise(res => { u.onend = u.onerror = () => { AnnaUI.speaking = false; res(); }; synth.speak(u); });
   }
+  // how loud she speaks, 0 to 1, as set in Anna's settings; the sun's glow is measured before this
+  const loudness = () => { const v = anna().voice.volume; return v === undefined ? 1 : Math.max(0, Math.min(1, +v || 0)); };
+  function setVolume() { if (gain) gain.gain.value = loudness(); }
   // how much of the reply has been said, 0 to 1
   function progress() {
     if (own) return AnnaUI.speaking ? own.from + (1 - own.from) * Math.min(1, Math.max(own.at, (performance.now() - own.t0) * 0.013) / own.len) : 0;
@@ -184,7 +187,8 @@ const Speech = (() => {
         audio = audio || new AudioContext(); await audio.resume();
         const sound = stretch(await audio.decodeAudioData(await r.arrayBuffer()), list[n].text);
         if (mine !== turn) return;   // you started talking again, or a newer reply came
-        if (!meter) { meter = audio.createAnalyser(); meter.fftSize = 1024; wave = new Float32Array(meter.fftSize); meter.connect(audio.destination); }
+        if (!meter) { meter = audio.createAnalyser(); meter.fftSize = 1024; wave = new Float32Array(meter.fftSize); gain = audio.createGain(); meter.connect(gain); gain.connect(audio.destination); }
+        setVolume();
         const node = audio.createBufferSource(); node.buffer = sound; node.connect(meter);
         last = new Promise(done => { node.onended = done; });
         when = Math.max(audio.currentTime + 0.02, when); node.start(when); marks.push({ at: when, length: sound.duration, from: part(n), to: part(n + 1) }); when += sound.duration + list[n].pause;
@@ -198,5 +202,5 @@ const Speech = (() => {
     }
     await last; if (mine === turn) AnnaUI.speaking = false;
   }
-  return { available, record, cancel, unlock, say, hush, level, progress };
+  return { available, record, cancel, unlock, say, hush, level, progress, setVolume };
 })();
