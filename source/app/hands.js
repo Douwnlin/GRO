@@ -8,7 +8,21 @@ const Hands = (() => {
   const hm = v => { if (v && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Error('time must be HH:MM'); return v || ''; };
   const by = (list, id) => { const x = (list || []).find(i => i.id === id); if (!x) throw new Error('no item with that id'); return x; };
   const oneOf = (v, list, what) => { if (!list.includes(v)) throw new Error(what + ' must be one of ' + list.join(', ')); return v; };
-  const has = (q, ...parts) => !q || parts.join(' ').toLowerCase().includes(q.toLowerCase());
+  // every word of the search, in any order: models search with phrases that never appear word for word
+  const has = (q, ...parts) => { const all = parts.join(' ').toLowerCase(); return String(q || '').toLowerCase().split(/\s+/).every(w => all.includes(w)); };
+  // words that say where to look or what kind of thing is wanted, not what is in the email
+  const FILLER = /^(the|a|an|at|of|on|in|to|for|from|about|and|or|my|me|is|email|e-mail|mail|mails|emails|message|inbox|folder|latest|newest|recent|new|last|unread|client|der|die|das|von|über|nachricht|posteingang)$/;
+  // the emails that match most of the search come first; when nothing matches, the newest ones are offered instead
+  function findMail(q) {
+    const all = (S.mail || []).filter(m => m.folder !== 'trash').sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    if (!all.length) return { found: 0, note: 'There is no email on this device. Ask the person to open Mail and press Refresh, or Reconnect.' };
+    const words = [...new Set(q.toLowerCase().split(/[^\p{L}\p{N}@.-]+/u).filter(w => w.length > 1 && !FILLER.test(w)))];
+    const score = m => { const text = [m.subject, m.from, m.addr, m.body].join(' ').toLowerCase(); return words.filter(w => text.includes(w)).length; };
+    const hits = all.map(m => [score(m), m]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+    const list = (hits.length ? hits : all.filter(m => m.folder !== 'sent')).slice(0, 40);
+    return list.map(m => ({ id: m.id, from: cut(m.from, 60), subject: cut(m.subject, 160), date: m.date, folder: m.folder, unread: m.read ? undefined : true, text: cut(m.body, q ? 2000 : 300),
+      match: words.length && !hits.length ? 'nothing matched the search: these are the newest emails' : undefined }));
+  }
   const see = () => Brain.options().see;
 
   // ---- reading ----
@@ -21,8 +35,7 @@ const Hands = (() => {
     if (area === 'tasks') return S.tasks.filter(t => has(q, t.title, t.desc, t.project, t.labels.join(' '))).sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 150)
       .map(t => ({ id: t.id, title: cut(t.title, 120), due: t.due || undefined, time: t.time || undefined, priority: t.priority, project: t.project || undefined, section: t.section || undefined, labels: t.labels.length ? t.labels : undefined, notes: cut(t.desc, 200) || undefined, repeats: t.repeat ? repeatText(t.repeat) : undefined, done: t.done || undefined }));
     if (area === 'notes') return S.notes.filter(n => !n.trashed && has(q, noteText(n))).sort((a, b) => b.created - a.created).slice(0, 60).map(n => ({ id: n.id, title: cut(n.title, 120), text: cut(n.items ? n.items.map(i => (i.done ? '[x] ' : '[ ] ') + i.t).join('; ') : n.body, q ? 3000 : 600) }));
-    if (area === 'mail') return (S.mail || []).filter(m => m.folder !== 'trash' && has(q, m.subject, m.from, m.addr, m.body)).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 40)
-      .map(m => ({ id: m.id, from: cut(m.from, 60), subject: cut(m.subject, 160), date: m.date, folder: m.folder, unread: m.read ? undefined : true, text: cut(m.body, q ? 2000 : 300) }));
+    if (area === 'mail') return findMail(q);
     if (area === 'money') return { currency: S.money.currency, balance: S.money.balance, net_worth: wealthTotals().net,
       accounts: (S.money.accounts || []).map(a => ({ name: a.name, balance: a.balance, currency: a.currency })),
       assets: (S.money.assets || []).map(a => ({ name: a.name, group: a.group, value: a.value, currency: a.currency })),
@@ -44,7 +57,8 @@ const Hands = (() => {
     const whole = async (m, max) => { const t = await Gmail.fullText(m); return { id: m.id, from: cut(m.from, 60), address: m.addr, subject: cut(m.subject, 160), date: m.date, folder: m.folder, text: String(t.text || '').slice(0, max), only_preview: t.preview ? 'Gmail is not connected right now, so this is only the preview.' : undefined }; };
     if (id) return whole(by(S.mail, id), 9000);
     const found = read('mail', search), out = [];
-    for (let i = 0; i < found.length; i++) out.push(i < 3 ? await whole(by(S.mail, found[i].id), 2500) : found[i]);
+    if (!Array.isArray(found)) return found;
+    for (let i = 0; i < found.length; i++) out.push(i < 3 ? Object.assign(await whole(by(S.mail, found[i].id), 2500), { match: found[i].match }) : found[i]);
     return out;
   }
 
