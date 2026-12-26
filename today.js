@@ -22,7 +22,7 @@ const pxMin = () => ({ small: 0.9, default: 1.2, tall: 1.8 }[X('today', 'zoom', 
 
 // ---- Day / Week / Month / Year ----
 const CAL_MODES = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
-const calMode = () => S.calMode || 'day';
+const calMode = () => TodayUI.mode || 'week'; // Week on every launch; the Day/Month choice lasts until the app is closed.
 const mondayOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const DAYN_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // date -> tasks that land on it (repeating tasks recur forward), for a visible range
@@ -42,9 +42,9 @@ function calStep(n) {
   else if (m === 'month') { d.setDate(1); d.setMonth(d.getMonth() + n); } else { d.setDate(1); d.setFullYear(d.getFullYear() + n); }
   const y = Parse.ymd(d); TodayUI.date = y === today() ? '' : y; TodayUI.proposal = null; commit();
 }
-const calSetMode = m => { S.calMode = m; TodayUI.proposal = null; commit(); };
-const calOpenDay = ymd => { S.calMode = 'day'; TodayUI.date = ymd === today() ? '' : ymd; TodayUI.proposal = null; commit(); };
-const calOpenMonth = ymd => { S.calMode = 'month'; TodayUI.date = ymd === today() ? '' : ymd; commit(); };
+const calSetMode = m => { TodayUI.mode = m; TodayUI.proposal = null; commit(); };
+const calOpenDay = ymd => { TodayUI.mode = 'day'; TodayUI.date = ymd === today() ? '' : ymd; TodayUI.proposal = null; commit(); };
+const calOpenMonth = ymd => { TodayUI.mode = 'month'; TodayUI.date = ymd === today() ? '' : ymd; commit(); };
 function calTitle(mode, d) {
   const f = (x, o) => x.toLocaleDateString(LC(), o);
   if (mode === 'day') return f(d, { weekday: 'long', day: 'numeric', month: 'long' });

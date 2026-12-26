@@ -1,7 +1,7 @@
 // Tasks page, modelled on Todoist: sidebar (Today, Upcoming, Labels, Favorites, Projects),
 // inline "Add task" forms, natural-language quick add, sub-tasks, sections, board layout, recurring dates,
 // task detail with comments, Quick Add on the Q key. Same layout and behaviour; GRO keeps its own look.
-const TaskUI = { view: 'today', adding: null, collapsed: {}, addingLabel: false, addingProject: false, addingSection: false, fl: true, upDays: 30, q: '', focus: false };
+const TaskUI = { view: 'upcoming', adding: null, collapsed: {}, addingLabel: false, addingProject: false, addingSection: false, fl: true, upDays: 30, q: '', focus: false };
 const PCOL = { 1: 'var(--p1)', 2: 'var(--p2)', 3: 'var(--p3)', 4: 'var(--p4)' };
 const PALETTE = ['#d1453b', '#eb8909', '#2a9d5c', '#246fe0', '#884dff', '#e05194', '#14aaf5'];
 const REPEATS = [['', 'Does not repeat'], ['day', 'Every day'], ['weekday', 'Every weekday'], ['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year']];
@@ -200,7 +200,7 @@ function viewData(view) {
 Views.tasks = {
   render(root) {
     const V = TaskUI.view;
-    if (V.startsWith('project:') && !projOf(V.slice(8))) TaskUI.view = 'today';
+    if (V.startsWith('project:') && !projOf(V.slice(8))) TaskUI.view = 'upcoming';
     const t0 = today(), open = S.tasks.filter(t => !t.done);
     const go = id => { TaskUI.view = id; TaskUI.adding = null; commit(); };
     // Projects and labels can be dragged into a new order; the order is saved.
@@ -249,12 +249,12 @@ Views.tasks = {
       el('span', { class: 'grow' }),
       TaskUI.view.startsWith('label:') ? (() => { const n = TaskUI.view.slice(6), l = ensureLabel(n); return [
         el('input', { type: 'color', title: 'Label colour', value: /^#/.test(l.color) ? l.color : '#4a5bd8', onchange: e => { l.color = e.target.value; commit(); } }),
-        el('button', { class: 'ghost', title: 'Delete label', onclick: () => { S.labels = S.labels.filter(x => x.name !== n); S.tasks.forEach(t => { t.labels = t.labels.filter(x => x !== n); }); TaskUI.view = 'today'; commit(); } }, '🗑')]; })() : null,
+        el('button', { class: 'ghost', title: 'Delete label', onclick: () => { S.labels = S.labels.filter(x => x.name !== n); S.tasks.forEach(t => { t.labels = t.labels.filter(x => x !== n); }); TaskUI.view = 'upcoming'; commit(); } }, '🗑')]; })() : null,
       p ? [el('button', { class: 'ghost star' + (p.fav ? ' on' : ''), title: p.fav ? 'Remove from favorites' : 'Add to favorites', onclick: () => { p.fav = !p.fav; commit(); } }, p.fav ? '★' : '☆'),
         el('div', { class: 'seg' }, ['list', 'board'].map(l => el('button', { class: (p.layout || 'list') === l ? 'on' : '', onclick: () => { p.layout = l; commit(); } }, l === 'list' ? '☰ List' : '▥ Board'))),
         el('button', { class: 'ghost', title: 'Delete project', onclick: () => {
           S.projects = S.projects.filter(x => x !== p); S.tasks.forEach(t => { if (t.project === p.name) { t.project = ''; t.section = ''; } });
-          toast('Project removed. Its tasks are kept, without a project.'); TaskUI.view = 'today'; commit();
+          toast('Project removed. Its tasks are kept, without a project.'); TaskUI.view = 'upcoming'; commit();
         } }, '🗑')] : null,
       TaskUI.view === 'done' && total ? el('button', { onclick: () => { S.tasks = S.tasks.filter(t => !t.done); commit(); } }, 'Clear completed') : null);
 
@@ -408,7 +408,7 @@ function editList(kind, name) {
     const remove = () => {
       if (project) { S.projects = S.projects.filter(x => x !== item); S.tasks.forEach(t => { if (t.project === item.name) { t.project = ''; t.section = ''; } }); toast('Project removed. Its tasks are kept, without a project.'); }
       else { S.labels = S.labels.filter(x => x !== item); S.tasks.forEach(t => { t.labels = t.labels.filter(l => l !== item.name); }); }
-      done(TaskUI.view === kind + ':' + item.name ? 'today' : TaskUI.view);
+      done(TaskUI.view === kind + ':' + item.name ? 'upcoming' : TaskUI.view);
     };
     setTimeout(() => { input.focus(); input.select(); }, 30);
     return el('form', { class: 'dlg-body', onsubmit: submit }, el('h2', {}, project ? 'Edit project' : 'Edit label'), input,
