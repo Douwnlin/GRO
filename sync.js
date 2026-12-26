@@ -86,11 +86,17 @@
     return c;
   };
   const payload = () => stable(shared());
+  const devId = () => { let v = localStorage.getItem('gro-device'); if (!v) { v = hex(crypto.getRandomValues(new Uint8Array(12))); localStorage.setItem('gro-device', v); } return v; };
+  const devName = () => window.groDesktop ? 'Windows app' : /Android/.test(navigator.userAgent) ? 'Android phone' : /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone or iPad' : 'Web browser';
+  // Sync stops on this device when another one removed it or moved to a new passphrase.
+  function cutOff(text) { S.sync = null; aesKey = null; hangUp(); clearInterval(tick); clearTimeout(pushT); save(); notify(); toast(text); }
   async function call(method, body, query) {
     const c = S.sync, ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
     try {
-      const r = await fetch(c.url + '/v1/' + c.id + (query || ''), { method, headers: { authorization: 'Bearer ' + c.tok, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, cache: 'no-store', credentials: 'omit' });
+      const r = await fetch(c.url + '/v1/' + c.id + (query || ''), { method, headers: { authorization: 'Bearer ' + c.tok, 'x-gro-device': devId(), 'x-gro-name': devName(), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, cache: 'no-store', credentials: 'omit' });
       let j = {}; try { j = await r.json(); } catch (e) {}
+      if (r.status === 403 && j.error === 'removed') { cutOff('This device was removed from sync.'); throw new Error('This device was removed from sync.'); }
+      if (r.status === 410) { cutOff('Sync moved to a new passphrase. Enter it under Settings, Sync.'); throw new Error('Sync moved to a new passphrase. Enter it under Settings, Sync.'); }
       return { status: r.status, j };
     } finally { clearTimeout(to); }
   }
@@ -267,6 +273,22 @@
       const c = S.sync; if (!c) return;
       if (wipe) { try { await call('DELETE'); } catch (e) {} }
       S.sync = null; aesKey = null; hangUp(); clearInterval(tick); clearTimeout(pushT); st.err = ''; st.conflict = null; save(); notify();
+    },
+    async devices() {
+      const r = await call('GET', null, '?devices=1'); if (r.status !== 200 || !Array.isArray(r.j.devices)) throw new Error('The server cannot list devices yet.');
+      return r.j.devices.map(d => Object.assign(d, { me: d.id === devId() }));
+    },
+    async removeDevice(id) { const r = await call('DELETE', null, '?device=' + encodeURIComponent(id)); if (r.status !== 200) throw new Error('The server answered ' + r.status + '.'); },
+    async lostDevice(pass) {
+      if (String(pass).length < 12) throw new Error('Use at least 12 characters for the sync passphrase.');
+      const url = S.sync.url, d = await derive(pass), old = S.sync;
+      if (d.id === old.id) throw new Error('Choose a passphrase you have not used before.');
+      await syncNow(); if (st.err) throw new Error(st.err);
+      S.sync = Object.assign({}, old, { id: d.id, tok: d.tok }); let free; try { free = await call('GET'); } finally { S.sync = old; }
+      if (free.status !== 404) throw new Error('Choose a passphrase you have not used before.');
+      const r = await call('DELETE', null, '?retire=1'); if (r.status !== 200 || !r.j.retired) throw new Error('The server answered ' + r.status + '.');
+      S.sync = null; aesKey = null; hangUp(); clearInterval(tick); clearTimeout(pushT); save();
+      await this.enable(url, pass);
     },
     syncNow,
     resolve: showConflict

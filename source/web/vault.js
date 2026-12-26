@@ -30,6 +30,13 @@
   // The lock screen appears before the app loads, so it carries its own small translation table. The language is read from a plain, non-secret copy.
   const VT = {"Protect your GRO data": ["Schütze deine GRO-Daten", "Protege tus datos de GRO", "Protégez vos données GRO", "Proteggi i tuoi dati GRO", "Proteja os seus dados do GRO", "Защитите свои данные GRO", "保护你的 GRO 数据"], "Choose a passphrase. Your data is encrypted on this device with it, so nobody who gets hold of the device or the browser files can read it.": ["Wähle eine Passphrase. Damit werden deine Daten auf diesem Gerät verschlüsselt, sodass niemand sie lesen kann, der an das Gerät oder die Browserdateien gelangt.", "Elige una frase de contraseña. Con ella tus datos se cifran en este dispositivo, así que nadie que consiga el dispositivo o los archivos del navegador podrá leerlos.", "Choisissez une phrase secrète. Vos données sont chiffrées avec elle sur cet appareil : personne ne pourra les lire, même en accédant à l’appareil ou aux fichiers du navigateur.", "Scegli una passphrase. Con essa i tuoi dati vengono cifrati su questo dispositivo, quindi nessuno che ottenga il dispositivo o i file del browser potrà leggerli.", "Escolha uma frase-passe. Com ela os seus dados são cifrados neste dispositivo, por isso ninguém que aceda ao dispositivo ou aos ficheiros do navegador os consegue ler.", "Придумайте парольную фразу. Ею данные шифруются на этом устройстве, поэтому никто, получивший доступ к устройству или файлам браузера, не сможет их прочитать.", "请设置一个口令。你的数据会在此设备上用它加密，即使有人拿到设备或浏览器文件也无法读取。"], "There is no recovery: if you forget the passphrase, the data cannot be opened. Use at least 10 characters, ideally a few words.": ["Es gibt keine Wiederherstellung: Wenn du die Passphrase vergisst, lassen sich die Daten nicht mehr öffnen. Nimm mindestens 10 Zeichen, am besten ein paar Wörter.", "No hay recuperación: si olvidas la frase, los datos no se podrán abrir. Usa al menos 10 caracteres, mejor varias palabras.", "Il n’y a pas de récupération : si vous oubliez la phrase, les données ne pourront plus être ouvertes. Utilisez au moins 10 caractères, idéalement quelques mots.", "Non esiste recupero: se dimentichi la passphrase, i dati non si potranno aprire. Usa almeno 10 caratteri, meglio qualche parola.", "Não há recuperação: se esquecer a frase-passe, os dados não podem ser abertos. Use pelo menos 10 carateres, de preferência algumas palavras.", "Восстановления нет: если вы забудете фразу, данные открыть не удастся. Используйте не менее 10 символов, лучше несколько слов.", "无法找回：忘记口令后数据将无法打开。请至少使用 10 个字符，最好是几个单词。"], "New passphrase": ["Neue Passphrase", "Nueva frase de contraseña", "Nouvelle phrase secrète", "Nuova passphrase", "Nova frase-passe", "Новая парольная фраза", "新口令"], "Repeat passphrase": ["Passphrase wiederholen", "Repite la frase de contraseña", "Répétez la phrase secrète", "Ripeti la passphrase", "Repita a frase-passe", "Повторите парольную фразу", "再次输入口令"], "Encrypt and start": ["Verschlüsseln und starten", "Cifrar y empezar", "Chiffrer et démarrer", "Cifra e inizia", "Cifrar e começar", "Зашифровать и начать", "加密并开始"], "Use at least 10 characters.": ["Verwende mindestens 10 Zeichen.", "Usa al menos 10 caracteres.", "Utilisez au moins 10 caractères.", "Usa almeno 10 caratteri.", "Use pelo menos 10 carateres.", "Используйте не менее 10 символов.", "请至少使用 10 个字符。"], "The two passphrases are different.": ["Die beiden Passphrasen stimmen nicht überein.", "Las dos frases de contraseña son distintas.", "Les deux phrases secrètes sont différentes.", "Le due passphrase sono diverse.", "As duas frases-passe são diferentes.", "Парольные фразы не совпадают.", "两次输入的口令不一致。"], "That passphrase is too easy to guess.": ["Diese Passphrase ist zu leicht zu erraten.", "Esa frase de contraseña es demasiado fácil de adivinar.", "Cette phrase secrète est trop facile à deviner.", "Questa passphrase è troppo facile da indovinare.", "Esta frase-passe é demasiado fácil de adivinhar.", "Эту парольную фразу слишком легко угадать.", "这个口令太容易被猜到。"], "That passphrase is too common.": ["Diese Passphrase ist zu verbreitet.", "Esa frase de contraseña es demasiado común.", "Cette phrase secrète est trop courante.", "Questa passphrase è troppo comune.", "Esta frase-passe é demasiado comum.", "Эта парольная фраза слишком распространена.", "这个口令太常见了。"], "Use more different characters.": ["Verwende mehr verschiedene Zeichen.", "Usa más caracteres distintos.", "Utilisez plus de caractères différents.", "Usa più caratteri diversi.", "Use mais carateres diferentes.", "Используйте больше разных символов.", "请使用更多不同的字符。"], "Working…": ["Einen Moment …", "Un momento…", "Un instant…", "Un momento…", "Um momento…", "Подождите…", "请稍候…"], "Something went wrong.": ["Etwas ist schiefgelaufen.", "Algo salió mal.", "Une erreur s’est produite.", "Qualcosa è andato storto.", "Algo correu mal.", "Что-то пошло не так.", "出错了。"], "GRO is locked": ["GRO ist gesperrt", "GRO está bloqueado", "GRO est verrouillé", "GRO è bloccato", "O GRO está bloqueado", "GRO заблокирован", "GRO 已锁定"], "Enter your passphrase to open your data.": ["Gib deine Passphrase ein, um deine Daten zu öffnen.", "Introduce tu frase de contraseña para abrir tus datos.", "Saisissez votre phrase secrète pour ouvrir vos données.", "Inserisci la passphrase per aprire i tuoi dati.", "Introduza a sua frase-passe para abrir os seus dados.", "Введите парольную фразу, чтобы открыть данные.", "输入口令以打开你的数据。"], "Passphrase": ["Passphrase", "Frase de contraseña", "Phrase secrète", "Passphrase", "Frase-passe", "Парольная фраза", "口令"], "Unlock": ["Entsperren", "Desbloquear", "Déverrouiller", "Sblocca", "Desbloquear", "Разблокировать", "解锁"], "Wrong passphrase.": ["Falsche Passphrase.", "Frase de contraseña incorrecta.", "Phrase secrète incorrecte.", "Passphrase errata.", "Frase-passe errada.", "Неверная парольная фраза.", "口令错误。"], " Locked out for a while.": [" Vorübergehend gesperrt.", " Bloqueado durante un rato.", " Verrouillé pour un moment.", " Bloccato per un po’.", " Bloqueado durante algum tempo.", " Временная блокировка.", " 已暂时锁定。"], "Wait {0} s before trying again.": ["Warte {0} s, bevor du es erneut versuchst.", "Espera {0} s antes de volver a intentarlo.", "Patientez {0} s avant de réessayer.", "Attendi {0} s prima di riprovare.", "Aguarde {0} s antes de tentar novamente.", "Подождите {0} с перед следующей попыткой.", "请等待 {0} 秒后再试。"], "Forgot the passphrase? Erase everything": ["Passphrase vergessen? Alles löschen", "¿Olvidaste la frase? Borrar todo", "Phrase oubliée ? Tout effacer", "Passphrase dimenticata? Cancella tutto", "Esqueceu a frase-passe? Apagar tudo", "Забыли фразу? Стереть всё", "忘记口令？清除所有数据"], "This permanently deletes all GRO data on this device. Type ERASE to confirm.": ["Dadurch werden alle GRO-Daten auf diesem Gerät endgültig gelöscht. Tippe ERASE zur Bestätigung.", "Esto borra de forma permanente todos los datos de GRO en este dispositivo. Escribe ERASE para confirmar.", "Cela supprime définitivement toutes les données GRO de cet appareil. Tapez ERASE pour confirmer.", "Questo elimina definitivamente tutti i dati di GRO su questo dispositivo. Scrivi ERASE per confermare.", "Isto apaga permanentemente todos os dados do GRO neste dispositivo. Escreva ERASE para confirmar.", "Это безвозвратно удалит все данные GRO на этом устройстве. Введите ERASE для подтверждения.", "这将永久删除此设备上的所有 GRO 数据。输入 ERASE 确认。"], "GRO files do not match": ["GRO-Dateien stimmen nicht überein", "Los archivos de GRO no coinciden", "Les fichiers GRO ne correspondent pas", "I file di GRO non corrispondono", "Os ficheiros do GRO não coincidem", "Файлы GRO не совпадают", "GRO 文件不匹配"], "One or more app files were changed or damaged: {0}.": ["Eine oder mehrere App-Dateien wurden verändert oder sind beschädigt: {0}.", "Uno o más archivos de la app se modificaron o dañaron: {0}.", "Un ou plusieurs fichiers de l’appli ont été modifiés ou endommagés : {0}.", "Uno o più file dell’app sono stati modificati o danneggiati: {0}.", "Um ou mais ficheiros da app foram alterados ou danificados: {0}.", "Один или несколько файлов приложения изменены или повреждены: {0}.", "一个或多个应用文件被更改或损坏：{0}。"], "Do not enter your passphrase. Reload the page. If this stays, the place the app is hosted may have been tampered with, or an update is half uploaded.": ["Gib deine Passphrase nicht ein. Lade die Seite neu. Bleibt es so, wurde der Speicherort der App womöglich manipuliert oder ein Update ist nur halb hochgeladen.", "No introduzcas tu frase de contraseña. Recarga la página. Si sigue así, el lugar donde está alojada la app pudo haber sido manipulado o una actualización está a medio subir.", "Ne saisissez pas votre phrase secrète. Rechargez la page. Si cela persiste, l’hébergement de l’appli a pu être altéré, ou une mise à jour est à moitié téléversée.", "Non inserire la passphrase. Ricarica la pagina. Se persiste, l’hosting dell’app potrebbe essere stato manomesso, oppure un aggiornamento è caricato a metà.", "Não introduza a frase-passe. Recarregue a página. Se continuar, o alojamento da app pode ter sido adulterado ou uma atualização está a meio de ser enviada.", "Не вводите парольную фразу. Перезагрузите страницу. Если это повторяется, хостинг приложения мог быть подменён или обновление загружено наполовину.", "请勿输入口令。请重新加载页面。若问题持续，可能是应用托管位置被篡改，或更新只上传了一半。"], "Reload": ["Neu laden", "Recargar", "Recharger", "Ricarica", "Recarregar", "Перезагрузить", "重新加载"], "This browser cannot encrypt data here. Open GRO from its https link.": ["Dieser Browser kann hier keine Daten verschlüsseln. Öffne GRO über seinen https-Link.", "Este navegador no puede cifrar datos aquí. Abre GRO desde su enlace https.", "Ce navigateur ne peut pas chiffrer les données ici. Ouvrez GRO via son lien https.", "Questo browser non può cifrare i dati qui. Apri GRO dal suo link https.", "Este navegador não pode cifrar dados aqui. Abra o GRO a partir da sua ligação https.", "Этот браузер не может здесь шифровать данные. Откройте GRO по ссылке https.", "此浏览器无法在此加密数据。请通过 https 链接打开 GRO。"], "Keep me signed in on this device for 30 days": ["Auf diesem Gerät 30 Tage angemeldet bleiben", "Mantener la sesión en este dispositivo durante 30 días", "Rester connecté sur cet appareil pendant 30 jours", "Resta connesso su questo dispositivo per 30 giorni", "Manter sessão neste dispositivo durante 30 dias", "Не выходить на этом устройстве 30 дней", "在此设备上保持登录 30 天"], "30 days have passed. Please sign in again.": ["30 Tage sind vergangen. Bitte melde dich erneut an.", "Han pasado 30 días. Vuelve a iniciar sesión.", "30 jours se sont écoulés. Veuillez vous reconnecter.", "Sono passati 30 giorni. Accedi di nuovo.", "Passaram 30 dias. Inicie sessão novamente.", "Прошло 30 дней. Пожалуйста, войдите снова.", "已过 30 天，请重新登录。"], "Username": ["Benutzername", "Nombre de usuario", "Nom d’utilisateur", "Nome utente", "Nome de utilizador", "Имя пользователя", "用户名"], "Choose a username": ["Benutzernamen wählen", "Elige un nombre de usuario", "Choisissez un nom d’utilisateur", "Scegli un nome utente", "Escolha um nome de utilizador", "Выберите имя пользователя", "设置用户名"], "Your data stays as it is. Choose a username and enter your current passphrase.": ["Deine Daten bleiben, wie sie sind. Wähle einen Benutzernamen und gib deine jetzige Passphrase ein.", "Tus datos no cambian. Elige un nombre de usuario e introduce tu frase actual.", "Vos données ne changent pas. Choisissez un nom d’utilisateur et saisissez votre phrase actuelle.", "I tuoi dati restano come sono. Scegli un nome utente e inserisci la passphrase attuale.", "Os seus dados mantêm-se. Escolha um nome de utilizador e introduza a frase-passe atual.", "Данные останутся как есть. Выберите имя и введите текущую фразу.", "你的数据保持不变。请设置用户名并输入当前口令。"], "Continue": ["Weiter", "Continuar", "Continuer", "Continua", "Continuar", "Продолжить", "继续"], "Add a user": ["Benutzer hinzufügen", "Añadir un usuario", "Ajouter un utilisateur", "Aggiungi un utente", "Adicionar um utilizador", "Добавить пользователя", "添加用户"], "Add user": ["Benutzer hinzufügen", "Añadir usuario", "Ajouter un utilisateur", "Aggiungi utente", "Adicionar utilizador", "Добавить пользователя", "添加用户"], "Create user": ["Benutzer anlegen", "Crear usuario", "Créer l’utilisateur", "Crea utente", "Criar utilizador", "Создать пользователя", "创建用户"], "Back to sign in": ["Zurück zur Anmeldung", "Volver al inicio de sesión", "Retour à la connexion", "Torna all’accesso", "Voltar ao início de sessão", "Назад ко входу", "返回登录"], "Enter your username and passphrase.": ["Gib Benutzername und Passphrase ein.", "Introduce tu usuario y tu frase de contraseña.", "Saisissez votre nom d’utilisateur et votre phrase secrète.", "Inserisci nome utente e passphrase.", "Introduza o utilizador e a frase-passe.", "Введите имя пользователя и парольную фразу.", "请输入用户名和口令。"], "Wrong username or passphrase.": ["Benutzername oder Passphrase falsch.", "Usuario o frase incorrectos.", "Nom d’utilisateur ou phrase incorrects.", "Nome utente o passphrase errati.", "Utilizador ou frase-passe errados.", "Неверное имя или парольная фраза.", "用户名或口令错误。"], "That username is taken.": ["Dieser Benutzername ist vergeben.", "Ese nombre de usuario ya existe.", "Ce nom d’utilisateur est déjà pris.", "Questo nome utente è già in uso.", "Esse nome de utilizador já existe.", "Это имя уже занято.", "该用户名已被使用。"], "Use 2 to 32 characters for the username.": ["Der Benutzername braucht 2 bis 32 Zeichen.", "El nombre debe tener entre 2 y 32 caracteres.", "Le nom doit compter de 2 à 32 caractères.", "Il nome deve avere da 2 a 32 caratteri.", "O nome deve ter entre 2 e 32 carateres.", "Имя должно содержать от 2 до 32 символов.", "用户名需为 2 到 32 个字符。"], "Forgot the passphrase? Erase this user": ["Passphrase vergessen? Diesen Benutzer löschen", "¿Olvidaste la frase? Borrar este usuario", "Phrase oubliée ? Effacer cet utilisateur", "Passphrase dimenticata? Cancella questo utente", "Esqueceu a frase-passe? Apagar este utilizador", "Забыли фразу? Удалить пользователя", "忘记口令？删除此用户"], "Type your username first.": ["Gib zuerst deinen Benutzernamen ein.", "Escribe primero tu nombre de usuario.", "Saisissez d’abord votre nom d’utilisateur.", "Scrivi prima il nome utente.", "Escreva primeiro o nome de utilizador.", "Сначала введите имя пользователя.", "请先输入用户名。"], "This permanently deletes this user’s data on this device. Type ERASE to confirm.": ["Dadurch werden die Daten dieses Benutzers auf diesem Gerät endgültig gelöscht. Tippe ERASE zur Bestätigung.", "Esto borra de forma permanente los datos de este usuario en este dispositivo. Escribe ERASE para confirmar.", "Cela supprime définitivement les données de cet utilisateur sur cet appareil. Tapez ERASE pour confirmer.", "Questo elimina definitivamente i dati di questo utente su questo dispositivo. Scrivi ERASE per confermare.", "Isto apaga permanentemente os dados deste utilizador neste dispositivo. Escreva ERASE para confirmar.", "Это безвозвратно удалит данные этого пользователя на устройстве. Введите ERASE для подтверждения.", "这将永久删除此用户在本设备上的数据。输入 ERASE 确认。"], "Erase data": ["Daten löschen", "Borrar datos", "Effacer les données", "Cancella dati", "Apagar dados", "Удаление данных", "删除数据"], "Erase": ["Löschen", "Borrar", "Effacer", "Cancella", "Apagar", "Удалить", "删除"], "Type ERASE to confirm.": ["Tippe ERASE zur Bestätigung.", "Escribe ERASE para confirmar.", "Tapez ERASE pour confirmer.", "Scrivi ERASE per confermare.", "Escreva ERASE para confirmar.", "Введите ERASE для подтверждения.", "输入 ERASE 确认。"], "GRO cannot run inside another page.": ["GRO kann nicht innerhalb einer anderen Seite laufen.", "GRO no puede ejecutarse dentro de otra página.", "GRO ne peut pas s’exécuter dans une autre page.", "GRO non può funzionare dentro un’altra pagina.", "O GRO não pode ser executado dentro de outra página.", "GRO не может работать внутри другой страницы.", "GRO 无法在其他页面内运行。"]};
   const VC = ['de', 'es', 'fr', 'it', 'pt', 'ru', 'zh'];
+  Object.assign(VT, {
+    'Keep me signed in on this device': ['Auf diesem Gerät angemeldet bleiben', 'Mantener la sesión en este dispositivo', 'Rester connecté sur cet appareil', 'Resta connesso su questo dispositivo', 'Manter sessão neste dispositivo', 'Не выходить на этом устройстве', '在此设备上保持登录'],
+    'Please sign in again.': ['Bitte melde dich erneut an.', 'Vuelve a iniciar sesión.', 'Veuillez vous reconnecter.', 'Accedi di nuovo.', 'Inicie sessão novamente.', 'Войдите снова.', '请重新登录。'],
+    'Enter your PIN': ['PIN eingeben', 'Introduce tu PIN', 'Saisissez votre code PIN', 'Inserisci il PIN', 'Introduza o seu PIN', 'Введите PIN-код', '输入 PIN 码'],
+    'Wrong PIN.': ['Falsche PIN.', 'PIN incorrecto.', 'Code PIN incorrect.', 'PIN errato.', 'PIN errado.', 'Неверный PIN-код.', 'PIN 码错误。'],
+    'Use passphrase instead': ['Stattdessen Passphrase verwenden', 'Usar la frase de contraseña', 'Utiliser la phrase secrète', 'Usa la passphrase', 'Usar a frase-passe', 'Войти по парольной фразе', '改用口令']
+  });
   const t = (k, ...a) => { let o = k; try { const i = VC.indexOf(LS.getItem('gro-lang')); if (i >= 0 && VT[k]) o = VT[k][i]; } catch (e) {} return a.length ? o.replace(/\{(\d)\}/g, (_, n) => a[+n]) : o; };
   const enc = new TextEncoder(), dec = new TextDecoder();
   const b64 = u => { let s = ''; new Uint8Array(u).forEach(c => s += String.fromCharCode(c)); return btoa(s); };
@@ -63,10 +70,29 @@
     Storage.prototype.setItem = function (n, v) { if (this === LS && n === KEY) { mem = String(v); persist(); } else si.call(this, own(this, n), v); };
     Storage.prototype.removeItem = function (n) { if (this === LS && n === KEY) { mem = null; } else ri.call(this, own(this, n)); };
   }
-  const cfg = () => { try { return Object.assign({ lock: 15, blur: false }, JSON.parse(raw.get(k('gro-vault-cfg')))); } catch (e) { return { lock: 15, blur: false }; } };
+  const cfg = () => { try { return Object.assign({ lock: 15, blur: false, stay: 30 }, JSON.parse(raw.get(k('gro-vault-cfg')))); } catch (e) { return { lock: 15, blur: false, stay: 30 }; } };
   // ---- saved sign-in (this device only) ----
-  const STAY = 30 * 86400000;
-  let until = 0;
+  const stayMs = () => ([1, 7, 30].includes(cfg().stay) ? cfg().stay : 30) * 86400000;
+  let until = 0, since = 0;
+  // ---- quick PIN: asked in front of the saved sign-in, on opening GRO and after an idle lock ----
+  const hasPin = () => !!raw.get(k('gro-vault-pin'));
+  const markOk = () => { try { sessionStorage.setItem('gro-pin-ok', String(Date.now())); } catch (e) {} };
+  const unmark = () => { try { sessionStorage.removeItem('gro-pin-ok'); } catch (e) {} };
+  const recent = () => { const at = +sessionStorage.getItem('gro-pin-ok'), m = cfg().lock; return !!at && (!m || Date.now() - at < m * 60000); };
+  const pinHash = async (pin, s) => hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: unb64(s), iterations: 200000, hash: 'SHA-256' }, await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']), 256));
+  const signOut = () => forget().finally(() => { unmark(); location.reload(); });
+  // Resolves only with the right PIN. Five wrong tries, or "use passphrase", sign this device out.
+  function pinGate() {
+    return new Promise(res => {
+      screen(t('Enter your PIN'), [], [['PIN', 'pin']], t('Unlock'), [[t('Use passphrase instead'), signOut]], async ([pin], say) => {
+        let p; try { p = JSON.parse(raw.get(k('gro-vault-pin'))); } catch (e) { return signOut(); }
+        p.n = (p.n || 0) + 1; raw.set(k('gro-vault-pin'), JSON.stringify(p));   // counted before checking
+        if ((await pinHash(pin, p.s)) === p.h) { p.n = 0; raw.set(k('gro-vault-pin'), JSON.stringify(p)); markOk(); return res(); }
+        if (p.n >= 5) { p.n = 0; raw.set(k('gro-vault-pin'), JSON.stringify(p)); logAdd('fail'); return signOut(); }
+        say(t('Wrong PIN.'));
+      });
+    });
+  }
   function session(mode, fn) {
     return new Promise(res => {
       try {
@@ -81,7 +107,7 @@
       } catch (e) { res(null); }
     });
   }
-  const remember = async () => { const at = Date.now(), n = await seal(userName); until = at + STAY; return session('readwrite', o => o.put({ key: cryptoKey, s: b64(salt), at, u: sfx, n }, 'k')); };
+  const remember = async () => { const at = Date.now(), n = await seal(userName); since = at; until = at + stayMs(); return session('readwrite', o => o.put({ key: cryptoKey, s: b64(salt), at, u: sfx, n }, 'k')); };
   const forget = () => { until = 0; return session('readwrite', o => o.delete('k')); };
   // Opens with the saved key. Returns 'open', 'expired' (30 days are up) or ''.
   async function resume() {
@@ -92,19 +118,22 @@
     sfx = suffix;
     const blob = raw.get(k('gro-vault'));
     const age = Date.now() - r.at;
-    if (!(age >= 0 && age < STAY)) { await forget(); return 'expired'; }
+    if (!(age >= 0 && age < stayMs())) { await forget(); return 'expired'; }
     try {
       if (JSON.parse(blob).s !== r.s) throw 0;
       const plain = await open(blob, r.key);
       userName = r.n ? await open(r.n, r.key) : '';
-      until = r.at + STAY; done(plain, r.key, unb64(r.s)); return 'open';
+      if (hasPin() && !recent()) await pinGate();
+      since = r.at; until = r.at + stayMs(); done(plain, r.key, unb64(r.s)); return 'open';
     } catch (e) { await forget(); sfx = ''; return ''; }
   }
   function lockNow(why) {
     if (locking) return; locking = true; logAdd(typeof why === 'string' ? why : 'lock');
     try { sessionStorage.removeItem('gro-gmail-token'); sessionStorage.removeItem('gro-gmail-draft'); } catch (e) {}
     // Locking by hand signs this device out. After 30 days the lock screen itself removes the saved key.
-    persist(true).then(() => why === 'expired' ? null : forget()).finally(() => {
+    const soft = !!until && hasPin() && (why === 'idle' || why === 'blur');   // with a PIN, an idle lock keeps the sign-in and asks for the PIN
+    if (why !== 'expired') unmark();
+    persist(true).then(() => why === 'expired' || soft ? null : forget()).finally(() => {
       if (why === 'lock' || why === 'panic') raw.set('gro-lock', String(Date.now())); // other open windows and tabs lock too
       location.reload();
     });
@@ -112,14 +141,15 @@
   const expire = () => { if (until && Date.now() >= until) lockNow('expired'); };
   let idle = null, hiddenAt = 0;
   function armIdle() {
-    clearTimeout(idle); const m = cfg().lock; if (!m || until) return;
+    clearTimeout(idle); if (cryptoKey) markOk();
+    const m = cfg().lock; if (!m || (until && !hasPin())) return;
     idle = setTimeout(() => lockNow('idle'), m * 60000);
   }
   function watchIdle() {
     ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, armIdle, { passive: true }));
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { hiddenAt = Date.now(); persist(true); if (cfg().blur && !until) lockNow('blur'); }
-      else { expire(); const m = cfg().lock; if (m && !until && hiddenAt && Date.now() - hiddenAt > m * 60000) lockNow('idle'); else armIdle(); }
+      if (document.hidden) { hiddenAt = Date.now(); persist(true); if (cfg().blur && (!until || hasPin())) lockNow('blur'); }
+      else { expire(); const m = cfg().lock; if (m && (!until || hasPin()) && hiddenAt && Date.now() - hiddenAt > m * 60000) lockNow('idle'); else armIdle(); }
     });
     addEventListener('pagehide', () => persist(true));
     addEventListener('keydown', e => { if (e.ctrlKey && e.shiftKey && (e.key === 'L' || e.key === 'l')) { e.preventDefault(); lockNow('panic'); } });
@@ -154,7 +184,7 @@
     const ui = document.getElementById('vault'); if (ui) ui.remove();
     const f = failRead(); logAdd('unlock'); failWrite({ n: 0, until: 0, since: f.since });
     window.GROVault.missed = f.n;
-    watchIdle(); boot();
+    markOk(); watchIdle(); boot();
   }
 
   // ---- lock screen ----
@@ -179,14 +209,14 @@
     const h = document.createElement('h1'); h.textContent = title; f.appendChild(h);
     lines.forEach(t => { const p = document.createElement('p'); p.textContent = t; f.appendChild(p); });
     const inputs = fields.map(([ph, ac]) => {
-      const i = document.createElement('input'); i.type = ac === 'username' || ac === 'off' ? 'text' : 'password'; i.placeholder = ph; i.autocomplete = ac; i.setAttribute('data-user', '');
+      const i = document.createElement('input'); i.type = ac === 'username' || ac === 'off' ? 'text' : 'password'; i.placeholder = ph; i.autocomplete = ac === 'pin' ? 'off' : ac; if (ac === 'pin') { i.inputMode = 'numeric'; i.maxLength = 8; } i.setAttribute('data-user', '');
       if (i.type === 'text') { i.spellcheck = false; i.autocapitalize = 'none'; i.maxLength = 32; }
       f.appendChild(i); return i;
     });
     let keep = null;
-    if (inputs.some(i => i.type === 'password')) {
+    if (fields.some(([, ac]) => ac !== 'username' && ac !== 'off' && ac !== 'pin')) {
       const l = document.createElement('label'); l.className = 'vkeep'; keep = document.createElement('input'); keep.type = 'checkbox'; keep.checked = true;
-      const txt = document.createElement('span'); txt.textContent = t('Keep me signed in on this device for 30 days'); l.append(keep, txt); f.appendChild(l);
+      const txt = document.createElement('span'); txt.textContent = t('Keep me signed in on this device'); l.append(keep, txt); f.appendChild(l);
     }
     const msg = document.createElement('p'); msg.className = 'vmsg'; f.appendChild(msg);
     const b = document.createElement('button'); b.type = 'submit'; b.className = 'vbtn'; b.textContent = button; f.appendChild(b);
@@ -260,7 +290,7 @@
     say(t(text) + (n >= 3 ? t(' Locked out for a while.') : ''));
   }
   function erase(suffix) {
-    ['gro-vault', 'gro-backups', 'gro-vault-cfg', 'gro-vault-log', 'gro-vault-fail'].forEach(n => raw.del(n + suffix));
+    ['gro-vault', 'gro-backups', 'gro-vault-cfg', 'gro-vault-log', 'gro-vault-fail', 'gro-vault-pin'].forEach(n => raw.del(n + suffix));
     const u = users(); u.list = u.list.filter(x => x.s !== suffix); raw.set(USERS, JSON.stringify(u));
     if (!suffix) { raw.del(KEY); raw.del(LEGACY); }
     forget().finally(() => location.reload());
@@ -271,7 +301,7 @@
   }
   function unlock(expired) {
     sfx = '';
-    screen(t('GRO is locked'), [t(expired ? '30 days have passed. Please sign in again.' : 'Enter your username and passphrase.')],
+    screen(t('GRO is locked'), [t(expired ? 'Please sign in again.' : 'Enter your username and passphrase.')],
       [[t('Username'), 'username'], [t('Passphrase'), 'current-password']], t('Unlock'),
       [[t('Add user'), () => create(false)],
        [t('Forgot the passphrase? Erase this user'), async ([name], say) => {
@@ -296,6 +326,16 @@
     missed: 0,
     flush: () => persist(true),
     signedUntil: () => until,
+    hasPin,
+    getStay: () => stayMs() / 86400000,
+    setStay: d => { raw.set(k('gro-vault-cfg'), JSON.stringify(Object.assign(cfg(), { stay: +d }))); if (until) until = since + stayMs(); expire(); },
+    // Setting or removing the PIN needs the passphrase, so someone at an open app cannot do it.
+    async setPin(pass, pin) {
+      try { await open(raw.get(k('gro-vault')), await derive(pass, salt, ITER)); } catch (e) { throw new Error('The current passphrase is wrong.'); }
+      if (!pin) raw.del(k('gro-vault-pin'));
+      else { if (!/^\d{4,8}$/.test(pin)) throw new Error('The PIN is 4 to 8 digits.'); const s = b64(crypto.getRandomValues(new Uint8Array(16))); raw.set(k('gro-vault-pin'), JSON.stringify({ s, h: await pinHash(pin, s), n: 0 })); }
+      markOk(); armIdle();
+    },
     user: () => sfx,
     userName: () => userName,
     getLog: logRead,

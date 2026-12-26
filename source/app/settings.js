@@ -244,7 +244,7 @@ function updatesPanel() {
 }
 
 // ---- Security (only where the vault is active) ----
-const EV = { unlock: 'Unlocked', lock: 'Locked', idle: 'Locked (idle)', expired: 'Signed out after 30 days', blur: 'Locked (left the page)', panic: 'Locked (Ctrl+Shift+L)', fail: 'Wrong passphrase', change: 'Passphrase changed', backup: 'Backup downloaded', erase: 'All data erased' };
+const EV = { unlock: 'Unlocked', lock: 'Locked', idle: 'Locked (idle)', expired: 'Sign-in expired', blur: 'Locked (left the page)', panic: 'Locked (Ctrl+Shift+L)', fail: 'Wrong passphrase', change: 'Passphrase changed', backup: 'Backup downloaded', erase: 'All data erased' };
 function securityPanel() {
   const V = window.GROVault, st = SetUI.sec = SetUI.sec || { msg: '' };
   const say = (m) => { st.msg = m; App.render(); };
@@ -252,6 +252,12 @@ function securityPanel() {
   const o = pw('Current passphrase', 'current-password'), n = pw('New passphrase (10+ characters)', 'new-password'), r = pw('Repeat new passphrase', 'new-password');
   const mins = el('select', { onchange: e => { V.setLock(e.target.value); say('Saved.'); } },
     [[5, '5 minutes'], [15, '15 minutes'], [60, '1 hour'], [0, 'Never']].map(([v, l]) => el('option', { value: v, selected: V.getLock() === v }, l)));
+  const stay = sel([[1, '1 day'], [7, '7 days'], [30, '30 days']], V.getStay(), { onchange: e => { V.setStay(e.target.value); say('Saved.'); } });
+  const pinPass = pw('Current passphrase', 'current-password'), pin = pw('New PIN (4 to 8 digits)', 'off'); pin.inputMode = 'numeric'; pin.maxLength = 8;
+  const setPin = v => V.setPin(pinPass.value, v).then(() => say(v ? 'PIN saved.' : 'PIN removed.'), e => say(e.message));
+  const lastBackup = V.getLog().filter(x => x.e === 'backup').pop();
+  const a = S.anna || {}, cloud = !!(a.llm && a.llm.provider === 'deepseek' && a.llm.key);
+  const sync = window.GROSync ? GROSync.status() : {};
   const bad = (S.connectors || []).filter(c => !/^https:/i.test(c.url) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(c.url)).length;
   const it = V.integrity(), signed = V.signedUntil ? V.signedUntil() : 0;
   const checks = [
@@ -260,7 +266,12 @@ function securityPanel() {
     [!!document.querySelector('meta[http-equiv="Content-Security-Policy"]'), 'Content security policy blocks scripts from other sites'],
     [window.top === window.self, 'Page is not embedded in another site (clickjacking guard)'],
     [it.ok === true ? true : it.ok === false ? false : null, it.ok === null ? 'App file integrity not checked in this build' : 'All ' + it.count + ' app files match their fingerprints at start'],
-    [signed ? null : V.getLock() > 0, 'Locks automatically when idle'],
+    [V.getLock() > 0 && (!signed || V.hasPin()), 'Locks automatically when idle'],
+    [V.hasPin(), 'Quick PIN is set'],
+    [V.getStay() <= 7, 'Sign-in on this device lasts 7 days or less'],
+    [!!lastBackup && Date.now() - lastBackup.t < 30 * 864e5, 'Encrypted backup downloaded in the last 30 days'],
+    [sync.on ? !sync.err : null, sync.on ? 'Encrypted sync is working' : 'Sync is off'],
+    [cloud ? Brain.filtering() : null, cloud ? 'Anna hides secrets from the online model' : 'No online model is connected'],
     [bad === 0, bad ? bad + ' connector(s) do not use https' : 'All connectors use https']
   ];
   const log = V.getLog().slice(-12).reverse();
@@ -270,12 +281,18 @@ function securityPanel() {
       el('div', { class: 'supd' }, el('div', { class: 'grow' }, el('b', {}, 'Encrypted on this device')),
         el('button', { class: 'primary', title: 'Ctrl+Shift+L', onclick: () => V.lock('lock') }, 'Lock now')),
       V.userName && V.userName() ? el('p', { class: 'hint' }, el('span', {}, 'Signed in as'), ' ', el('b', { 'data-user': '' }, V.userName())) : null,
-      signed ? el('p', { class: 'hint' }, el('span', {}, 'Signed in on this device until'), ' ', el('span', { 'data-user': '' }, new Date(signed).toLocaleDateString(LC())), '. ', el('span', {}, 'Auto-lock is paused. Lock now signs you out.')) : null,
+      signed ? el('p', { class: 'hint' }, el('span', {}, 'Signed in on this device until'), ' ', el('span', { 'data-user': '' }, new Date(signed).toLocaleDateString(LC())), '. ', el('span', {}, V.hasPin() ? 'Lock now signs you out.' : 'Auto-lock is paused until you set a quick PIN. Lock now signs you out.')) : null,
+      el('div', { class: 'lrow' }, el('span', {}, 'Stay signed in for'), stay),
       el('div', { class: 'lrow' }, el('span', {}, 'Auto-lock'), mins),
       el('label', { class: 'lrow check' }, el('span', {}, 'Lock when I switch away'), el('input', { type: 'checkbox', checked: V.getBlur(), onchange: e => { V.setBlur(e.target.checked); say('Saved.'); } })),
       el('div', { class: 'srow' }, el('button', { onclick: () => V.backup() }, 'Download encrypted backup'))),
-    fold('checks', allOk ? 'Security checks ✓' : 'Security checks !',
+    fold('checks', allOk ? 'Security checks ✓' : 'Security checks !',   // the security check
       el('div', { class: 'sec-list' }, checks.map(([ok, t]) => el('div', { class: 'sec-row ' + (ok === true ? 'ok' : ok === false ? 'bad' : 'na') }, el('span', { class: 'sec-dot' }, ok === true ? '✓' : ok === false ? '!' : '–'), el('span', {}, t))))),
+    fold('pin', 'Quick PIN',
+      el('p', { class: 'hint' }, 'Asked when GRO opens and after it has been idle. Five wrong tries sign you out.'),
+      el('div', { class: 'cform' }, pinPass, pin,
+        el('div', { class: 'srow wide' }, el('button', { type: 'button', onclick: () => (pin.value ? setPin(pin.value) : say('The PIN is 4 to 8 digits.')) }, 'Save PIN'),
+          V.hasPin() ? el('button', { type: 'button', class: 'ghost danger', onclick: () => setPin('') }, 'Remove PIN') : null))),
     fold('pass', 'Change passphrase',
       el('p', { class: 'hint' }, 'A forgotten passphrase cannot be recovered.'),
       el('div', { class: 'cform' }, o, n, r,
@@ -291,6 +308,24 @@ function securityPanel() {
 if (window.GROVault && !SUBPAGES.some(s => s[0] === 'security')) SUBPAGES.push(['security', 'Security']);
 
 // ---- Sync (encrypted, via your own server) ----
+function devicesList(G, u, say) {
+  if (!u.list) { if (!u.loading) { u.loading = true; G.devices().then(l => { u.list = l; }, e => { u.list = []; u.msg = e.message; }).finally(() => { u.loading = false; if (SetUI.sub === 'sync') App.render(); }); } return el('p', { class: 'hint' }, '…'); }
+  return el('div', { class: 'sblock' },
+    u.list.length ? u.list.map(d => el('div', { class: 'lrow' }, el('div', { class: 'grow' }, el('b', {}, d.name), el('small', { 'data-user': '1' }, new Date(d.at).toLocaleString(LC()))),
+      d.me ? el('small', {}, 'This device') : el('button', { class: 'ghost danger', onclick: () => G.removeDevice(d.id).then(() => { u.list = null; say('Device removed.'); }, e => say(e.message)) }, 'Remove'))) : el('p', { class: 'hint' }, 'Devices appear here after they update and sync.'),
+    el('p', { class: 'hint' }, 'Removing stops a device from syncing. It keeps what it already has.'),
+    el('div', { class: 'srow' }, el('button', { onclick: () => { u.list = null; App.render(); } }, 'Refresh')));
+}
+function lostForm(G, u, say) {
+  const a = el('input', { type: 'password', placeholder: 'New sync passphrase (12+ characters)', autocomplete: 'new-password', 'data-user': '1' }), b = el('input', { type: 'password', placeholder: 'Repeat sync passphrase', autocomplete: 'new-password', 'data-user': '1' });
+  return el('div', { class: 'sblock' },
+    el('p', { class: 'hint' }, 'Moves your sync to a new passphrase and shuts the old one. Then enter the new passphrase on your other devices.'),
+    el('div', { class: 'cform' }, a, b, el('div', { class: 'srow wide' }, el('button', { type: 'button', class: 'danger', disabled: u.busy, onclick: () => {
+      if (a.value !== b.value) return say('The two passphrases are different.');
+      if (!confirm('The old sync account is closed for every device. Continue?')) return;
+      u.busy = true; G.lostDevice(a.value).then(() => { u.list = null; say('Done. Sync runs on the new passphrase.'); }, e => say(e.message));
+    } }, 'Shut out lost device'))));
+}
 function syncPanel() {
   const G = window.GROSync, u = SetUI.sy = SetUI.sy || { msg: '', busy: false }, c = G.status();
   const say = m => { u.msg = m; u.busy = false; App.render(); };
@@ -304,6 +339,8 @@ function syncPanel() {
             el('div', {}, el('b', {}, c.err ? c.err : c.busy ? 'Syncing…' : c.live ? 'Live' : 'Up to date'), el('small', { 'data-user': '1' }, when))),
           el('button', { class: 'primary', disabled: c.busy, onclick: () => { G.syncNow(); } }, 'Sync now')),
         c.conflict ? el('div', { class: 'srow' }, el('button', { onclick: () => G.resolve() }, 'Choose which version to keep')) : null),
+      fold('devices', 'Devices', devicesList(G, u, say)),
+      fold('lost', 'Lost device', lostForm(G, u, say)),
       fold('sync', 'Server and options',
         el('p', { class: 'hint', 'data-user': '1' }, c.url),
         el('div', { class: 'srow' },

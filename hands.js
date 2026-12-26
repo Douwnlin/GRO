@@ -108,6 +108,7 @@ const Hands = (() => {
       if (def[1] && !see()[def[1]]) return results.push({ op: c.op, result: 'not allowed: the person has not let Anna read this area' });
       if (mode === 'suggest') return results.push({ op: c.op, result: 'not made: Anna may only suggest' });
       const args = Object.assign({}, c); delete args.op;
+      if (/\[hidden[ \]]/.test(JSON.stringify(args))) return results.push({ op: c.op, result: 'not made: it contains a value that was hidden from you, so writing it would damage the data' });
       const act = { id: uid(), op: c.op, args, label: def[0], detail: detail(c.op, c), state: 'wait' };
       acts.push(act); note(act.label, act.detail, { id: act.id, state: 'wait' });
       // Mail and web pages are written by other people, so nothing runs by itself in an answer that read them.
