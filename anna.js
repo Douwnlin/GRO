@@ -464,7 +464,7 @@ const BELT = (() => {
   const rand = seedRand(404), bell = () => (rand() + rand() + rand()) / 3;   // thickest in the middle, thinning to both sides
   const make = (kind, i) => ({ kind, th: rand() * Math.PI * 2, out: (bell() - 0.5) * (kind < 0 ? 1.45 : 1.15) + 0.5, lift: (bell() - 0.5) * (kind < 0 ? 60 : 44), speed: 0.011 + rand() * 0.007,
     size: kind === 2 ? 6 + rand() * 6 : kind === 1 ? 2.2 + rand() * 2.6 : kind === 0 ? 0.6 + rand() * 1.3 : kind === -1 ? 0.5 + rand() * 0.9 : 34 + rand() * 40,
-    shade: kind === -2 ? 0.06 + rand() * 0.06 : kind === -1 ? 0.22 + rand() * 0.3 : 0.45 + rand() * 0.45,
+    shade: kind === -2 ? 0.04 + rand() * 0.045 : kind === -1 ? 0.19 + rand() * 0.26 : 0.45 + rand() * 0.45,
     tint: (rand() * 4) | 0, spin: (rand() - 0.5) * 0.7, shape: kind > 0 ? Array.from({ length: 8 }, () => 0.62 + rand() * 0.6) : null });
   const many = (n, kind) => Array.from({ length: n }, (_, i) => make(kind, i));
   // patches of haze, fine dust, gravel, stones and a few boulders
