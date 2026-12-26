@@ -80,8 +80,10 @@ const Hands = (() => {
   const tasks = () => S.tasks, notes = () => S.notes, money = () => (S.money.items = S.money.items || []);
   const mail = (id, patch) => { const m = by(S.mail, id), undo = edit(m, patch); if (m.gmail) Gmail.changed(); return () => { undo(); if (m.gmail) Gmail.changed(); }; };
   const taskFields = a => pick({ title: a.title === undefined ? undefined : need(cut(a.title, 200), 'title'), due: a.due === undefined ? undefined : ymd(a.due), time: a.time === undefined ? undefined : hm(a.time),
-    priority: a.priority === undefined ? undefined : Math.min(4, Math.max(1, num(a.priority, 'priority'))), desc: a.notes === undefined ? undefined : String(a.notes).slice(0, 2000), repeat: a.repeat === undefined ? undefined : repeatOf(a.repeat),
+    priority: a.priority === undefined ? undefined : Math.min(4, Math.max(1, num(a.priority, 'priority'))), desc: a.notes === undefined ? undefined : String(a.notes).slice(0, 2000), repeat: a.repeat === undefined ? undefined : repeatOf(a.repeat), mins: lengthOf(a),
     labels: a.labels === undefined ? undefined : [].concat(a.labels).join(',').split(',').map(x => cut(x, 30).replace(/^@/, '')).filter(Boolean).slice(0, 10) });
+  // how long it takes, given as hours or minutes
+  const lengthOf = a => { const m = a.mins !== undefined ? Number(a.mins) : a.hours !== undefined ? Number(a.hours) * 60 : NaN; return m > 0 ? Math.round(Math.min(720, Math.max(5, m))) : undefined; };
   // "every monday", "every 2 weeks", "daily"; an empty value stops the repeat
   function repeatOf(v) { const s = cut(v, 60).toLowerCase(); if (!s || s === 'none') return null; const r = Parse.parseQuick('x ' + s).repeat; if (!r) throw new Error('repeat must be like "every day", "every monday" or "every 2 weeks"'); return r; }
   const sectionIn = (project, name) => { const s = cut(name, 40), p = projOf(project); if (s && !p) throw new Error('a section needs a project'); if (s && !p.sections.includes(s)) p.sections.push(s); return s; };
@@ -183,7 +185,7 @@ const Hands = (() => {
   const TOOLS = [
     { type: 'function', function: { name: 'read_app', description: 'Read items from GRO with their ids. Use before changing or deleting an existing item.', parameters: { type: 'object', properties: { area: { type: 'string', enum: ['tasks', 'notes', 'mail', 'money', 'track', 'settings'] }, search: { type: 'string', description: 'optional words to filter by' } }, required: ['area'] } } },
     { type: 'function', function: { name: 'change_app', description: ['Make changes in GRO. Operations and their fields:',
-      'task.add{title,due?YYYY-MM-DD,time?HH:MM,priority?1-4,project?,section?,labels?,repeat?,notes?}; task.update{id,title?,due?,time?,priority?,project?,section?,labels?,repeat?,notes?} (repeat is words like "every monday"); task.done{id,done?}; task.delete{id}. A calendar entry is a task with due and time.',
+      'task.add{title,due?YYYY-MM-DD,time?HH:MM,hours?,priority?1-4,project?,section?,labels?,repeat?,notes?}; task.update{id,title?,due?,time?,hours?,priority?,project?,section?,labels?,repeat?,notes?} (repeat is words like "every monday"); task.done{id,done?}; task.delete{id}. A calendar entry is a task with due and time.',
       'note.add{title?,text}; note.update{id,title?,text?}; note.delete{id}',
       'money.add{kind:in|out,name,amount,day?,every?month|year,month?,category?}; money.update{id,...}; money.delete{id}; money.balance{amount}',
       'routine.add{name,target,period:day|week|month}; routine.log{id}; routine.delete{id}; timer.add{name}; timer.reset{id}; timer.delete{id}; measure.log{id,value}',
