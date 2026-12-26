@@ -1,18 +1,19 @@
 // Cloudflare Worker: one Durable Object (with its own small SQLite database) per sync id.
-import { handle, liveAuth, route, hello, notFound, cors } from './core.js';
+import { handle, liveAuth, limiter, route, hello, notFound, cors, reply } from './core.js';
 import { vision, PER_DAY } from './vision.js';
 
 const CHUNK = 900000;   // a stored value may not be larger than 2 MB, so long blobs are split
 
 export class SyncBox {
   constructor(ctx, env) {
-    this.env = env; this.ctx = ctx; this.queue = Promise.resolve();
+    this.env = env; this.ctx = ctx; this.queue = Promise.resolve(); this.allow = limiter();
     // Keep-alive pings are answered without waking the object.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   store() {
     const st = this.ctx.storage;
     return {
+      meta: { get: () => st.get('meta'), put: m => st.put('meta', m) },
       get: async () => {
         const head = await st.get('head'); if (!head) return null;
         const parts = []; for (let i = 0; i < head.n; i++) parts.push(await st.get('c' + i));
@@ -41,6 +42,7 @@ export class SyncBox {
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === '/spend') return new Response(null, { status: (await this.one(() => this.spend())) ? 204 : 429 });
+    if (!this.allow()) return reply({ error: 'slow down' }, 429);
     if (path.endsWith('/vision')) {
       const budget = this.env.BOX.get(this.env.BOX.idFromName('ai-budget'));
       return vision(request, this.store(), this.env.AI, async () => (await budget.fetch('https://box/spend')).status === 204);

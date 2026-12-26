@@ -1,7 +1,7 @@
 // GRO sync server core. It only ever sees ciphertext: the app encrypts everything with a key that is derived from
 // the sync passphrase on your devices and never leaves them. Shared by the Cloudflare Worker and the Docker server.
 const MAX = 8 * 1024 * 1024;   // largest stored blob, in characters
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-max-age': '86400' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-gro-device, x-gro-name', 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-max-age': '86400' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 async function sha256(s) {
@@ -13,6 +13,9 @@ function same(a, b) {   // constant-time compare of two equal-length hex strings
   let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
+
+// A simple brake against floods: at most `max` requests a minute for one sync id.
+export function limiter(max = 600) { let n = 0, from = 0; return () => { const now = Date.now(); if (now - from > 60000) { from = now; n = 0; } return ++n <= max; }; }
 
 const TOKEN = /^[A-Za-z0-9_-]{40,64}$/;
 // For the live channel. Browsers cannot set headers on a WebSocket, so the app sends the token as a subprotocol: "gro, <token>".
@@ -34,6 +37,23 @@ export async function handle(request, store) {
   const rec = await store.get();
   const tok = await sha256(auth);
   if (rec && !same(tok, rec.tok)) return json({ error: 'unauthorized' }, 401);
+  // meta: the devices seen, and whether this account was closed because a device was lost.
+  const meta = (await store.meta.get()) || { devices: {} };
+  if (meta.retired) return same(tok, meta.tok) ? json({ error: 'retired' }, 410) : json({ error: 'unauthorized' }, 401);
+  const dev = request.headers.get('x-gro-device') || '';
+  if (/^[A-Za-z0-9_-]{8,40}$/.test(dev) && rec) {
+    const d = meta.devices[dev], now = Date.now();
+    if (d && d.removed) return json({ error: 'removed' }, 403);
+    if ((!d || now - d.at > 60000) && Object.keys(meta.devices).length < 50) { meta.devices[dev] = { name: String(request.headers.get('x-gro-name') || 'Device').slice(0, 40), at: now }; await store.meta.put(meta); }
+  }
+  if (request.method === 'GET' && url.searchParams.has('devices')) return json({ devices: Object.entries(meta.devices).filter(([, d]) => !d.removed).map(([id, d]) => ({ id, name: d.name, at: d.at })) });
+  if (request.method === 'DELETE' && url.searchParams.has('device')) {
+    const d = meta.devices[url.searchParams.get('device')]; if (!rec || !d) return json({ error: 'unknown device' }, 404);
+    d.removed = true; await store.meta.put(meta); return json({ ok: true, ver: rec.ver });
+  }
+  if (request.method === 'DELETE' && url.searchParams.has('retire')) {
+    await store.del(); await store.meta.put({ devices: {}, retired: true, tok }); return json({ ok: true, retired: true });
+  }
 
   if (request.method === 'GET') {
     if (!rec) return json({ error: 'empty' }, 404);

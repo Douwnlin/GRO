@@ -3,7 +3,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { handle, liveAuth, route, hello, notFound, cors, reply } from './core.js';
+import { handle, liveAuth, limiter, route, hello, notFound, cors, reply } from './core.js';
 
 const PORT = +process.env.PORT || 8787, DIR = process.env.DATA_DIR || './data', LIMIT = 9 * 1024 * 1024;
 await fs.mkdir(DIR, { recursive: true });
@@ -11,13 +11,17 @@ const locks = new Map();
 const lock = (id, fn) => { const run = (locks.get(id) || Promise.resolve()).then(fn, fn); locks.set(id, run.catch(() => {})); return run; };
 const storeFor = id => {
   const file = path.join(DIR, id + '.json');
+  const side = path.join(DIR, id + '.meta.json');
   return {
+    meta: { get: async () => { try { return JSON.parse(await fs.readFile(side, 'utf8')); } catch (e) { return null; } }, put: m => fs.writeFile(side, JSON.stringify(m)) },
     get: async () => { try { return JSON.parse(await fs.readFile(file, 'utf8')); } catch (e) { return null; } },
     put: async rec => { await fs.writeFile(file + '.tmp', JSON.stringify(rec)); await fs.rename(file + '.tmp', file); },
-    del: async () => { await fs.rm(file, { force: true }); }
+    del: async () => { await fs.rm(file, { force: true }); await fs.rm(side, { force: true }); }
   };
 };
 const body = req => new Promise((ok, no) => { const a = []; let n = 0; req.on('data', c => { n += c.length; if (n > LIMIT) { no(new Error('large')); req.destroy(); } else a.push(c); }); req.on('end', () => ok(Buffer.concat(a))); req.on('error', no); });
+const brakes = new Map();
+const allow = id => { if (!brakes.has(id)) { if (brakes.size > 1000) brakes.clear(); brakes.set(id, limiter()); } return brakes.get(id)(); };
 const send = async (res, r) => { res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer())); };
 
 // Live channel: a very small WebSocket server. It only ever sends {"ver":n} and answers "ping".
@@ -32,6 +36,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/') return send(res, hello());
     const id = route(url.pathname);
     if (!id) return send(res, notFound());
+    if (!allow(id)) return send(res, reply({ error: 'slow down' }, 429));
     if (url.pathname.endsWith('/vision')) return send(res, reply({ error: 'no ai' }, 501));
     const buf = ['GET', 'HEAD'].includes(req.method) ? null : await body(req);
     const r = new Request('http://x' + req.url, { method: req.method, headers: req.headers, body: buf && buf.length ? buf : undefined });
