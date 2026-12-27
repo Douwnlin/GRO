@@ -572,6 +572,7 @@ body.solo-win #rail { display:none; } body.solo-win #view { height:100vh; }
 .space .sbar:not(.open) .annain, .space .sbar:not(.open) .ssend { display:none; }
 .space .sbar.open .sbubble { display:none; }
 .space .sbar:not(.open) .smic { display:none; }
+.space .sbar .annain::placeholder { color:#b9b5d3; opacity:1; }
 .space .smic { flex:none; margin-right:4px; border:0; background:transparent; }
 .space .smic.on { background:var(--bad); }
 .space .sprop { bottom:84px; }

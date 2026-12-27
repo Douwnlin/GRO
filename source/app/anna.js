@@ -198,7 +198,7 @@ const Talk = (() => {
   const quiet = () => { guard = null; Speech.cancel(); Speech.hush(); if (AnnaUI.rec) { AnnaUI.rec.abort(); AnnaUI.rec = null; } };
   // What voice mode is doing stands in the message box as grey text. Only a problem you have to solve is still a pop-up.
   let after = '', gone = 0;
-  const doing = () => (!on ? after : AnnaUI.speaking ? 'Anna is speaking' : Brain.isBusy() ? 'Anna is thinking…' : Speech.working() ? 'Turning speech into text…' : 'Listening…');
+  const doing = () => (!on ? after : AnnaUI.speaking ? 'Anna is speaking' : Brain.isBusy() || (guard && guard.over) ? 'Anna is thinking…' : Speech.working() ? 'Turning speech into text…' : 'Listening…');
   function tell() { const i = document.querySelector('.annain'), t = trString(doing()); if (i && i.placeholder !== t) i.placeholder = t; }
   function end(note, problem) { if (!on) return; on = false; run++; quiet(); clearTimeout(gone); after = !problem && note || ''; if (after) gone = setTimeout(() => { after = ''; tell(); }, 5000); show(); if (note && problem) toast(note); }
   // without Speaches: the browser's own speech recognition
