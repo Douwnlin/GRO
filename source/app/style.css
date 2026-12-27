@@ -729,7 +729,7 @@ dialog .annaset, dialog .dlg-body { min-width:0; } dialog .dlg-actions button, d
 .memlist { max-height:300px; overflow-y:auto; } .memrow select { flex:none; width:auto; max-width:130px; }
 .memrow input, .memadd input { min-width:0; }
 .memadd select { flex:none; width:auto; }
-@media (max-width:640px) { .memadd { flex-wrap:wrap; } .memadd input { flex:1 1 100%; order:-1; } }
+@media (max-width:640px) { .memrow { flex-wrap:wrap; justify-content:space-between; margin:12px 0; } .memrow input { flex:1 1 100%; order:-1; } .memadd { flex-wrap:wrap; } .memadd input { flex:1 1 100%; order:-1; } }
 .sans.chat .ahead b { white-space:nowrap; flex:1 0 auto; overflow-wrap:normal; } .sans.chat .ahead button.small { padding:4px 6px; font-size:12px; } .sans .ahead button.small { flex:none; white-space:nowrap; }
 .chatlog .act, .chatlog .kept { flex-wrap:wrap; }
 @media (max-width:640px) { .sans .ahead { gap:4px; } .chatlog .msg { max-width:100%; } .chatlog .act span, .chatlog .kept span { flex:1 1 100%; order:2; } .chatlog .act button, .chatlog .kept button { order:3; } }
