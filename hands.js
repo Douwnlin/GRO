@@ -283,7 +283,7 @@ const Hands = (() => {
     syncBalance(); return left;
   }
   // ---- what no change may ever touch, checked in code after every single one ----
-  const lockedNow = () => j([S.connectors, S.mailLock, S.photoAI, S.sync, S.gmailOn, S.gmail, S.money.bank, (S.mail || []).filter(m => m.rec).map(m => [m.id, m.rec]), Object.assign({}, S.anna.llm, { model: '' }), S.anna.autonomy, S.anna.brain && [S.anna.brain.see, S.anna.brain.may, S.anna.brain.off, S.anna.brain.scrub, S.anna.brain.webLocal], S.anna.bob]);
+  const lockedNow = () => j([S.connectors, S.mailLock, S.photoAI, S.sync, S.gmailOn, S.gmail, S.gmailKeep, S.gmailClient, S.money.bank, (S.mail || []).filter(m => m.rec).map(m => [m.id, m.rec]), Object.assign({}, S.anna.llm, { model: '' }), S.anna.autonomy, S.anna.brain && [S.anna.brain.see, S.anna.brain.may, S.anna.brain.off, S.anna.brain.scrub, S.anna.brain.webLocal], S.anna.bob]);
   function run(act) {
     if (off()) { toast('Anna is switched off.'); return false; }
     if (BIG.test(act.op) && window.GROBackup && Date.now() - copied > 60000) { copied = Date.now(); window.GROBackup.make('anna').catch(() => {}); }

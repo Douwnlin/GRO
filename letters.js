@@ -2,7 +2,7 @@
 // or "the latest client email". Looks in GRO first and, while the Gmail sign-in lasts, in all of Gmail.
 const Letters = (() => {
   // words that ask for an email but do not say which one
-  const NOISE = new Set(('email emails mail mails message messages inbox folder latest newest recent last new other another client clients customer customers one ones called named name subject titled should think thought believe right correct sure maybe probably mean meant mark um uh hmm well yes yeah okay check checked look looks looking search pull bring organise organize organised organized plan plans planning project break breakdown down into work works task tasks answer reply respond need needs unread read important urgent waiting open show find again that this please anna hey received got sent send wrote write written summarise summarize summary tell what who whom whose just still today yesterday week '
+  const NOISE = new Set(('email emails mail mails message messages their theirs his her hers its our ours your yours them those these some grab fetch take load now first quickly inbox folder latest newest recent last new other another client clients customer customers one ones called named name subject titled should think thought believe right correct sure maybe probably mean meant mark um uh hmm well yes yeah okay check checked look looks looking search pull bring organise organize organised organized plan plans planning project break breakdown down into work works task tasks answer reply respond need needs unread read important urgent waiting open show find again that this please anna hey received got sent send wrote write written summarise summarize summary tell what who whom whose just still today yesterday week '
     + 'kunde kunden nachricht neueste letzte von über').split(' '));
   const WORK = /\b(?:job|jobs|quote|quotation|offer|estimate|paint\w*|decorat\w*|wall\w*|rooms?|flat|apartment|house|kitchen|bathroom|hallway|garage|roof|floor\w*|tiles?|tiling|plaster\w*|renovat\w*|repair\w*|install\w*|sqm|m2|m²|square met\w*|come (?:by|over|round)|have a look|site visit|appointment|how much would|when could you|could you (?:start|do|come)|auftrag|angebot|kostenvoranschlag|streich\w*|wohnung|haus|zimmer|wände?|küche|bad|renovier\w*|termin)\b/gi;
   const ROBOT = /no-?_?reply|do-?not-?reply|notifications?@|newsletter|mailer|bounce|marketing@|news@|updates?@|noreply|alerts?@|security@|billing@|account(?:s)?@/i;
@@ -33,7 +33,7 @@ const Letters = (() => {
   // {hits, terms, mode, online}: the best first
   async function find(said, more) {
     if (Gmail.fresh && !Gmail.fresh()) await soon(Gmail.refresh(), 9000);
-    let terms = words(said), online = !!Gmail.token(); const asksClient = /\b(?:client|customer|kunde\w*)\b/i.test(said);
+    let terms = words(said), online = !!(await soon(Gmail.ready(), 8000)); const asksClient = /\b(?:client|customer|kunde\w*)\b/i.test(said);
     // no answer from Gmail is not the same as no such email
     const ask = async (t, rest) => { const got = await soon(Gmail.search(t, rest), 9000); if (!got) { online = false; } return got || []; };
     const go = async t => {
@@ -58,7 +58,7 @@ const Letters = (() => {
     const list = all().filter(m => m.folder !== 'trash'), people = list.filter(m => !ROBOT.test(m.addr)).slice(0, 3), linked = Gmail.linked(), out = [];
     out.push(r.mode === 'client' ? trString('I found no email that looks like it is from a client.') : trString('I found no email about') + ' “' + r.terms.join(' ') + '”.');
     out.push(trString(r.online ? 'I looked in GRO and in all of Gmail.' : 'I looked in the emails that are loaded in GRO') + (r.online ? '' : ' (' + list.length + (list.length ? ', ' + trString('newest from') + ' ' + new Date(list[0].date).toLocaleDateString(LC(), { day: 'numeric', month: 'long' }) : '') + ').'));
-    out.push(trString(linked && !Gmail.token() ? 'Your Gmail sign-in has run out, so I cannot see newer or older ones. Open Mail and press Reconnect, then ask me again.' : linked && !r.online ? 'Gmail did not answer just now, so there may be more. Please try again.' : 'Who is it from, or which word is in the subject?'));
+    out.push(trString(linked && !Gmail.live() ? 'Your Gmail sign-in has run out, so I cannot see newer or older ones. Open Mail and press Reconnect, then ask me again.' : linked && !r.online ? 'Gmail did not answer just now, so there may be more. Please try again.' : 'Who is it from, or which word is in the subject?'));
     if (people.length && (r.online || !linked)) out.push(trString('The newest are:') + ' ' + people.map(m => m.from + ' (' + m.subject.slice(0, 60) + ')').join(', ') + '.');
     return out.join(' ');
   }

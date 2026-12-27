@@ -1,5 +1,6 @@
-// Real Gmail for the web and phone app. Google's redirect sign-in (no Google script runs inside GRO). The access key lasts
-// about an hour and is kept only for this tab. S.mail keeps sender, subject and a short preview; full texts stay in memory.
+// Real Gmail. Google's own sign-in page (no Google script runs inside GRO). The access key lasts about an hour and is kept only
+// for this tab. With the client secret entered on this device, Google also gives a lasting key that fetches new access keys by itself;
+// secret and lasting key are encrypted with the other data (S.gmailKeep), stay on this device, and are in no sync or backup. S.mail keeps sender, subject and a short preview; full texts stay in memory.
 const Gmail = (function () {
   'use strict';
   const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth', API = 'https://gmail.googleapis.com/gmail/v1/users/me/';
@@ -15,18 +16,69 @@ const Gmail = (function () {
   const who = () => (window.GROVault && GROVault.user ? GROVault.user() : '');
   const token = () => { try { const t = JSON.parse(ss.getItem(TK)); return t && t.u === who() && Date.now() < t.exp ? t.t : ''; } catch (e) { return ''; } };
   const linked = () => !!S.gmailOn;
-  const redraw = () => { if (App.view === 'mail' && $('.mail')) drawMail(); else App.renderNav(); };
+  // ---- staying signed in ----
+  const TOKENS = 'https://oauth2.googleapis.com/token', PK = 'gro-gmail-pk', QT = 'gro-gmail-quiet';
+  const clientId = () => String(S.gmailClient || '').trim(), keeper = () => { const k = S.gmailKeep; return k && k.id === clientId() ? k : null; };
+  const stays = () => { const k = keeper(); return !!(k && k.secret && k.refresh); };
+  // the Windows app needs the shell that can hand over a code
+  const canStay = () => { const k = keeper(); return !!(k && k.secret) && (!desk() || !!window.groDesktop.googleCode); };
+  function setSecret(v) { S.gmailKeep = v ? { id: clientId(), secret: v } : null; save(); }
+  const url64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function proof() { const v = url64(crypto.getRandomValues(new Uint8Array(32))); return { v, c: url64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))) }; }
+  async function ask(fields) {
+    const k = keeper(), r = await fetch(TOKENS, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', body: new URLSearchParams(Object.assign({ client_id: k.id, client_secret: k.secret }, fields)) });
+    const j = await r.json().catch(() => ({})); return r.ok ? j : { error: String(j.error || r.status) };
+  }
+  async function trade(code, verifier) {
+    const user = who(); let j; try { j = await ask({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri() }); } catch (e) { j = { error: 'offline' }; }
+    if (user !== who()) return false;
+    if (!j.access_token) { st.err = j.error === 'invalid_client' ? 'Google did not accept the client secret. Check it in Settings, Connectors.' : 'Google did not allow access.'; return false; }
+    if (!String(j.scope || SCOPE).includes(SCOPE)) { st.err = 'Google did not allow access.'; return false; }
+    if (j.refresh_token) S.gmailKeep = Object.assign({}, keeper(), { refresh: j.refresh_token });
+    st.err = ''; keepToken(j.access_token, +j.expires_in); return true;
+  }
+  let renewing = null;
+  // a new access key without asking anyone; resolves to the key, or to '' when a sign-in is needed
+  function ready() {
+    if (token()) return Promise.resolve(token());
+    if (!linked() || !stays()) return Promise.resolve('');
+    return renewing || (renewing = (async () => {
+      const user = who(); try {
+        const j = await ask({ grant_type: 'refresh_token', refresh_token: keeper().refresh }); if (user !== who()) return '';
+        if (j.access_token) { st.err = ''; keepToken(j.access_token, +j.expires_in); return token(); }
+        if (/invalid_grant|unauthorized_client|invalid_client/.test(j.error)) { const k = Object.assign({}, S.gmailKeep); delete k.refresh; S.gmailKeep = k; save(); st.err = j.error === 'invalid_client' ? 'Google did not accept the client secret. Check it in Settings, Connectors.' : 'Google ended the sign-in. Press Reconnect.'; redraw(); }
+      } catch (e) {}   // offline: tried again next time
+      return '';
+    })().finally(() => { renewing = null; }));
+  }
+  const live = () => !!token() || (linked() && stays());
+  const redraw = () => { if (typeof App === 'undefined') return; if (App.view === 'mail' && $('.mail')) drawMail(); else App.renderNav(); };
 
   function connect() {
     const id = String(S.gmailClient || '').trim();
     if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return toast('Add your Google client ID first.');
+    if (canStay()) return void connectStay(id);
     if (desk()) return void connectDesktop(id);
+    leave(id);
+  }
+  // the web app goes to Google and back; quietly: without any question, which works while the browser is still signed in to Google
+  function leave(id, quiet) {
     const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
     ss.setItem(ST, state + '|' + who());
     save();
-    const q = new URLSearchParams({ client_id: id, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, state });
+    const q = new URLSearchParams({ client_id: id, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, state }); if (S.gmailAddress) q.set('login_hint', S.gmailAddress); if (quiet) q.set('prompt', 'none');
     setTimeout(() => location.assign(AUTH + '?' + q), 300);   // gives the saved data a moment to reach the disk
   }
+  async function connectStay(id) {
+    const user = who(), p = await proof(); save(); st.err = '';
+    const q = { client_id: id, redirect_uri: redirectUri(), response_type: 'code', scope: SCOPE, access_type: 'offline', prompt: 'consent', code_challenge: p.c, code_challenge_method: 'S256' }; if (S.gmailAddress) q.login_hint = S.gmailAddress;
+    if (!desk()) { const state = url64(crypto.getRandomValues(new Uint8Array(16))); ss.setItem(ST, state + '|' + user); ss.setItem(PK, p.v); setTimeout(() => location.assign(AUTH + '?' + new URLSearchParams(Object.assign(q, { state }))), 300); return; }
+    toast('Sign in to Google in your browser, then come back to GRO.');
+    const a = await window.groDesktop.googleCode(id, p.c, S.gmailAddress || ''); if (a.error === 'replaced' || user !== who()) return;
+    const ok = a.code ? await trade(a.code, p.v) : false; if (!a.code) st.err = whyNot(a.error);
+    if (!ok) toast(st.err); App.render(); if (ok) { await refresh(); const d = takeDraft(); if (d) composeMail(d); }
+  }
+  const whyNot = e => e === 'port busy' ? 'Sign-in could not start on this computer. Close other copies of GRO and try again.' : e === 'timeout' ? 'Sign-in took too long. Try again.' : 'Google did not allow access.';
   const keepToken = (token, seconds) => { ss.setItem(TK, JSON.stringify({ u: who(), t: token, exp: Date.now() + (Math.max(60, seconds || 3600) - 30) * 1000 })); S.gmailOn = true; save(); };
   async function connectDesktop(id) {
     const user = who(); save(); st.err = '';
@@ -34,7 +86,7 @@ const Gmail = (function () {
     const a = await window.groDesktop.google(id);
     if (a.error === 'replaced' || user !== who()) return;
     if (a.token) keepToken(a.token, a.expiresIn);
-    else st.err = a.error === 'port busy' ? 'Sign-in could not start on this computer. Close other copies of GRO and try again.' : a.error === 'timeout' ? 'Sign-in took too long. Try again.' : 'Google did not allow access.';
+    else st.err = whyNot(a.error);
     if (st.err) toast(st.err);
     App.render();
     if (a.token) { await refresh(); const d = takeDraft(); if (d) composeMail(d); }
@@ -55,6 +107,7 @@ const Gmail = (function () {
   function disconnect() {
     remember();
     ss.removeItem(TK); ss.removeItem(DRAFT);
+    if (S.gmailKeep) { const k = Object.assign({}, S.gmailKeep); delete k.refresh; S.gmailKeep = k; }
     S.gmailOn = false; st.address = ''; st.err = ''; st.last = 0;
     S.mail = (S.mail || []).filter(m => !m.gmail || m.rec);   // messages with a private record stay
     Object.keys(bodies).forEach(k => delete bodies[k]);
@@ -63,21 +116,29 @@ const Gmail = (function () {
 
   // Coming back from Google: the answer is in the address after "#". Take it and remove it at once.
   function takeAnswer() {
+    const c = new URLSearchParams(location.search);
+    if (c.get('state') && (c.get('code') || c.get('error'))) {
+      const [want, user] = String(ss.getItem(ST) || '').split('|'), v = ss.getItem(PK); history.replaceState(null, '', location.pathname + '#mail'); ss.removeItem(ST); ss.removeItem(PK);
+      if (!want || c.get('state') !== want || user !== who()) return;
+      if (c.get('error')) { st.err = 'Google did not allow access.'; return; }
+      return void trade(c.get('code'), v || '').then(ok => { const go = () => { if (typeof App === 'undefined' || !App.view) return setTimeout(go, 150); App.render(); if (ok) refresh(); }; go(); });   // the answer can be here before the pages are
+    }
     const h = location.hash.slice(1);
     if (!/(^|&)(access_token|error)=/.test(h)) return;
     const p = new URLSearchParams(h), [expected, user] = String(ss.getItem(ST) || '').split('|');
     history.replaceState(null, '', location.pathname + location.search + '#mail');
     ss.removeItem(ST);
     if (!expected || p.get('state') !== expected || user !== who()) return;
-    if (p.get('error')) { st.err = 'Google did not allow access.'; return; }
+    const quiet = ss.getItem(QT) === '1'; ss.removeItem(QT);
+    if (p.get('error')) { if (!quiet) st.err = 'Google did not allow access.'; return; }   // a quiet try that failed just leaves the Reconnect button
     if (!String(p.get('scope') || SCOPE).includes(SCOPE)) { st.err = 'Google did not allow access.'; return; }
     keepToken(p.get('access_token'), +p.get('expires_in'));
   }
 
   async function api(path, opt = {}) {
-    const t = token(); if (!t) throw new Error('expired');
+    const t = await ready(); if (!t) throw new Error('expired');
     const r = await fetch(API + path, { method: opt.method || 'GET', headers: Object.assign({ authorization: 'Bearer ' + t }, opt.body ? { 'content-type': 'application/json' } : {}), body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store', credentials: 'omit' });
-    if (r.status === 401) { ss.removeItem(TK); throw new Error('expired'); }
+    if (r.status === 401) { ss.removeItem(TK); if (!opt.again && await ready()) return api(path, Object.assign({}, opt, { again: true })); throw new Error('expired'); }
     if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} throw Object.assign(new Error(m || 'Gmail answered ' + r.status + '.'), { status: r.status }); }
     return r.status === 204 ? {} : r.json();
   }
@@ -117,7 +178,7 @@ const Gmail = (function () {
   // Send what was changed in GRO (read, star, archive, trash) to Gmail.
   let pushing = null;
   function push() {
-    if (pushing || !token()) return pushing || Promise.resolve();
+    if (pushing || !live()) return pushing || Promise.resolve();
     pushing = (async () => {
       for (const m of (S.mail || []).filter(x => x.gmail && x.srv)) {
         const s = m.srv, want = { read: !!m.read, starred: !!m.starred, place: localPlace(m) };
@@ -138,10 +199,10 @@ const Gmail = (function () {
     return pushing;
   }
   let pushT = 0;
-  const changed = () => { remember(); if (!token()) return; clearTimeout(pushT); pushT = setTimeout(push, 500); };
+  const changed = () => { remember(); if (!live()) return; clearTimeout(pushT); pushT = setTimeout(push, 500); };
 
   async function refresh() {
-    if (st.busy || !token()) return;
+    if (st.busy || !live()) return;
     st.busy = true; st.err = ''; redraw();
     try {
       await push();
@@ -183,10 +244,10 @@ const Gmail = (function () {
     st.busy = false; redraw(); changed();
   }
 
-  const fresh = () => !token() || Date.now() - st.last < 2 * 60000;
+  const fresh = () => !live() || Date.now() - st.last < 2 * 60000;
   // Searches all of Gmail (not trash or spam). What is found and not here yet is added; returns Gmail's message numbers.
   async function search(terms, rest) {
-    if (!token() || !(terms.length || rest)) return [];
+    if (!live() || !(terms.length || rest)) return [];
     const clean1 = w => String(w).replace(/[^\p{L}\p{N}@.-]/gu, ''), forms = w => { const x = clean1(w), base = x.replace(/(?:ing|ed|er|es|s)$/, ''); return x.length > 5 && base.length > 3 && base !== x ? [x, base, base + 'ing', base + 'ed'] : [x]; };
     const list = [...new Set(terms.flatMap(forms))].filter(Boolean).slice(0, 24), q = (list.length ? '{' + list.join(' ') + '} ' : '') + (rest || '');
     const ids = ((await api('messages?maxResults=' + (list.length ? 12 : 40) + '&q=' + encodeURIComponent(q.trim()))).messages || []).map(x => x.id), have = new Set((S.mail || []).map(m => m.gid));
@@ -203,7 +264,7 @@ const Gmail = (function () {
 
   const loading = {};
   async function load(m) {
-    if (!m || !m.gmail || bodies[m.id] !== undefined || loading[m.id] || !token()) return;
+    if (!m || !m.gmail || bodies[m.id] !== undefined || loading[m.id] || !live()) return;
     loading[m.id] = true;
     try { const g = await api('messages/' + m.gid + '?format=full'); bodies[m.id] = textOf(g.payload) || m.body; redraw(); }
     catch (e) { if (e.message !== 'expired') st.err = e.message; }
@@ -212,7 +273,7 @@ const Gmail = (function () {
   const bodyOf = m => bodies[m.id] !== undefined ? bodies[m.id] : m.body;
   // The whole text of one message, for Anna. The list itself only holds the preview line.
   async function fullText(m) {
-    if (m && m.gmail && bodies[m.id] === undefined && token()) { try { const g = await api('messages/' + m.gid + '?format=full'); bodies[m.id] = textOf(g.payload) || m.body; } catch (e) {} }
+    if (m && m.gmail && bodies[m.id] === undefined && live()) { try { const g = await api('messages/' + m.gid + '?format=full'); bodies[m.id] = textOf(g.payload) || m.body; } catch (e) {} }
     return m.gmail && bodies[m.id] === undefined ? { text: m.body, preview: true } : { text: bodyOf(m) };
   }
 
@@ -232,11 +293,16 @@ const Gmail = (function () {
 
   // Called when the Mail page opens.
   function opened() {
-    if (!supported() || !linked() || !token()) return;
+    if (!supported() || !linked()) return;
+    if (!live()) {
+      // web without a client secret: one quiet trip to Google, not while something is being written, and not again for ten minutes
+      const last = +ss.getItem('gro-gmail-tried') || 0; if (desk() || !clientId() || !navigator.onLine || Date.now() - last < 6e5 || document.querySelector('dialog[open]') || AnnaUI.listening || Brain.isBusy() || /^#win=/.test(location.hash)) return;
+      ss.setItem('gro-gmail-tried', String(Date.now())); ss.setItem(QT, '1'); return leave(clientId(), true);
+    }
     if (Date.now() - st.last > 60000) refresh();
     const d = takeDraft(); if (d) setTimeout(() => composeMail(d), 50);
   }
 
   if (supported() && !desk()) takeAnswer();
-  return { supported, redirectUri, linked, token, connect, disconnect, refresh, fresh, search, changed, load, bodyOf, fullText, send, keepDraft, opened, status: () => st };
+  return { live, ready, stays, canStay, setSecret, secret: () => (keeper() || {}).secret || '', supported, redirectUri, linked, token, connect, disconnect, refresh, fresh, search, changed, load, bodyOf, fullText, send, keepDraft, opened, status: () => st };
 })();

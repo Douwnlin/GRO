@@ -84,31 +84,35 @@ function connectorForm(c) {
       el('button', { type: 'button', onclick: () => { SetUI.editId = null; App.render(); } }, 'Cancel')));
 }
 const gmailKeyProblem = v => !v ? '' : /^AIza/.test(v) ? 'That is a Google API key. Google does not let an API key read email. Paste the client ID instead.'
-  : /^GOCSPX-/.test(v) ? 'That is a client secret. GRO does not need it, so it was not saved.'
+  : /^GOCSPX-/.test(v) ? 'That is the client secret. It belongs in the box below.'
   : !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v) ? 'A client ID ends in .apps.googleusercontent.com' : '';
 function gmailCard() {
   const live = Gmail.supported(), g = live ? Gmail.status() : {};
   const id = el('input', { value: S.gmailClient || '', placeholder: '…apps.googleusercontent.com', autocomplete: 'off', spellcheck: false, 'data-user': '' });
+  const secret = el('input', { type: 'password', value: Gmail.secret(), placeholder: 'GOCSPX-…', autocomplete: 'off', spellcheck: false, 'data-user': '' });
   const msg = el('p', { class: 'hint' });
   const keep = () => {
     const v = id.value.trim(), bad = gmailKeyProblem(v);
     msg.textContent = bad || (v ? 'Saved.' : ''); msg.className = 'hint' + (bad ? ' err' : '');
     if (bad) return false;
     if (v !== (S.gmailClient || '')) { S.gmailClient = v; save(); }
+    const k = secret.value.trim(); if (/apps\.googleusercontent/.test(k)) { msg.textContent = 'That is the client ID. The secret usually starts with GOCSPX-.'; msg.className = 'hint err'; return false; }
+    if (k !== Gmail.secret()) Gmail.setSecret(k);
     return true;
   };
-  id.onchange = keep;
+  id.onchange = secret.onchange = keep;
   return card('Gmail',
     el('div', { class: 'gmail-form' },
       el('label', {}, el('span', {}, 'Gmail key (Google client ID)'), id),
+      el('label', {}, el('span', {}, 'Client secret (keeps you signed in)'), secret),
       msg,
       live ? el('label', {}, el('span', {}, 'Address to enter at Google'), el('input', { value: Gmail.redirectUri(), readonly: true, 'data-user': '', onclick: e => e.target.select() })) : null,
       g.err ? el('p', { class: 'hint err' }, g.err) : null,
       el('div', { class: 'srow' },
         el('button', { class: live ? '' : 'primary', type: 'button', onclick: keep }, 'Save key'),
-        live ? el('button', { class: 'primary', type: 'button', onclick: () => { if (keep() && id.value.trim()) Gmail.connect(); } }, Gmail.token() ? 'Sign in again' : 'Connect Gmail') : null,
+        live ? el('button', { class: 'primary', type: 'button', onclick: () => { if (keep() && id.value.trim()) Gmail.connect(); } }, Gmail.live() ? 'Sign in again' : 'Connect Gmail') : null,
         live && Gmail.linked() ? el('button', { class: 'ghost danger', type: 'button', onclick: () => Gmail.disconnect() }, 'Disconnect') : null),
-      el('p', { class: 'hint' }, live ? 'Sign-in lasts about an hour, then tap Reconnect. Previews are encrypted with your other data.' : 'To open Gmail here, install the newest Windows app.')));
+      el('p', { class: 'hint' }, live ? Gmail.stays() ? 'You stay signed in on this device. If Google still asks again after 7 days, set the app to “In production” in Google Cloud under Audience.' : Gmail.secret() && !Gmail.canStay() ? 'Staying signed in needs the newest Windows app. Install it once with the setup file.' : 'Without the client secret the sign-in ends after about an hour. With it, GRO renews it by itself. The secret is encrypted, stays on this device and is never synced.' : 'To open Gmail here, install the newest Windows app.')));
 }
 function connectorsPanel() {
   const list = connList();

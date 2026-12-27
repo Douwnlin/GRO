@@ -230,7 +230,7 @@ function composeMail(prefill = {}) {
           if (!live && Gmail.linked()) return toast('Send from the web or phone app.');
           if (live) {
             const msg = { to: to.value.trim(), subject: subject.value.trim() || '(no subject)', body: body.value, replyTo: replyTo && { mid: replyTo.mid, tid: replyTo.tid } };
-            if (!Gmail.token()) { Gmail.keepDraft(msg); toast('Reconnecting to Gmail. Your message is kept.'); return Gmail.connect(); }
+            if (!Gmail.live()) { Gmail.keepDraft(msg); toast('Reconnecting to Gmail. Your message is kept.'); return Gmail.connect(); }
             const b = e.target; b.disabled = true;
             return void Gmail.send(msg).then(() => { close(); toast('Sent'); }, x => { b.disabled = false; if (x.message === 'expired') Gmail.keepDraft(msg); toast(x.message === 'expired' ? 'Reconnect Gmail, then send again.' : 'Not sent: ' + x.message); });
           }
@@ -260,7 +260,7 @@ function gmailBar() {
   if (!Gmail.supported()) return window.groDesktop ? syncBar() : null;
   const g = Gmail.status();
   if (!Gmail.linked()) return el('div', { class: 'gbar' }, el('span', { class: 'grow' }, 'Show your real mail here.'), el('button', { class: 'primary', onclick: () => { if (S.gmailClient) Gmail.connect(); else { SetUI.sub = 'connectors'; location.hash = '#settings'; } } }, 'Connect Gmail'));
-  const live = !!Gmail.token();
+  const live = Gmail.live();
   return el('div', { class: 'gbar' },
     el('span', { class: 'grow' }, g.err ? el('span', { class: 'err' }, g.err) : !live ? el('span', {}, 'Gmail needs a new sign-in.') : g.busy ? el('span', {}, 'Loading mail…') : el('span', { 'data-user': '1' }, g.address || 'Gmail')),
     el('button', { class: live ? 'ghost' : 'primary', onclick: () => live ? Gmail.refresh() : Gmail.connect() }, live ? 'Refresh' : 'Reconnect'));
