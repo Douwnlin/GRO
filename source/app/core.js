@@ -132,7 +132,8 @@ Answer with one JSON object in exactly this form, nothing else:
     }
     const job = jobs.filter(x => !empty(x)).pop(); if (job && !out.plans.length) await plan(clean(text) + ' (' + clean(job) + ')');
     if (!empty(a.remember) && Brain.options().learn) { const m = Brain.remember(cut(a.remember, 300), 'fact'); if (m) out.saved.push(m.id); }
-    if (!empty(a.answer) && (a.asks === true || a.asks === 'true' || look.length || !out.acts.length)) said.push(clean(a.answer));
+    const asked = a.asks === true || a.asks === 'true' || look.length > 0, nothing = !out.acts.length && !out.plans.length && !said.length && !why.length && !out.saved.length, wanted = Array.isArray(a.wishes) && a.wishes.some(w => !empty(w));
+    if (!empty(a.answer) && (asked || (nothing && !wanted))) said.push(clean(a.answer));
 
     // the words come from what happened, never from what the model says it did
     const by = s => out.acts.filter(x => x.state === s).length;
@@ -141,6 +142,7 @@ Answer with one JSON object in exactly this form, nothing else:
     else if (by('fail')) out.note = 'Not everything worked. See above.';
     else if (by('wait')) out.note = 'These changes are ready. Press Allow to make them.';
     else if (by('done')) out.note = 'Done. You can undo it above.';
+    else if (nothing && !asked && (wanted || out.text)) out.note = wanted ? 'Nothing was changed in GRO, and there is no button to press. Ask her again.' : 'Nothing was changed in GRO.';
     else if (!out.text && !out.why) out.note = out.saved.length ? 'I will remember that.' : 'Anna had no answer. Ask her again.';
     delete out.found; return out;
   }

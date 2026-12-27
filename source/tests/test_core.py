@@ -66,8 +66,8 @@ with sync_playwright() as p:
     def t(): r = say('hi', 402); return r['error'] and r['text'] == 'No credits' and len(seen) == 1, r
     @test('a refused key and an unusable answer are explained, nothing changes')
     def t(): a = say('hi', 401); c = say('delete all', 'sure, deleted!'); return 'key' in a['text'] and c['error'] and js('S.tasks.length') == 4, [a, c]
-    @test('"I did it" without doing anything never reaches the person')
-    def t(): r = say('finish the dentist', A(answer='Done, I ticked it off!', asks=False)); return js("!T('a').done") and 'no answer' in r['note'].lower() and r['text'] == '', r
+    @test('"I did it" without doing anything is never left standing')
+    def t(): r = say('finish the dentist', A(answer='Done, I ticked it off!', wishes=['Finish the dentist'])); c = say('finish it', A(answer='Done!')); d = say('thanks', A(asks=True, answer='Any time!')); return js("!T('a').done") and r['text'] == '' and 'Nothing was changed' in r['note'] and 'Nothing was changed' in c['note'] and d['note'] == '', [r, c, d]
     @test('lasting facts are remembered and used')
     def t(): say('i never work on fridays', A(remember='They never work on Fridays.')); say('hm', A(asks=True, answer='Yes?')); return js("anna().memory[0].text") == 'They never work on Fridays.' and 'never work on Fridays' in seen[1]['text'].split('What you know about them')[-1], js('anna().memory')
     @test('account numbers and addresses are covered, and right again in GRO')
