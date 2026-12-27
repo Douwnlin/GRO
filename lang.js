@@ -1433,6 +1433,7 @@ const PACK_ROWS_3 = [
 ["Anna is thinking…","Anna denkt nach…","Anna está pensando…","Anna réfléchit…","Anna sta pensando…","Anna está a pensar…","Анна думает…","Anna 正在思考…"],
 ["Changes are ready","Änderungen sind bereit","Los cambios están listos","Modifications prêtes","Le modifiche sono pronte","As alterações estão prontas","Изменения готовы","更改已就绪"],
 ["Back to Anna","Zurück zu Anna","Volver a Anna","Retour à Anna","Torna ad Anna","Voltar à Anna","Назад к Анне","返回 Anna"],
+["Stop and send","Stoppen und senden","Detener y enviar","Arrêter et envoyer","Ferma e invia","Parar e enviar","Остановить и отправить","停止并发送"],
 ["Stop voice mode","Sprachmodus beenden","Detener el modo de voz","Arrêter le mode vocal","Ferma la modalità vocale","Parar o modo de voz","Остановить голосовой режим","停止语音模式"],
 ["Looking for the email…", "Ich suche die E-Mail…", "Buscando el correo…", "Je cherche l’e-mail…", "Cerco l’email…", "A procurar o e-mail…", "Ищу письмо…", "正在查找邮件…"],
 ["I found no email that looks like it is from a client.", "Ich habe keine E-Mail gefunden, die nach einem Kunden aussieht.", "No he encontrado ningún correo que parezca de un cliente.", "Je n’ai trouvé aucun e-mail qui semble venir d’un client.", "Non ho trovato email che sembrino di un cliente.", "Não encontrei nenhum e-mail que pareça de um cliente.", "Я не нашла письма, похожего на письмо клиента.", "没有找到像是客户发来的邮件。"],
