@@ -264,7 +264,7 @@ const Talk = (() => {
     local = await Speech.available(); if (mine !== run) return; AnnaUI.spoken = true; const interrupted = new Promise(done => { cut = done; });
     const answered = await Promise.race([submitRequest(command), interrupted]); if (mine !== run) return; if (answered) listen(mine); else end();
   }
-  return { toggle, begin, end, watch };
+  return { toggle, begin, end, watch, face };
 })();
 
 // ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
@@ -764,7 +764,7 @@ Views.anna = {
       oninput: e => { AnnaUI.draft = e.target.value; if (!e.target.value) AnnaUI.spoken = false; }, onkeydown: e => { if (e.key === 'Enter') send(); else if (e.key === 'Escape') setOpen(false); },
       onblur: () => setTimeout(() => { if (input.isConnected && !input.value.trim() && !AnnaUI.listening && !bar.contains(document.activeElement)) setOpen(false); }, 150) });
     const bubble = el('button', { class: 'sbubble', title: 'Type a message', 'aria-label': 'Type a message', onclick: () => { if (Brain.ready() && Brain.hasChat() && !AnnaUI.chat) { AnnaUI.chat = AnnaUI.open = true; return App.render(); } setOpen(true); input.focus(); } }, icon('chat'));
-    const mic = el('button', { class: 'round smic' + (AnnaUI.listening ? ' on' : ''), id: 'annamic', title: 'Voice mode', 'aria-label': 'Voice mode', 'aria-pressed': String(AnnaUI.listening), onpointerdown: e => e.preventDefault(), onclick: () => Talk.toggle() }, icon(AnnaUI.listening ? 'stop' : 'mic')); mic.dataset.face = AnnaUI.listening ? 'stop' : 'mic';
+    const mic = el('button', { class: 'round smic' + (AnnaUI.listening ? ' on' : ''), id: 'annamic', title: 'Voice mode', 'aria-label': 'Voice mode', 'aria-pressed': String(AnnaUI.listening), onpointerdown: e => e.preventDefault(), onclick: () => Talk.toggle() }, icon('mic')); mic.dataset.face = 'mic'; Talk.face(mic);
     const bar = el('div', { class: 'sbar' + (AnnaUI.open || AnnaUI.listening ? ' open' : '') }, bubble, input, mic, el('button', { class: 'ssend', title: 'Send', 'aria-label': 'Send', onclick: send }, '➤'));
     function setOpen(on) { AnnaUI.open = on; bar.classList.toggle('open', on); if (!on) input.blur(); }
     const head = el('div', { class: 'annahead' }, el('span', {}), el('h1', { class: 'annatitle' }, a.name));

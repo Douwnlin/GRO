@@ -59,6 +59,12 @@ with sync_playwright() as p:
         r = say('plan my move', A(organise='move house on the 9th'), PLAN); n = js('S.tasks.length'); js("Plan.create(anna().chat.at(-1).plans[0]); 0")
         x = js("S.tasks.filter(t => t.project === 'House move').map(t => [t.title, t.due, t.time, t.mins, t.priority, !!t.desc])")
         return r['plans'] == ['wait'] and n == 4 and x == [['Pack the boxes (1/2)', '2027-01-04', '09:00', 360, 1, True], ['Pack the boxes (2/2)', '2027-01-05', '09:00', 120, 1, True], ['Move the furniture', '2027-01-09', '09:00', 300, 1, True], ['Clean the old flat', '2027-01-10', '09:00', 180, 4, True]], [r, x]
+    @test('a job from an email: one plan with its project, never the same tasks twice, no false words')
+    def t():
+        job = [{'do': 'new_project', 'name': 'Move'}, {'do': 'new_task', 'title': 'Pack all boxes', 'day': '2027-01-04', 'time': '08:00', 'minutes': 60}, {'do': 'new_task', 'title': 'Call mum', 'day': 'tomorrow', 'time': '17:00', 'minutes': 0}, {'do': 'put_in_project', 'task': 'Pack all boxes', 'project': 'Move'}]
+        r = say('read the weber mail, plan it, make a project with tasks and times, and remind me to call mum tomorrow at five', A({'do': 'read_email', 'email': 'Weber: Invoice?'}, organise='the job from the mail'), A(*job, organise='move house', asks=True, answer='The tasks are in the calendar, but I cannot create a project.'), PLAN)
+        n = len(seen); js("Plan.create(anna().chat.at(-1).plans[0]); 0")
+        return n == 3 and r['acts'] == ['task.add:wait'] and r['plans'] == ['wait'] and r['text'] == '' and r['why'] == '' and js("S.projects.some(p => p.name === 'House move') && S.tasks.filter(t => t.project === 'House move').length === 4"), [r, n]
     @test('changing the plan replaces the draft')
     def t():
         say('plan my move', A(organise='move'), PLAN); r = say('eight hours a day', A({'do': 'change_plan', 'change': '8 hours a day'}), dict(PLAN, hours_a_day=8)); return js("anna().chat.flatMap(m => m.plans || []).map(p => p.state + p.hoursPerDay).join()") == 'skip6,wait8' and 'House move' in seen[2]['text'], r
