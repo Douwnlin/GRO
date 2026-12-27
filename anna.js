@@ -822,6 +822,7 @@ function annaSettings() {
           a.llm.provider === 'local' ? el('label', {}, 'Model', el('input', { value: a.llm.model, placeholder: 'model name', onchange: e => { a.llm.model = e.target.value.trim(); save(); } })) : null),
         a.llm.provider === 'local' ? el('label', {}, 'Server address', el('input', { type: 'url', value: a.llm.url || '', placeholder: 'http://localhost:11434/v1', onchange: e => { a.llm.url = e.target.value.trim(); save(); } })) : null,
         ['deepseek', 'local', 'scaleway'].includes(a.llm.provider) ? Brain.settings(draw) : el('p', { class: 'hint' }, 'Chat works with DeepSeek or a local model. The key stays on this device and is never synced.'),
+        el('h4', {}, 'Memory'), Brain.memoryPart(draw),
         el('h4', {}, 'Voice'),
         el('label', {}, 'Dictation language', sel([['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], a.voice.lang, { onchange: e => { a.voice.lang = e.target.value; save(); } })),
         el('label', {}, 'English voice', sel(Speech.voices(), Speech.englishVoice(), { onchange: e => { a.voice.en = e.target.value; save(); draw(); } })),

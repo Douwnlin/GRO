@@ -1090,24 +1090,24 @@ const Brain = (() => {
         el('button', { class: 'ghost', title: 'Close', 'aria-label': 'Close', onclick: onClose }, '✕'))];
   }
 
-  // ---- the memory: everything can be read, changed and deleted ----
+  // ---- the memory: everything can be read, changed and deleted, in Anna settings and from the chat ----
+  const memNote = () => local() || !ready() ? 'Saved encrypted on this device only.' : Core.on() ? 'Saved encrypted on this device only. It is sent to Scaleway in France with your messages so Anna can use it.' : 'Saved encrypted on this device only. It is sent to DeepSeek with your messages so Anna can use it.';
+  function memoryPart(redraw) {
+    const text = el('input', { placeholder: 'For example: I want to run 3 times a week', maxlength: 300, class: 'grow', 'aria-label': 'Memory' }), kind = sel(Object.entries(KINDS), 'goal', { 'aria-label': 'Kind' });
+    return el('div', { class: 'memory' },
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: opts().learn, onchange: e => { opts().learn = e.target.checked; save(); } }), 'Learn goals and preferences from our chats'),
+      memory().length ? el('div', { class: 'memlist' }, memory().map(m => el('div', { class: 'memrow' },
+        sel(Object.entries(KINDS), m.kind, { 'aria-label': 'Kind', onchange: e => { m.kind = e.target.value; save(); } }),
+        el('input', { value: m.text, class: 'grow', maxlength: 300, 'data-user': '', 'aria-label': 'Memory', onchange: e => { const v = e.target.value.trim(); if (v) { m.text = v; save(); } else e.target.value = m.text; } }),
+        el('button', { type: 'button', class: 'ghost', title: 'Forget', 'aria-label': 'Forget', onclick: () => { anna().memory = memory().filter(x => x !== m); save(); redraw(); } }, '✕')))) : el('p', { class: 'sempty' }, 'Nothing remembered yet.'),
+      el('form', { class: 'memadd', onsubmit: e => { e.preventDefault(); if (remember(text.value, kind.value)) { save(); redraw(); } } }, kind, text, el('button', { type: 'submit' }, 'Add')),
+      memory().length ? el('div', { class: 'srow' }, el('button', { type: 'button', class: 'ghost danger small', onclick: () => { if (window.confirm(trString('Forget everything Anna remembers?'))) { anna().memory = []; save(); redraw(); } } }, 'Forget everything')) : null,
+      el('p', { class: 'hint' }, memNote()));
+  }
   function memoryDialog() {
     modal(close => {
       const box = el('div', { class: 'dlg-body membox' });
-      const draw = () => {
-        const text = el('input', { placeholder: 'For example: I want to run 3 times a week', maxlength: 300, class: 'grow' });
-        const kind = sel(Object.entries(KINDS), 'goal', {});
-        fill(box, el('h2', {}, 'Memory'),
-          el('p', { class: 'hint' }, local() ? 'Saved encrypted on this device only.' : 'Saved encrypted on this device only. It is sent to DeepSeek with your messages so Anna can use it.'),
-          memory().length ? memory().map(m => el('div', { class: 'memrow' },
-            el('small', {}, KINDS[m.kind]),
-            el('input', { value: m.text, class: 'grow', maxlength: 300, onchange: e => { const v = e.target.value.trim(); if (v) { m.text = v; save(); } } }),
-            el('button', { class: 'ghost', title: 'Forget', 'aria-label': 'Forget', onclick: () => { anna().memory = memory().filter(x => x !== m); save(); draw(); } }, '✕'))) : el('p', { class: 'sempty' }, 'Nothing remembered yet.'),
-          el('form', { class: 'memadd', onsubmit: e => { e.preventDefault(); if (remember(text.value, kind.value)) { save(); draw(); } } }, kind, text, el('button', { type: 'submit' }, 'Add')),
-          el('div', { class: 'dlg-actions' },
-            memory().length ? el('button', { class: 'ghost danger', onclick: () => { if (window.confirm('Forget everything Anna remembers?')) { anna().memory = []; save(); draw(); } } }, 'Forget everything') : null,
-            el('span', { class: 'grow' }), el('button', { class: 'primary', onclick: () => { close(); if (App.view === 'anna') App.render(); } }, 'Done')));
-      };
+      const draw = () => fill(box, el('h2', {}, 'Memory'), memoryPart(draw), el('div', { class: 'dlg-actions' }, el('span', { class: 'grow' }), el('button', { class: 'primary', onclick: () => { close(); if (App.view === 'anna') App.render(); } }, 'Done')));
       draw(); return box;
     });
   }
@@ -1131,15 +1131,13 @@ const Brain = (() => {
           el('label', {}, 'Tone prompt', tone));
       })(),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.think, onchange: e => { o.think = e.target.checked; save(); } }), local() ? 'Think longer (slower)' : 'Think longer (slower, costs more)'),
-      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.learn, onchange: e => { o.learn = e.target.checked; save(); } }), 'Learn goals and preferences from our chats'),
       local() ? el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.webLocal, onchange: e => { o.webLocal = e.target.checked; save(); redraw(); } }), 'Search the web through Ollama (sends only the words you type)')
       : el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.web, onchange: e => { o.web = e.target.checked; save(); } }), 'Search the web when needed'),
       local() ? null : el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.scrub !== false, onchange: e => { o.scrub = e.target.checked; save(); } }), 'Hide card numbers, IBANs, passwords and keys from the online model'),
       el('h4', {}, 'What Anna may do'),
       el('div', { class: 'maybox' }, AREAS.concat([['app', 'Appearance and language']]).map(([k, label]) => el('label', {}, el('span', {}, label), sel(k === 'app' ? MAY.slice(1) : MAY, o.may[k], { onchange: e => { o.may[k] = e.target.value; opts(); save(); } })))),
       el('p', { class: 'hint' }, 'Deleting always asks first. After reading an email or a web page she asks before every change, whatever is chosen here. Passwords, keys, sync, private mail records and these settings are locked for her.'),
-      el('div', { class: 'srow' }, el('button', { type: 'button', onclick: memoryDialog }, 'Open memory')),
-      el('p', { class: 'hint' }, local() ? (o.webLocal ? 'Your app data stays on this computer. Only the words you type go to Ollama when Anna searches.' : 'With a local model nothing you type or Anna reads leaves this computer. Only a picture or video you allow sends its description to Higgsfield.') : 'What you type, the memory and the areas ticked above are sent to DeepSeek, which processes data in China. The key, memory and chat stay on this device and are never synced.'),
+      el('p', { class: 'hint' }, local() ? (o.webLocal ? 'Your app data stays on this computer. Only the words you type go to Ollama when Anna searches.' : 'With a local model nothing you type or Anna reads leaves this computer. Only a picture or video you allow sends its description to Higgsfield.') : Core.on() ? 'What you type, the memory and the areas ticked above are sent to Scaleway, which processes data in France. The key, memory and chat stay on this device and are never synced.' : 'What you type, the memory and the areas ticked above are sent to DeepSeek, which processes data in China. The key, memory and chat stay on this device and are never synced.'),
       el('p', { class: 'hint' }, 'Anna can only manage items inside GRO. She cannot send or copy them anywhere else, and a web search carries only the words you typed.')
     ];
   }
@@ -1178,5 +1176,5 @@ const Brain = (() => {
         el('p', { class: 'hint' }, 'A local model is usually weaker and slower, and works only on that computer, not on your phone. Web search needs ollama signin.')));
   }
 
-  return { lookup, warm, reveal, categorise, filtering, scrub, options: opts, page, power, ready, adopt, send, card, settings, memory, remember, parse, system, hasChat: () => chat().length > 0 || busy, isBusy: () => busy, may, veil, isLocal: local };
+  return { lookup, warm, reveal, categorise, filtering, scrub, options: opts, page, power, ready, adopt, send, card, settings, memoryPart, memory, remember, parse, system, hasChat: () => chat().length > 0 || busy, isBusy: () => busy, may, veil, isLocal: local };
 })();
