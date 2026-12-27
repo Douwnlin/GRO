@@ -415,3 +415,16 @@ window.SCEN4 = [
     ['u27', ['how do i sand a door properly?'], () => ({ ok: quiet() && last().length > 60 })], ['u28', ['open settings'], () => ({ ok: /Opened/.test(last()) })],
     ['u29', ['add wax the car on sunday', '2pm', 'an hour', 'thanks'], () => ({ ok: !!task(/wax/i) && task(/wax/i).time === '14:00' && task(/wax/i).mins === 60 && S.tasks.length === 6, t: S.tasks.slice(5) })], ['u30', ['read the braun mail, make a task to reply tomorrow at 9 for ten minutes, and put the mail in clients'], () => ({ ok: S.tasks.length === 6 && S.tasks[5].time === '09:00' && S.mail[0].dir === 'd1', t: S.tasks.slice(5) })]
   ] }); }
+// plans with spoken times, work folded into another task, and lengths nobody gave (all invented)
+(() => {
+  const prep = mem => () => { const n = Date.now(), mk = (id, from, addr, subject, body, h) => ({ id, from, addr, subject, body, folder: 'inbox', dir: '', date: new Date(n - h * 36e5).toISOString(), read: true, starred: false, to: '' });
+    S.mail = [mk('g-1', 'lena via Lingo', 'invite@lingo.example', 'You are invited to a family plan', 'Join the Super family plan. Accept the invitation in the app.', 2), mk('g-4', 'Paul Winter', 'paul.w@mail.example', 'Painting job', 'Hello,\n\nwe would like the living room and hallway at Gartenweg 5 painted white, 80 m² of walls in total, two coats. The four interior doors need sanding. There are some cracks and holes in the hallway that need filling.\nWork is possible between 08:00 and 17:00.\n\nRegards\nPaul Winter', 30)];
+    if (mem) anna().memory = [{ id: 'm1', text: 'I work 7 hours a day, no weekends', kind: 'preference', at: n }]; };
+  const plan = () => (anna().chat.at(-1).plans || [])[0], has = (re, h) => { const p = plan(); return !!p && p.tasks.some(t => re.test(t.title) && (h ? t.hours === h : t.hours > 0)); };
+  const LONG = 'eight to ten square meters per hour for the painting. sanding one hour per door and then filling cracks will be included in prep work. The first stage should be prepping, which includes taping over faucets and covering furniture with film.';
+  window.SCEN10 = [
+    ['plan spoken', ['pull their latest email and then plan and organize it.', 'Just one person and those times work as well, so just do between eight and five', LONG, 'the prep and the cracks have no accurate estimated time', 'prep takes four hours'], () => has(/prep/i, 4) && !plan().tasks.some(t => /crack/i.test(t.title) && !/prep/i.test(t.title)) && has(/paint/i, 18) && plan().from === '08:00', prep(1)],
+    ['plan more accurate', ['plan the latest client email', 'just me, no weekends', '9 m2 an hour, doors one hour each', 'can you make the time for the cracks more accurate?'], () => has(/crack/i) && has(/sand/i, 4), prep(0)],
+    ['plan estimate', ['plan the painting job from my mails', "just me, no weekends, 8 to 5, 9 m2 an hour, doors one hour each, i don't know how long the cracks take", 'make the cracks 3 hours', 'add half a day of clean up at the end'], () => has(/crack/i, 3) && has(/clean/i, 4.5), prep(0)]
+  ];
+})();

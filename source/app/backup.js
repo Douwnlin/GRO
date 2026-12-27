@@ -15,7 +15,7 @@
     ['timers', 'routines', 'metrics', 'dishes'].some(k => (track()[k] || []).length) || !!Object.keys(track().diary || {}).length;
   // Everything except this device's sync setup, window layout and API keys.
   function snapshot() {
-    const c = JSON.parse(JSON.stringify(S)); delete c.sync; delete c.wins; delete c.calMode; if (c.money) delete c.money.bank;
+    const c = JSON.parse(JSON.stringify(S)); delete c.sync; delete c.wins; delete c.calMode; delete c.gmailKeep; if (c.money) delete c.money.bank;
     (c.connectors || []).forEach(x => { x.key = ''; });
     if (c.anna && c.anna.llm) { delete c.anna.llm.key; delete c.anna.llm.saved; }
     if (c.anna) delete c.anna.bob;   // the key to BOB stays on this device
@@ -64,7 +64,7 @@
   function replace(old) {
     const keys = {}; (S.connectors || []).forEach(x => { keys[x.id] = x.key || ''; });
     const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key, bank = S.money && S.money.bank, bob = S.anna && S.anna.bob;
-    S = Object.assign(DEFAULTS(), old, { sync: S.sync, wins: S.wins, calMode: S.calMode });
+    S = Object.assign(DEFAULTS(), old, { sync: S.sync, wins: S.wins, calMode: S.calMode, gmailKeep: S.gmailKeep });
     (S.connectors || []).forEach(x => { x.key = keys[x.id] || ''; });
     if (annaKey) { S.anna = S.anna || {}; S.anna.llm = Object.assign({}, S.anna.llm, { key: annaKey }); }
     if (bob) { S.anna = S.anna || {}; S.anna.bob = bob; }

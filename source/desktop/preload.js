@@ -1,6 +1,7 @@
 // A small, safe bridge between the page and the desktop app.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('groDesktop', {
+  googleCode: (clientId, proof, hint) => ipcRenderer.invoke('gro:google', String(clientId), { proof: String(proof), hint: String(hint) }),
   google: clientId => ipcRenderer.invoke('gro:google', String(clientId)),
   popOut: id => ipcRenderer.invoke('gro:pop', String(id)),
   focus: id => ipcRenderer.send('gro:focus', String(id)),

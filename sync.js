@@ -78,7 +78,7 @@
   // What gets uploaded: everything except what belongs to one device (this sync setup, window layout, which calendar
   // view is open) and the connector API keys.
   const shared = () => {
-    const c = Object.assign({}, S); delete c.sync; delete c.wins; delete c.calMode;
+    const c = Object.assign({}, S); delete c.sync; delete c.wins; delete c.calMode; delete c.gmailKeep;   // the Gmail secret and lasting key stay on this device
     c.connectors = (S.connectors || []).map(x => Object.assign({}, x, { key: '' }));
     if (c.anna && c.anna.llm) { const llm = Object.assign({}, c.anna.llm); delete llm.key; delete llm.saved; c.anna = Object.assign({}, c.anna, { llm }); }
     if (c.anna) { c.anna = Object.assign({}, c.anna); delete c.anna.memory; delete c.anna.chat; delete c.anna.actlog; delete c.anna.bob; }   // Anna's memory, chat, activity log and BOB key stay on this device
@@ -127,7 +127,7 @@
     const annaKey = S.anna && S.anna.llm && S.anna.llm.key, photoKey = S.photoAI && S.photoAI.key, bank = S.money && S.money.bank;
     applying = true;
     try {
-      S = Object.assign(DEFAULTS(), n, { sync: S.sync, wins: S.wins, calMode: S.calMode });
+      S = Object.assign(DEFAULTS(), n, { sync: S.sync, wins: S.wins, calMode: S.calMode, gmailKeep: S.gmailKeep });
       S.track = Object.assign({ timers: [], routines: [], metrics: [] }, S.track);
       S.look = Object.assign({ global: {}, pages: {}, extras: {} }, S.look);
       S.money = Object.assign({ balance: 0, currency: 'EUR', items: [] }, S.money); if (bank) S.money.bank = bank;
