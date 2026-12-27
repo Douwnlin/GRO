@@ -325,7 +325,7 @@ const Hands = (() => {
   }
   const FORBIDDEN = /send|password|passphrase|\bpin\b|\bkey|token|sync|permission|autonomy|connector|record|lock|security|backup|export|share|upload/i;
   const careful = op => !OPS[op] || !!OPS[op][3];
-  function propose(changes, outside) {
+  function propose(changes, outside, core) {   // core: Anna's new core may use every operation, with any model
     const acts = [], results = [];
     if (typeof changes === 'string') { try { changes = JSON.parse(changes); } catch (e) { changes = []; } }
     (Array.isArray(changes) ? changes : changes && changes.op ? [changes] : []).flatMap(c => (c && Array.isArray(c.ids) ? c.ids.map(id => { const { ids, ...rest } = c; return Object.assign(rest, { id }); }) : [c])).slice(0, 200).forEach(c => {
@@ -335,7 +335,7 @@ const Hands = (() => {
       const def = c && OPS[c.op];
       if (off()) return results.push({ op: c && c.op, result: 'not made: Anna is switched off' });
       const mode = def ? { auto: 'auto', read: 'suggest' }[Brain.may(def[1] || 'app')] || 'ask' : 'ask';
-      if (!def || (LOCAL.has(c.op) && !Brain.isLocal())) return results.push({ op: c && c.op, result: 'unknown operation' });
+      if (!def || (LOCAL.has(c.op) && !core && !Brain.isLocal())) return results.push({ op: c && c.op, result: 'unknown operation' });
       if (def[1] && !see()[def[1]]) return results.push({ op: c.op, result: 'not allowed: the person has not let Anna read this area' });
       if (mode === 'suggest') return results.push({ op: c.op, result: 'not made: Anna may only suggest' });
       const args = Object.assign({}, c); delete args.op;
