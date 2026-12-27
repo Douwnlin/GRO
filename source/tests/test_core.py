@@ -67,7 +67,12 @@ with sync_playwright() as p:
     @test('a refused key and an unusable answer are explained, nothing changes')
     def t(): a = say('hi', 401); c = say('delete all', 'sure, deleted!'); return 'key' in a['text'] and c['error'] and js('S.tasks.length') == 4, [a, c]
     @test('"I did it" without doing anything is never left standing')
-    def t(): r = say('finish the dentist', A(answer='Done, I ticked it off!', wishes=['Finish the dentist'])); c = say('finish it', A(answer='Done!')); d = say('thanks', A(asks=True, answer='Any time!')); return js("!T('a').done") and r['text'] == '' and 'Nothing was changed' in r['note'] and 'Nothing was changed' in c['note'] and d['note'] == '', [r, c, d]
+    def t(): d0 = A(answer='Done, I ticked it off!', wishes=['Finish the dentist']); r = say('finish the dentist', d0, d0); c = say('finish it', A(answer='Done!')); d = say('thanks', A(asks=True, answer='Any time!')); return js("!T('a').done") and r['text'] == '' and 'Nothing was changed' in r['note'] and 'Nothing was changed' in c['note'] and d['note'] == '', [r, c, d]
+    @test('a step that did not fit is put right once, and nothing is done twice')
+    def t():
+        r = say('brushes are done and add eggs', A({'do': 'task_done', 'task': 'Buy brush'}, {'do': 'add_to_list', 'list': 'Shopping', 'item': 'eggs'}, wishes=['x']), A({'do': 'task_done', 'task': 'Buy brushes'}, {'do': 'add_to_list', 'list': 'Shopping', 'item': 'eggs'})); return len(seen) == 2 and js("S.tasks.filter(t => t.done).length") == 1 and len(r['acts']) == 2 and r['why'] == '' and 'more than one' in seen[1]['text'], [r, len(seen)]
+    @test('a second failure is said plainly, with no third try')
+    def t(): r = say('finish the roof', A({'do': 'task_done', 'task': 'Roof'}), A({'do': 'task_done', 'task': 'Roof'})); return len(seen) == 2 and 'no task called' in r['why'] and not r['acts'], [r, len(seen)]
     @test('lasting facts are remembered and used')
     def t(): say('i never work on fridays', A(remember='They never work on Fridays.')); say('hm', A(asks=True, answer='Yes?')); return js("anna().memory[0].text") == 'They never work on Fridays.' and 'never work on Fridays' in seen[1]['text'].split('What you know about them')[-1], js('anna().memory')
     @test('account numbers and addresses are covered, and right again in GRO')
