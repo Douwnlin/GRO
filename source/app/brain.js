@@ -582,7 +582,7 @@ const Brain = (() => {
     aloud = !!voiced; pointed = null; const log = chat(), earlier = log.slice(), mine = ctl = new AbortController(), began = Date.now();
     log.push({ role: 'user', text, at: began }); busy = true; live = ''; save(); paint(false); Hands.note('Question', text, { model: llm().model || Core.MODELS[0][0] });
     let m, r = null; const idle = setTimeout(() => mine.abort(), 120000);
-    try { r = await Core.turn(text, earlier, { signal: mine.signal, live: t => { live = t; paintLive(); } }); } catch (e) { console.warn('Anna:', e.message); m = { role: 'assistant', text: trString(Core.problem(e)), error: true, acts: [] }; Hands.note('Error', e.message, { state: 'fail' }); }
+    try { r = await Core.turn(text, earlier, { signal: mine.signal, live: t => { live = t; paintLive(); } }); } catch (e) { console.warn('Anna:', e.message); m = { role: 'assistant', text: trString(await Core.reason(e)), error: true, acts: [] }; Hands.note('Error', e.message, { state: 'fail' }); }
     clearTimeout(idle); if (anna().chat !== log) { busy = false; live = ''; paint(false); return; }   // cleared while answering
     if (r) { if (r.plans.length) log.forEach(x => (x.plans || []).forEach(p => { if (p.state === 'wait') p.state = 'skip'; })); m = { role: 'assistant', text: r.text, why: r.why, note: r.note, acts: r.acts, plans: r.plans, saved: r.saved, outside: r.outside || undefined, cost: Core.cost(r.eur), by: r.by }; anna().spent = (anna().spent || 0) + r.eur; Hands.note('Answer', r.text + ' · ' + Math.round((Date.now() - began) / 1000) + ' s'); }
     log.push(Object.assign(m, { at: Date.now() })); if (aloud && !m.error) AnnaUI.reveal = { at: m.at, text: m.text || '', part: 0 };

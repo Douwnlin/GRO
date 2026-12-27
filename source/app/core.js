@@ -147,7 +147,11 @@ Answer with one JSON object in exactly this form, nothing else:
     delete out.found; return out;
   }
   // what a person reads when it did not work
+  async function reason(e) {
+    if (!/Failed to fetch|NetworkError|Load failed/i.test(e.message)) return problem(e);
+    try { await fetch(URL + '/models', { mode: 'no-cors', credentials: 'omit', cache: 'no-store' }); return 'Scaleway refused the request. Check the key in Anna settings, and your credit or billing at Scaleway.'; } catch (x) { return problem(e); }
+  }
   const problem = e => e.message === 'No credits' ? 'No credits' : /answer 40[13]/.test(e.message) ? 'Scaleway did not accept the key. Check it in Anna settings.' : /answer 429/.test(e.message) ? 'Scaleway is busy. Try again in a moment.' : 'Scaleway could not be reached. Check your internet and try again.';
   const cost = eur => eur < 0.0001 ? '' : (eur * 100 < 0.1 ? '< 0.1' : (Math.round(eur * 1000) / 10).toFixed(1)) + ' ct';
-  return { on, ready, turn, problem, cost, MODELS };
+  return { on, ready, turn, problem, reason, cost, MODELS };
 })();
