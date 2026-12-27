@@ -188,7 +188,7 @@ const Talk = (() => {
     const g = { over: true, onCut: () => { const r = AnnaUI.reveal; if (r) { r.part = 1; Brain.reveal(); AnnaUI.reveal = null; } if (cut) cut('cut'); } };
     guard = g; g.said = Speech.record(g);
   }
-  const show = () => { AnnaUI.listening = on; const b = document.getElementById('annamic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) { AnnaUI.open = true; b.parentElement.classList.add('open'); } } };
+  const show = () => { AnnaUI.listening = on; const b = document.getElementById('annamic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) { AnnaUI.open = true; b.parentElement.classList.add('open'); } } if (on && !ticking) ticking = setInterval(bar, 250); bar(); };
   const quiet = () => { guard = null; Speech.cancel(); Speech.hush(); if (AnnaUI.rec) { AnnaUI.rec.abort(); AnnaUI.rec = null; } };
   function end(note) { if (!on) return; on = false; run++; quiet(); show(); if (note) toast(note); }
   // without Speaches: the browser's own speech recognition
@@ -208,7 +208,7 @@ const Talk = (() => {
       rec.onend = () => {
         if (!over && said && said !== kept && AnnaUI.rec === rec) { kept = said; try { rec.start(); wait(); return; } catch (e) { /* it ends here then */ } }
         clearTimeout(pause); if (AnnaUI.rec === rec) AnnaUI.rec = null; if (box()) box().value = ''; done(failed ? null : said.trim()); };
-      try { rec.start(); toast('Listening…'); } catch (e) { done(null); }
+      try { rec.start(); (document.querySelector('.voicebar') || toast('Listening…')); } catch (e) { done(null); }
     });
   }
   async function listen(mine) {
@@ -228,9 +228,23 @@ const Talk = (() => {
     if (on) return end('Voice mode off.');
     on = true; run++; Speech.hush(); Speech.unlock(); Wake.release(); show(); listen(run);
   }
-  // the microphone never stays open out of sight
-  window.addEventListener('hashchange', () => { if (location.hash !== '#anna') end('Voice mode off.'); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) end(); });
+  // On the other pages a small bar shows that the microphone is on, with a button to stop it; a tap goes back to Anna.
+  let pill = null, ticking = 0;
+  function bar() {
+    const away = on && App.view !== 'anna' && !isOut('anna');
+    if (!away) { if (pill) { pill.remove(); pill = null; } if (!on && ticking) { clearInterval(ticking); ticking = 0; } return; }
+    if (!pill) {
+      pill = el('div', { class: 'voicebar', role: 'status' }, el('button', { class: 'vgo', type: 'button', title: 'Back to Anna', onclick: () => { location.hash = '#anna'; } }, el('i', {}), el('span', {})),
+        el('button', { class: 'vstop', type: 'button', title: 'Stop voice mode', 'aria-label': 'Stop voice mode', onclick: () => end('Voice mode off.') }, '✕'));
+      document.body.append(pill);
+    }
+    const m = (anna().chat || []).at(-1) || {}, open = !Brain.isBusy() && ((m.acts || []).some(a => a.state === 'wait') || (m.plans || []).some(p => p.state === 'wait'));
+    const say = trString(AnnaUI.speaking ? 'Anna is speaking' : Brain.isBusy() ? 'Anna is thinking…' : 'Listening…') + (open ? ' · ' + trString('Changes are ready') : ''), t = pill.querySelector('span');
+    if (t.textContent !== say) t.textContent = say; pill.classList.toggle('talk', AnnaUI.speaking);
+  }
+  window.addEventListener('hashchange', bar);
+  // a browser tab in the background never keeps the microphone; the Windows app may stand behind other windows
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !window.groDesktop) end(); });
   // called by name: with the request in the same sentence, or without one, then she listens
   async function begin(command) {
     if (on) return; on = true; const mine = ++run; Speech.hush(); Speech.unlock(); Wake.release(); show();

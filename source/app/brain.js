@@ -569,8 +569,11 @@ const Brain = (() => {
     if (!a || !Array.isArray(a.facts) || opts().off) return;
     const words = t => (String(t).toLowerCase().match(/[\p{L}\d]{3,}/gu) || []), own = words(text);
     const kept = a.facts.slice(0, 4).filter(f => f && typeof f.text === 'string' && words(f.text).filter(w => own.includes(w)).length >= 1).map(f => remember(f.text, f.kind)).filter(Boolean);
-    if (kept.length && anna().chat.includes(m)) { m.saved = (m.saved || []).concat(kept.map(x => x.id)); save(); if (!busy) App.render(); }
+    if (kept.length && anna().chat.includes(m)) { m.saved = (m.saved || []).concat(kept.map(x => x.id)); save(); if (!busy) paint(false); }
   }
+  // While you are on another page, that page is only drawn again when something changed, and never under your typing.
+  const typing = () => { const a = document.activeElement; return !!(a && /^(?:INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#view, .fwin')); };
+  const paint = changed => { if (App.view === 'anna' || isOut('anna') || (changed && !typing())) App.render(); };
   async function send(text, voiced) {
     if (busy) return toast('Anna is still answering.');
     if (opts().off) return toast('Anna is switched off.');
@@ -580,18 +583,18 @@ const Brain = (() => {
     const open = Job.look(log, text, memory().map(m => m.text)), okay = open.waiting && open.go && !Object.keys(open.mine).some(k => k !== 'remind') && /\b(?:create|looks? (?:good|great|fine|right)|sounds good|go ahead|do it|allow\w*|confirm\w*|approve\w*|perfect|passt|erstell\w*|leg\w*|anlegen)\b/i.test(text)
       && !/\b(?:but|except|change|instead|without|make (?:it|the)|add (?!it|them|the (?:tasks|plan|project))|aber|statt|ohne|ändere?)\b/i.test(text) && text.split(/\s+/).length < 40;
     if (okay || (PRESS.test(text) && (plan || open.waiting || ready.length))) {
-      const p = plan || open.waiting; if (p && Plan.needsStart(p) && !(open.mine && open.mine.from)) { log.push({ role: 'user', text, at: Date.now() }, { role: 'assistant', text: trString('What time does the day start?'), at: Date.now() }); save(); App.render(); return; }
+      const p = plan || open.waiting; if (p && Plan.needsStart(p) && !(open.mine && open.mine.from)) { log.push({ role: 'user', text, at: Date.now() }, { role: 'assistant', text: trString('What time does the day start?'), at: Date.now() }); save(); paint(true); return; }
       log.push({ role: 'user', text, at: Date.now() }); if (p) { if (open.mine.remind) p.remindDays = open.mine.remind; Plan.create(p); }
       ready.filter(x => !Hands.careful(x.op)).forEach(x => Hands.run(x));
       const left = ready.some(x => x.state === 'wait');
       log.push({ role: 'assistant', text: '', note: left ? 'Some of these need the Allow button itself.' : ready.some(x => x.state === 'fail') ? 'Not everything worked. See above.' : 'Done. You can undo it above.', at: Date.now() });
-      save(); App.render(); return;
+      save(); paint(true); return;
     }
     if (PRESS.test(text) && shown && (shown.acts || []).concat(shown.plans || []).some(x => x.state === 'done') || (PRESS.test(text) && shown && shown.note === 'Done. You can undo it above.')) {
-      log.push({ role: 'user', text, at: Date.now() }, { role: 'assistant', text: '', note: 'That is already done.', at: Date.now() }); save(); App.render(); return;
+      log.push({ role: 'user', text, at: Date.now() }, { role: 'assistant', text: '', note: 'That is already done.', at: Date.now() }); save(); paint(true); return;
     }
     // "undo that": the last thing she did is taken back, also after a restart
-    const say = (words, note) => { log.push({ role: 'user', text, at: Date.now() }, { role: 'assistant', text: words, note, at: Date.now() }); anna().chat = log.slice(-40); if (aloud) { const m = log[log.length - 1]; AnnaUI.reveal = { at: m.at, text: m.text || '', part: 0 }; } save(); App.render(); };
+    const say = (words, note) => { log.push({ role: 'user', text, at: Date.now() }, { role: 'assistant', text: words, note, at: Date.now() }); anna().chat = log.slice(-40); if (aloud) { const m = log[log.length - 1]; AnnaUI.reveal = { at: m.at, text: m.text || '', part: 0 }; } save(); paint(true); };
     if (UNDO.test(text)) {
       const m = log.slice().reverse().find(x => (x.acts || []).some(a => a.op && a.state === 'done') || (x.plans || []).some(p => p.state === 'done'));
       if (!m) { say(trString('There is nothing to undo.')); return; }
@@ -600,10 +603,10 @@ const Brain = (() => {
     }
     // "remember that i never work on sundays"
     const keep1 = local() && text.match(/^\W*(?:(?:please|hey|anna|ok(?:ay)?|and|can you|could you)[\s,]+)*(?:remember|keep in mind|don'?t forget)(?:\s+(?:that|this))?[\s,:]+((?:i|i'?m|my|we|our)\b.{4,250}?)[.!]*$/i);
-    if (keep1 && !daysIn(keep1[1].replace(/\b\w+days\b/gi, "")).size) { const x = remember(keep1[1][0].toUpperCase() + keep1[1].slice(1).replace(/\bi\b/g, 'I'), 'preference'); say(trString('I will remember that.')); if (x) log[log.length - 1].saved = [x.id]; save(); App.render(); return; }
+    if (keep1 && !daysIn(keep1[1].replace(/\b\w+days\b/gi, "")).size) { const x = remember(keep1[1][0].toUpperCase() + keep1[1].slice(1).replace(/\bi\b/g, 'I'), 'preference'); say(trString('I will remember that.')); if (x) log[log.length - 1].saved = [x.id]; save(); paint(true); return; }
     // the plan on the screen only lacks the start of the day: "8", "at half seven"
     const open5 = log.flatMap(m => m.plans || []).filter(p => p.state === 'wait').pop(), start5 = open5 && Plan.needsStart(open5) && text.split(/\s+/).length < 9 ? Job.timeIn(text) || ((/^\W*(?:at )?(\d{1,2})\W*$/.exec(text) || [])[1] < 24 ? String(/^\W*(?:at )?(\d{1,2})/.exec(text)[1]).padStart(2, '0') + ':00' : '') : '';
-    if (start5) { log.forEach(m => (m.plans || []).forEach(p => { if (p.state === 'wait') p.state = 'skip'; })); say('', 'Here is the draft plan. Check it, then press Create tasks.'); log[log.length - 1].plans = [Plan.adjust(open5, { from: start5 })]; save(); App.render(); return; }
+    if (start5) { log.forEach(m => (m.plans || []).forEach(p => { if (p.state === 'wait') p.state = 'skip'; })); say('', 'Here is the draft plan. Check it, then press Create tasks.'); log[log.length - 1].plans = [Plan.adjust(open5, { from: start5 })]; save(); paint(true); return; }
     // "open my calendar", "show me friday"
     const open3 = local() ? More.find(text) : null;
     if (open3) { Hands.note('Opened', open3.name); say(trString('Opened:') + ' ' + open3.name); setTimeout(open3.go, 30); return; }
@@ -617,7 +620,7 @@ const Brain = (() => {
     // where they live is remembered by the app itself: small models often forget to
     const told = o.learn && !/\?\s*$/.test(text) && text.match(/\b(?:i live in|i'm living in|i am living in|my (?:home ?town|town|city) is|ich wohne in)\s+(\p{Lu}[\p{L}-]+(?: \p{Lu}[\p{L}-]+)?)/iu);
     const home = told ? remember('I live in ' + told[1], 'fact') : null;
-    busy = true; live = ''; save(); App.render();
+    busy = true; live = ''; save(); paint(false);
     const plans = [], reads = [];   // reads: emails read for this answer, the most important first
     // what others wrote and she has read in this talk still counts: nothing runs by itself after it
     let waitFor = null, planQ = false, p0 = [], raw = '', error = '', outside = Bob.asking().length > 0 || log.slice(-15, -1).some(m => m.outside || (m.mails || []).length > 0), acts = [], note = '', why = '', plain = false, tried = false, whole = '', failedPlan = '', empty = 0;
@@ -919,7 +922,7 @@ const Brain = (() => {
       if (!raw.trim() && !acts.length && !plans.length && !error) error = here ? 'Anna had no answer. Ask her again.' : errorText(0);
     } catch (e) { why = why || String(e.message || e).slice(0, 300); if (!raw && !acts.length) error = opts().off ? 'Anna is switched off.' : here && slow ? 'The local model did not answer in time. Try again, or restart Ollama.' : here ? 'Cannot reach the local model. Is Ollama running?' : 'Cannot reach DeepSeek. Are you online?'; }
     clearTimeout(idle);
-    if (anna().chat !== log) { busy = false; live = ''; App.render(); return; }   // cleared while answering
+    if (anna().chat !== log) { busy = false; live = ''; paint(false); return; }   // cleared while answering
     const took = Math.round((Date.now() - began) / 1000) + ' s';
     if (error) { Hands.note('Error', [error, why, took].filter(Boolean).join(' · '), { state: 'fail' }); log.push({ role: 'assistant', text: error, why, error: true, acts, at: Date.now() }); }
     else {
@@ -948,7 +951,7 @@ const Brain = (() => {
     }
     if (here && !error && !acts.length && !plans.length && !p0.length) learning = learnFrom(text, log[log.length - 1]);
     anna().chat = log.slice(-40);
-    busy = false; live = ''; save(); App.render();
+    busy = false; live = ''; save(); paint(acts.some(a => a.state === 'done'));
   }
 
   // ---- the chat card on Anna's page ----
