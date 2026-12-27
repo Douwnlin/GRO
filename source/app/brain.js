@@ -595,7 +595,7 @@ const Brain = (() => {
   async function send(text, voiced) {
     if (busy) return toast('Anna is still answering.');
     if (opts().off) return toast('Anna is switched off.');
-    if (Core.on()) return core(text, voiced);
+    held = null; if (Core.on()) return core(text, voiced);
     aloud = !!voiced; pointed = null; const shot = local() ? Show.use() : null;
     const o = opts(), log = chat();
     const shown = log.filter(m => m.role !== 'user').pop(), plan = shown && (shown.plans || []).filter(p => p.state === 'wait').pop(), ready = shown ? (shown.acts || []).filter(x => x.state === 'wait') : [];
@@ -1026,7 +1026,11 @@ const Brain = (() => {
   }
 
   // ---- the chat card on Anna's page ----
-  function scrollDown() { const b = document.querySelector('.sans .abody'); if (b) b.scrollTop = b.scrollHeight; }
+  // The chat follows her words only while the person is at the bottom. Once they scroll up it stays where they are,
+  // also when the page is drawn again, until they scroll back down or send something.
+  let held = null, lastTop = 0;
+  function scrollDown() { const b = document.querySelector('.sans .abody'); if (!b) return; b.scrollTop = held === null ? b.scrollHeight : held; lastTop = b.scrollTop; }
+  function scrolled(e) { const b = e.currentTarget, top = b.scrollTop; if (top + b.clientHeight >= b.scrollHeight - 4) held = null; else if (held !== null || top < lastTop - 1) held = top; lastTop = top; }
   const WORK = /^(?:Searching the web|Working on (?:it|the plan))…$/;
   function paintLive() { const n = document.getElementById('annalive'); if (n && live && !(aloud && !WORK.test(live))) { n.textContent = trString(live); n.removeAttribute('data-wait'); scrollDown(); } }
   // one change: allow or skip it while it waits, undo it afterwards
@@ -1082,12 +1086,12 @@ const Brain = (() => {
   }
   function card(onClose) {
     setTimeout(scrollDown, 0);
-    return [el('div', { class: 'abody chatlog' }, chat().map(bubble),
+    return [el('div', { class: 'abody chatlog', onscroll: scrolled }, chat().map(bubble),
         busy ? el('div', { class: 'msg her' }, el('p', { id: 'annalive', 'data-user': shownLive() ? '' : null, 'data-wait': shownLive() ? null : '1' }, shownLive() || 'Thinking…')) : null),
       el('div', { class: 'ahead afoot' },
         el('button', { class: 'ghost small', onclick: memoryDialog }, 'Memory'),
-        el('button', { class: 'ghost small', onclick: () => { if (ctl) ctl.abort(); anna().chat = []; Show.clear(); save(); onClose(); } }, 'Clear chat'),
-        el('button', { class: 'ghost', title: 'Close', 'aria-label': 'Close', onclick: onClose }, '✕'))];
+        el('button', { class: 'ghost small', onclick: () => { if (ctl) ctl.abort(); anna().chat = []; Show.clear(); held = null; save(); onClose(); } }, 'Clear chat'),
+        el('button', { class: 'ghost', title: 'Close', 'aria-label': 'Close', onclick: () => { held = null; onClose(); } }, '✕'))];
   }
 
   // ---- the memory: everything can be read, changed and deleted, in Anna settings and from the chat ----
