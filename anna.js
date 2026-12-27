@@ -184,14 +184,17 @@ const agentName = id => (anna().agents.find(x => x.id === id) || { name: 'Anna' 
 // ---- voice ----
 // Voice mode: the mic starts a spoken conversation. You talk, a pause sends it, Anna answers aloud, then she listens again.
 const Talk = (() => {
-  let on = false, run = 0, guard = null, local = false, cut = null;
+  let on = false, run = 0, guard = null, local = false, cut = null, sendNow = null, sentAt = 0;
   // while she answers, the microphone listens for you speaking over her
   function watch() {
     if (!on || !local || guard) return;
     const g = { over: true, onCut: () => { const r = AnnaUI.reveal; if (r) { r.part = 1; Brain.reveal(); AnnaUI.reveal = null; } if (cut) cut('cut'); } };
     guard = g; g.said = Speech.record(g);
   }
-  const show = () => { AnnaUI.listening = on; const b = document.getElementById('annamic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) { AnnaUI.open = true; b.parentElement.classList.add('open'); } } if (on && !ticking) ticking = setInterval(bar, 250); bar(); };
+  // the mic while voice mode is off; while it is on a square: it sends what was said, or stops when nothing was said
+  const label = () => (!on ? 'Voice mode' : AnnaUI.speaking || Brain.isBusy() ? 'Stop voice mode' : 'Stop and send');
+  function face(b) { const now = on ? 'stop' : 'mic', t = trString(label()); if (b.dataset.face !== now) { b.dataset.face = now; b.replaceChildren(icon(now)); } if (b.title !== t) { b.title = t; b.setAttribute('aria-label', t); } }
+  const show = () => { AnnaUI.listening = on; const b = document.getElementById('annamic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); face(b); if (on) { AnnaUI.open = true; b.parentElement.classList.add('open'); } } if (on && !ticking) ticking = setInterval(bar, 250); bar(); };
   const quiet = () => { guard = null; Speech.cancel(); Speech.hush(); if (AnnaUI.rec) { AnnaUI.rec.abort(); AnnaUI.rec = null; } };
   function end(note) { if (!on) return; on = false; run++; quiet(); show(); if (note) toast(note); }
   // without Speaches: the browser's own speech recognition
@@ -203,6 +206,7 @@ const Talk = (() => {
       // it ends by a pause of yours, never by the browser's own time limit: then it is started again and goes on
       const wait = () => { clearTimeout(pause); pause = setTimeout(() => { over = true; rec.stop(); }, Math.min(3000, 1800 + said.length * 8)); };
       rec.onresult = e => { said = (kept + ' ' + [...e.results].map(r => r[0].transcript).join(' ')).replace(/\s+/g, ' ').trim(); wait(); if (box()) box().value = said; };
+      sendNow = () => { if (over || !said.trim()) return false; over = true; clearTimeout(pause); rec.stop(); return true; };
       rec.onerror = e => {
         if (e.error === 'aborted' || e.error === 'no-speech') { over = true; return; }
         failed = over = true;
@@ -210,7 +214,7 @@ const Talk = (() => {
       };
       rec.onend = () => {
         if (!over && said && said !== kept && AnnaUI.rec === rec) { kept = said; try { rec.start(); wait(); return; } catch (e) { /* it ends here then */ } }
-        clearTimeout(pause); if (AnnaUI.rec === rec) AnnaUI.rec = null; if (box()) box().value = ''; done(failed ? null : said.trim()); };
+        clearTimeout(pause); sendNow = null; if (AnnaUI.rec === rec) AnnaUI.rec = null; if (box()) box().value = ''; done(failed ? null : said.trim()); };
       try { rec.start(); (document.querySelector('.voicebar') || toast('Listening…')); } catch (e) { done(null); }
     });
   }
@@ -228,12 +232,17 @@ const Talk = (() => {
     if (answered) listen(mine); else end();
   }
   function toggle() {
-    if (on) return end('Voice mode off.');
+    if (on) {
+      if (Speech.finish() || (sendNow && sendNow())) { sentAt = Date.now(); return; }   // stop and send; she answers, then listens again
+      if (Speech.working() || Date.now() - sentAt < 1000) return;   // a second click must not throw away what was just sent
+      return end('Voice mode off.');
+    }
     on = true; run++; Speech.hush(); Speech.unlock(); Wake.release(); show(); listen(run);
   }
   // On the other pages a small bar shows that the microphone is on, with a button to stop it; a tap goes back to Anna.
   let pill = null, ticking = 0;
   function bar() {
+    const b = document.getElementById('annamic'); if (b) face(b);
     const away = on && App.view !== 'anna' && !isOut('anna');
     if (!away) { if (pill) { pill.remove(); pill = null; } if (!on && ticking) { clearInterval(ticking); ticking = 0; } return; }
     if (!pill) {
@@ -255,7 +264,7 @@ const Talk = (() => {
     local = await Speech.available(); if (mine !== run) return; AnnaUI.spoken = true; const interrupted = new Promise(done => { cut = done; });
     const answered = await Promise.race([submitRequest(command), interrupted]); if (mine !== run) return; if (answered) listen(mine); else end();
   }
-  return { toggle, begin, end, watch };
+  return { toggle, begin, end, watch, face };
 })();
 
 // ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
@@ -755,7 +764,7 @@ Views.anna = {
       oninput: e => { AnnaUI.draft = e.target.value; if (!e.target.value) AnnaUI.spoken = false; }, onkeydown: e => { if (e.key === 'Enter') send(); else if (e.key === 'Escape') setOpen(false); },
       onblur: () => setTimeout(() => { if (input.isConnected && !input.value.trim() && !AnnaUI.listening && !bar.contains(document.activeElement)) setOpen(false); }, 150) });
     const bubble = el('button', { class: 'sbubble', title: 'Type a message', 'aria-label': 'Type a message', onclick: () => { if (Brain.ready() && Brain.hasChat() && !AnnaUI.chat) { AnnaUI.chat = AnnaUI.open = true; return App.render(); } setOpen(true); input.focus(); } }, icon('chat'));
-    const mic = el('button', { class: 'round smic' + (AnnaUI.listening ? ' on' : ''), id: 'annamic', title: 'Voice mode', 'aria-label': 'Voice mode', 'aria-pressed': String(AnnaUI.listening), onpointerdown: e => e.preventDefault(), onclick: () => Talk.toggle() }, icon('mic'));
+    const mic = el('button', { class: 'round smic' + (AnnaUI.listening ? ' on' : ''), id: 'annamic', title: 'Voice mode', 'aria-label': 'Voice mode', 'aria-pressed': String(AnnaUI.listening), onpointerdown: e => e.preventDefault(), onclick: () => Talk.toggle() }, icon('mic')); mic.dataset.face = 'mic'; Talk.face(mic);
     const bar = el('div', { class: 'sbar' + (AnnaUI.open || AnnaUI.listening ? ' open' : '') }, bubble, input, mic, el('button', { class: 'ssend', title: 'Send', 'aria-label': 'Send', onclick: send }, '➤'));
     function setOpen(on) { AnnaUI.open = on; bar.classList.toggle('open', on); if (!on) input.blur(); }
     const head = el('div', { class: 'annahead' }, el('span', {}), el('h1', { class: 'annatitle' }, a.name));

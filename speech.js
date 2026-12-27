@@ -118,10 +118,12 @@ const Speech = (() => {
         }
       };
       source.connect(tap); tap.connect(ctx.destination);
-      live = { drop: () => stop(false) }; if (!guard) (document.querySelector('.voicebar') || toast('Listening…'));
+      live = { drop: () => stop(false), send: () => { if (done || watching || !spoke) return false; stop(true); return true; } }; if (!guard) (document.querySelector('.voicebar') || toast('Listening…'));
     });
   }
   const cancel = () => { if (live) live.drop(); };
+  // ends the recording now and hands over what was said; false when nothing was said yet
+  const finish = () => !!(live && live.send && live.send()), working = () => waiting;
   // ---- waiting for "Hey Anna" ----
   // Only a short stretch of talking is ever kept, turned into text on this computer and thrown away. Silence is never sent.
   async function watch(onText) {
@@ -266,5 +268,5 @@ const Speech = (() => {
     await last; if (mine === turn) AnnaUI.speaking = false;
   }
   const voices = () => Object.entries(ENGLISH).map(([id, v]) => [id, v[0]]);
-  return { watch, voices, englishVoice, speed, available, record, cancel, unlock, say, hush, level, progress, setVolume };
+  return { watch, voices, englishVoice, speed, available, record, cancel, finish, working, unlock, say, hush, level, progress, setVolume };
 })();
