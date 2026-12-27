@@ -196,7 +196,11 @@ const Talk = (() => {
   function face(b) { const now = on ? 'stop' : 'mic', t = trString(label()); if (b.dataset.face !== now) { b.dataset.face = now; b.replaceChildren(icon(now)); } if (b.title !== t) { b.title = t; b.setAttribute('aria-label', t); } }
   const show = () => { AnnaUI.listening = on; const b = document.getElementById('annamic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); face(b); if (on) { AnnaUI.open = true; b.parentElement.classList.add('open'); } } if (on && !ticking) ticking = setInterval(bar, 250); bar(); };
   const quiet = () => { guard = null; Speech.cancel(); Speech.hush(); if (AnnaUI.rec) { AnnaUI.rec.abort(); AnnaUI.rec = null; } };
-  function end(note) { if (!on) return; on = false; run++; quiet(); show(); if (note) toast(note); }
+  // What voice mode is doing stands in the message box as grey text. Only a problem you have to solve is still a pop-up.
+  let after = '', gone = 0;
+  const doing = () => (!on ? after : AnnaUI.speaking ? 'Anna is speaking' : Brain.isBusy() || AnnaUI.reveal || (guard && guard.over) ? 'Anna is thinking…' : Speech.working() ? 'Turning speech into text…' : 'Listening…');
+  function tell() { const i = document.querySelector('.annain'), t = trString(doing()); if (i && i.placeholder !== t) i.placeholder = t; }
+  function end(note, problem) { if (!on) return; on = false; run++; quiet(); clearTimeout(gone); after = !problem && note || ''; if (after) gone = setTimeout(() => { after = ''; tell(); }, 5000); show(); if (note && problem) toast(note); }
   // without Speaches: the browser's own speech recognition
   function browserHear() {
     return new Promise(done => {
@@ -215,7 +219,7 @@ const Talk = (() => {
       rec.onend = () => {
         if (!over && said && said !== kept && AnnaUI.rec === rec) { kept = said; try { rec.start(); wait(); return; } catch (e) { /* it ends here then */ } }
         clearTimeout(pause); sendNow = null; if (AnnaUI.rec === rec) AnnaUI.rec = null; if (box()) box().value = ''; done(failed ? null : said.trim()); };
-      try { rec.start(); (document.querySelector('.voicebar') || toast('Listening…')); } catch (e) { done(null); }
+      try { rec.start(); tell(); } catch (e) { done(null); }
     });
   }
   async function listen(mine) {
@@ -223,7 +227,7 @@ const Talk = (() => {
     if (held) held.over = false;
     const up = held ? true : await Speech.available(); if (mine !== run) return;
     local = up;
-    if (!up && (window.groDesktop || !(window.SpeechRecognition || window.webkitSpeechRecognition))) return end(window.groDesktop ? 'Voice mode needs Speaches running on this PC.' : 'Voice mode is not available in this browser.');
+    if (!up && (window.groDesktop || !(window.SpeechRecognition || window.webkitSpeechRecognition))) return end(window.groDesktop ? 'Voice mode needs Speaches running on this PC.' : 'Voice mode is not available in this browser.', true);
     const said = await (held ? held.said : up ? Speech.record() : browserHear()); if (mine !== run) return;
     if (!said) return end(said === '' ? 'Voice mode off: nothing was heard.' : '');
     AnnaUI.spoken = true;
@@ -235,23 +239,23 @@ const Talk = (() => {
     if (on) {
       if (Speech.finish() || (sendNow && sendNow())) { sentAt = Date.now(); return; }   // stop and send; she answers, then listens again
       if (Speech.working() || Date.now() - sentAt < 1000) return;   // a second click must not throw away what was just sent
-      return end('Voice mode off.');
+      return end();
     }
     on = true; run++; Speech.hush(); Speech.unlock(); Wake.release(); show(); listen(run);
   }
   // On the other pages a small bar shows that the microphone is on, with a button to stop it; a tap goes back to Anna.
   let pill = null, ticking = 0;
   function bar() {
-    const b = document.getElementById('annamic'); if (b) face(b);
+    const b = document.getElementById('annamic'); if (b) face(b); tell();
     const away = on && App.view !== 'anna' && !isOut('anna');
     if (!away) { if (pill) { pill.remove(); pill = null; } if (!on && ticking) { clearInterval(ticking); ticking = 0; } return; }
     if (!pill) {
       pill = el('div', { class: 'voicebar', role: 'status' }, el('button', { class: 'vgo', type: 'button', title: 'Back to Anna', onclick: () => { location.hash = '#anna'; } }, el('i', {}), el('span', {})),
-        el('button', { class: 'vstop', type: 'button', title: 'Stop voice mode', 'aria-label': 'Stop voice mode', onclick: () => end('Voice mode off.') }, '✕'));
+        el('button', { class: 'vstop', type: 'button', title: 'Stop voice mode', 'aria-label': 'Stop voice mode', onclick: () => end() }, '✕'));
       document.body.append(pill);
     }
     const m = (anna().chat || []).at(-1) || {}, open = !Brain.isBusy() && ((m.acts || []).some(a => a.state === 'wait') || (m.plans || []).some(p => p.state === 'wait'));
-    const say = trString(AnnaUI.speaking ? 'Anna is speaking' : Brain.isBusy() ? 'Anna is thinking…' : 'Listening…') + (open ? ' · ' + trString('Changes are ready') : ''), t = pill.querySelector('span');
+    const say = trString(doing()) + (open ? ' · ' + trString('Changes are ready') : ''), t = pill.querySelector('span');
     if (t.textContent !== say) t.textContent = say; pill.classList.toggle('talk', AnnaUI.speaking);
   }
   window.addEventListener('hashchange', bar);
@@ -264,7 +268,7 @@ const Talk = (() => {
     local = await Speech.available(); if (mine !== run) return; AnnaUI.spoken = true; const interrupted = new Promise(done => { cut = done; });
     const answered = await Promise.race([submitRequest(command), interrupted]); if (mine !== run) return; if (answered) listen(mine); else end();
   }
-  return { toggle, begin, end, watch, face };
+  return { toggle, begin, end, watch, face, tell, doing };
 })();
 
 // ---- the orrery: Anna is the sun, agents are planets. Planet textures are made once on canvas, then moved. ----
@@ -760,7 +764,7 @@ Views.anna = {
     const a = anna();
     Brain.adopt();
     const send = () => { const v = input.value || (Show.has() ? trString('What is this?') : ''); AnnaUI.draft = ''; if (v.trim()) submitRequest(v); else setOpen(false); };
-    const input = el('input', { class: 'annain', autocomplete: 'off', 'aria-label': 'Type a message', value: AnnaUI.draft,
+    const input = el('input', { class: 'annain', autocomplete: 'off', 'aria-label': 'Type a message', placeholder: Talk.doing(), value: AnnaUI.draft,
       oninput: e => { AnnaUI.draft = e.target.value; if (!e.target.value) AnnaUI.spoken = false; }, onkeydown: e => { if (e.key === 'Enter') send(); else if (e.key === 'Escape') setOpen(false); },
       onblur: () => setTimeout(() => { if (input.isConnected && !input.value.trim() && !AnnaUI.listening && !bar.contains(document.activeElement)) setOpen(false); }, 150) });
     const bubble = el('button', { class: 'sbubble', title: 'Type a message', 'aria-label': 'Type a message', onclick: () => { if (Brain.ready() && Brain.hasChat() && !AnnaUI.chat) { AnnaUI.chat = AnnaUI.open = true; return App.render(); } setOpen(true); input.focus(); } }, icon('chat'));

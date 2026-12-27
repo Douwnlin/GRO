@@ -32,6 +32,7 @@ const Speech = (() => {
     return r;
   }
   // ---- listening ----
+  const told = () => Talk.tell();   // what is going on is shown in the message box, not in a pop-up
   function wav(samples, rate) {
     const b = new DataView(new ArrayBuffer(44 + samples.length * 2)), text = (at, s) => [...s].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0)));
     text(0, 'RIFF'); b.setUint32(4, 36 + samples.length * 2, true); text(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
@@ -85,7 +86,7 @@ const Speech = (() => {
         ctx.close();
         if (!keep) return give(null);
         if (!spoke) return give('');
-        waiting = true; toast('Turning speech into text…');
+        waiting = true; told();
         texts.then(list => { waiting = false; const heard = list.filter(t => t !== null); give(heard.length ? heard.join(' ').replace(/\s+/g, ' ').trim() : null); });
       };
       tap.onaudioprocess = e => {
@@ -94,7 +95,7 @@ const Speech = (() => {
         const level = Math.sqrt(sum / d.length), seconds = d.length / ctx.sampleRate;
         if (watching) {
           floor = Math.min(floor, Math.max(level, 0.002));   // the room's own noise
-          if (!guard.over) { watching = false; if (!hits) { parts.length = 0; count = 0; } quiet = 0; (document.querySelector('.voicebar') || toast('Listening…')); return; }
+          if (!guard.over) { watching = false; if (!hits) { parts.length = 0; count = 0; } quiet = 0; told(); return; }
           recent.push(outLevel()); if (recent.length > 4) recent.shift();
           const out = Math.max(...recent), loud = level > Math.max(0.025, floor * 4, echo * out * 1.8);
           // her first second teaches how much of her own voice reaches the microphone
@@ -102,7 +103,7 @@ const Speech = (() => {
           else if (loud) hits++;
           else { hits = 0; if (out > 0.02) echo = Math.max(echo * 0.99, level / out); }
           while (parts.length > 8) count -= parts.shift().length;   // about a second, so your first word is not lost
-          if (hits >= 3) { watching = false; guard.over = false; spoke = fresh = true; quiet = 0; hush(); (document.querySelector('.voicebar') || toast('Listening…')); guard.onCut(); }
+          if (hits >= 3) { watching = false; guard.over = false; spoke = fresh = true; quiet = 0; hush(); guard.onCut(); told(); }
           return;
         }
         // the room's own noise is the quietest moment of the last 12 seconds, so a fan that starts later is not taken for talking
@@ -118,7 +119,7 @@ const Speech = (() => {
         }
       };
       source.connect(tap); tap.connect(ctx.destination);
-      live = { drop: () => stop(false), send: () => { if (done || watching || !spoke) return false; stop(true); return true; } }; if (!guard) (document.querySelector('.voicebar') || toast('Listening…'));
+      live = { drop: () => stop(false), send: () => { if (done || watching || !spoke) return false; stop(true); return true; } }; told();
     });
   }
   const cancel = () => { if (live) live.drop(); };
