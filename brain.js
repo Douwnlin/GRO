@@ -53,7 +53,7 @@ const Brain = (() => {
   function localUrl() {
     try { const u = new URL(llm().url || 'http://localhost:11434/v1'); return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) ? u.href.replace(/\/+$/, '') + '/chat/completions' : ''; } catch (e) { return ''; }
   }
-  const ready = () => local() ? !!(llm().model && localUrl()) : llm().provider === 'deepseek' && !!llm().key;
+  const ready = () => Core.on() ? Core.ready() : local() ? !!(llm().model && localUrl()) : llm().provider === 'deepseek' && !!llm().key;
   // A local model has no internet of its own. The local Ollama can search with the person's Ollama sign-in.
   const canSearch = () => local() ? !!(opts().webLocal && localUrl()) : !!opts().web;
   // Questions that clearly need the internet. Small local models often forget to search, so the app does it for them.
@@ -577,9 +577,25 @@ const Brain = (() => {
   // While you are on another page, that page is only drawn again when something changed, and never under your typing.
   const typing = () => { const a = document.activeElement; return !!(a && /^(?:INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#view, .fwin')); };
   const paint = changed => { if (App.view === 'anna' || isOut('anna') || (changed && !typing())) App.render(); };
+  // the new core answers: it hands back what goes into the chat, and this shows it
+  async function core(text, voiced) {
+    aloud = !!voiced; pointed = null; const log = chat(), earlier = log.slice(), mine = ctl = new AbortController(), began = Date.now();
+    log.push({ role: 'user', text, at: began }); busy = true; live = ''; save(); paint(false); Hands.note('Question', text, { model: llm().model || Core.MODELS[0][0] });
+    let m, r = null; const idle = setTimeout(() => mine.abort(), 120000);
+    try { r = await Core.turn(text, earlier, { signal: mine.signal, live: t => { live = t; paintLive(); } }); } catch (e) { console.warn('Anna:', e.message); m = { role: 'assistant', text: trString(await Core.reason(e)), error: true, acts: [] }; Hands.note('Error', e.message, { state: 'fail' }); }
+    clearTimeout(idle); if (anna().chat !== log) { busy = false; live = ''; paint(false); return; }   // cleared while answering
+    if (r) { if (r.plans.length) log.forEach(x => (x.plans || []).forEach(p => { if (p.state === 'wait') p.state = 'skip'; })); m = { role: 'assistant', text: r.text, why: r.why, note: r.note, acts: r.acts, plans: r.plans, saved: r.saved, outside: r.outside || undefined, cost: Core.cost(r.eur), by: r.by }; anna().spent = (anna().spent || 0) + r.eur; Hands.note('Answer', r.text + ' · ' + Math.round((Date.now() - began) / 1000) + ' s'); }
+    log.push(Object.assign(m, { at: Date.now() })); if (aloud && !m.error) AnnaUI.reveal = { at: m.at, text: m.text || '', part: 0 };
+    anna().chat = log.slice(-40); busy = false; live = ''; save(); paint((m.acts || []).some(a => a.state === 'done'));
+  }
+  // one web search for the core, through the search that is set up
+  async function lookup(query, signal) {
+    const r = await ollamaSearch(scrub(query), signal); return r.results ? r.results.map(x => x.title + ' (' + x.url + '): ' + x.text.slice(0, 1200)).join('\n') : 'nothing found';
+  }
   async function send(text, voiced) {
     if (busy) return toast('Anna is still answering.');
     if (opts().off) return toast('Anna is switched off.');
+    if (Core.on()) return core(text, voiced);
     aloud = !!voiced; pointed = null; const shot = local() ? Show.use() : null;
     const o = opts(), log = chat();
     const shown = log.filter(m => m.role !== 'user').pop(), plan = shown && (shown.plans || []).filter(p => p.state === 'wait').pop(), ready = shown ? (shown.acts || []).filter(x => x.state === 'wait') : [];
@@ -1043,6 +1059,7 @@ const Brain = (() => {
       m.text ? (m.error ? el('p', {}, m.text) : AnnaUI.reveal && m.role === 'assistant' && m.at === AnnaUI.reveal.at ? el('p', { id: 'annareveal', 'data-user': '' }, upTo(m.text, AnnaUI.reveal.part) || '…') : el('p', { 'data-user': '' }, m.text)) : null,
       m.why ? el('p', { class: 'hint', 'data-user': '' }, m.why) : null,
       m.note ? el('p', { class: 'hint' }, m.note) : null,
+      m.by ? el('small', { class: 'hint' }, el('span', { 'data-user': '' }, m.by + (m.cost ? ' · ' + m.cost : ''))) : null,
       m.got ? el('div', { class: 'kept' }, el('small', {}, 'Understood'), el('span', { 'data-user': '' }, m.got)) : null,
       m.bob && m.bob !== true ? Bob.card(m) : null,
       m.choice && !m.choice.done ? el('div', { class: 'act pick' }, m.choice.options.map(o => el('button', { class: 'ghost small', 'data-user': '', onclick: () => choose(m, o) }, o.label))) : null,
@@ -1100,7 +1117,7 @@ const Brain = (() => {
     const l = llm(), o = opts(), keyNote = el('small', { class: 'hint' }, l.key ? 'Saved.' : '');
     return [
       local() ? null : [
-      el('label', {}, 'Model', sel(MODELS, l.model || MODELS[0][0], { onchange: e => { l.model = e.target.value; save(); } })),
+      el('label', {}, 'Model', sel(Core.on() ? Core.MODELS : MODELS, l.model || (Core.on() ? Core.MODELS : MODELS)[0][0], { onchange: e => { l.model = e.target.value; save(); } })),
       el('label', {}, 'API key', el('input', { type: 'password', value: l.key || '', autocomplete: 'new-password', spellcheck: false, oninput: e => { llm().key = e.target.value.trim(); save(); keyNote.textContent = llm().key ? 'Saved.' : ''; } })), keyNote],
       (() => {
         const box = (key, rows, hint) => el('textarea', { rows, maxlength: 2000, value: o[key], placeholder: hint, 'data-user': '', oninput: e => { o[key] = e.target.value.trim(); save(); } });
@@ -1161,5 +1178,5 @@ const Brain = (() => {
         el('p', { class: 'hint' }, 'A local model is usually weaker and slower, and works only on that computer, not on your phone. Web search needs ollama signin.')));
   }
 
-  return { warm, reveal, categorise, filtering, scrub, options: opts, page, power, ready, adopt, send, card, settings, memory, remember, parse, system, hasChat: () => chat().length > 0 || busy, isBusy: () => busy, may, veil, isLocal: local };
+  return { lookup, warm, reveal, categorise, filtering, scrub, options: opts, page, power, ready, adopt, send, card, settings, memory, remember, parse, system, hasChat: () => chat().length > 0 || busy, isBusy: () => busy, may, veil, isLocal: local };
 })();

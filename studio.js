@@ -94,5 +94,5 @@ const Studio = (() => {
       el('p', { class: 'hint' }, 'Only the description you allow is sent. The sign-in is kept encrypted on this computer and Anna never sees it.'));
   }
   Hands.extend({ 'visual.make': ['Create', '', a => { if (!a.prompt) throw new Error('the description is missing'); if (!native()) throw new Error('works only in the Windows app'); return () => {}; }, true, a => (a.kind === 'video' ? trString('Video') + ' · ' + a.seconds + ' s' : trString('Picture')) + (a.aspect ? ' · ' + a.aspect : '') + ' · ' + a.credits + ' ' + trString('credits') + '\n' + a.prompt] });
-  return { WANTS, request, start, card, settingsCard, cost, paramsOf, jobsIn, filesIn, stateIn };
+  return { on, WANTS, request, start, card, settingsCard, cost, paramsOf, jobsIn, filesIn, stateIn };
 })();
