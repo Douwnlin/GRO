@@ -34,26 +34,31 @@ const Skills = (() => {
   const inbox = () => (S.mail || []).filter(m => m.folder === 'inbox').sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 15);
   const live = () => S.notes.filter(n => !n.trashed).slice(0, 40), paid = () => MD().tx.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 25);
   const view = () => ({ task: names(open(), t => t.title), email: names(inbox(), m => m.from + ': ' + m.subject), list: names(live().filter(n => n.items), n => n.title || 'List'), note: names(live().filter(n => !n.items), n => n.title || n.body),
-    payment: names(paid(), p => p.name + ' ' + p.amount), folder: names(mailDirs(), d => d.name), routine: names(TK().routines, r => r.name), project: names(S.projects, p => p.name) });
+    payment: names(paid(), p => p.name + ' ' + p.amount), folder: names(mailDirs(), d => d.name), routine: names(TK().routines, r => r.name), project: names(S.projects, p => p.name), food: names(eaten(0).concat(eaten(1)), f => f.name + (eaten(0).includes(f) ? '' : ' (yesterday)')) });
   const KG = () => TK().metrics.find(m => /^kg$/i.test(m.unit) && m.agg === 'last') || wrong('there is no weight in kg on the Track page yet');
   const listed = (v, a) => v.list.all.length === 1 && none(a.list) ? live().find(n => n.items) : v.list.find(a.list, 'list');
   const pay = (a, sign) => { const acc = MD().accounts[0] || wrong('there is no account on the Money page yet'); return { op: 'payment.add', account: acc.id, name: some(a.who, 'name'), amount: sign * number(a.amount, 'amount'), date: day(a.day) || today() }; };
   // GRO sorts every payment of a name at once, so the name is enough
   const paidTo = (v, name) => { const k = clean(name).toLowerCase(); return paid().find(p => p.name.toLowerCase() === k) || v.payment.find(name, 'payment'); };
+  // the diary of today and yesterday, each entry with its meal, so it can be moved or taken out later
+  const eaten = back => dayOf(plus(today(), -back)).food;
+  const MEAL = { breakfast: 'b', lunch: 'l', dinner: 'd', snack: 's' }, meals = (v, back) => Object.entries(MEAL).map(([m, k]) => [m, eaten(back).filter(f => f.meal === k).map(f => v.food.of(f)).join(', ')]).filter(x => x[1]).map(x => x.join(': ')).join('; ');
+  const REPEAT = 'none, or English words like "every day", "every weekday", "every monday", "every 2 weeks", "every month"';
   const T = 'text', D = 'day', H = 'HH:MM or none', N = 'number';
 
   // steps: name -> [what it is for, its fields, how it becomes a change]. A field named like a thing takes that thing's name.
   const LIST = [
     { id: 'tasks', name: 'Tasks', see: 'plan', steps: {
-      new_task: ['something to do or be reminded of, or an appointment that is not there yet', { title: T, day: D, time: H, minutes: N }, a => { const t = time(a.time), d = day(a.day) || (t ? today() : ''); if (!none(a.day) && !day(a.day)) wrong('the day "' + short(a.day, 30) + '" is not clear'); return Object.assign({ op: 'task.add', title: some(a.title, 'title') }, d ? { due: d } : {}, t ? { time: t } : {}, a.minutes > 0 ? { mins: +a.minutes } : {}); }],
+      new_task: ['something to do or be reminded of, or an appointment that is not there yet', { title: T, day: D, time: H, minutes: N, repeat: REPEAT }, a => { const t = time(a.time), d = day(a.day) || (t ? today() : ''); if (!none(a.day) && !day(a.day)) wrong('the day "' + short(a.day, 30) + '" is not clear'); return Object.assign({ op: 'task.add', title: some(a.title, 'title') }, d ? { due: d } : {}, t ? { time: t } : {}, a.minutes > 0 ? { mins: +a.minutes } : {}, none(a.repeat) ? {} : { repeat: clean(a.repeat) }); }],
       rename_task: ['', { task: T, new_title: T }, (a, v) => ({ op: 'task.update', id: v.task.find(a.task, 'task').id, title: some(a.new_title, 'title') })],
       set_task_length: ['', { task: T, minutes: N }, (a, v) => ({ op: 'task.update', id: v.task.find(a.task, 'task').id, mins: number(a.minutes, 'length') })],
+      set_repeat: ['how often a task comes back; "none" stops it', { task: T, repeat: REPEAT }, (a, v) => ({ op: 'task.update', id: v.task.find(a.task, 'task').id, repeat: none(a.repeat) ? 'none' : clean(a.repeat) })],
       set_priority: ['', { task: T, level: ['high', 'normal', 'low'] }, (a, v) => ({ op: 'task.update', id: v.task.find(a.task, 'task').id, priority: { high: 1, normal: 3, low: 4 }[a.level] || wrong('no such priority') })],
       task_done: ['they did it, sent it or already have it', { task: T }, (a, v) => ({ op: 'task.done', id: v.task.find(a.task, 'task').id })],
       delete_task: ['cancelled or not wanted any more; if they did it or already have it, it is task_done', { task: T }, (a, v) => ({ op: 'task.delete', id: v.task.find(a.task, 'task').id })],
       note_for_task: ['a detail that belongs to a task', { task: T, text: T }, (a, v) => ({ op: 'task.describe', id: v.task.find(a.task, 'task').id, text: some(a.text, 'text') })],
       put_in_project: ['', { task: T, project: T }, (a, v) => ({ op: 'task.update', id: v.task.find(a.task, 'task').id, project: some(a.project, 'project') })] },
-      data: v => 'Tasks:\n' + (open().map(t => '- ' + [v.task.of(t), label(t.due) + (t.time ? ' at ' + t.time : ''), t.mins ? t.mins + ' min' : '', t.project ? 'project ' + t.project : '', t.priority < 3 ? 'high priority' : ''].filter(Boolean).join(' | ')).join('\n') || 'none') },
+      data: v => 'Tasks:\n' + (open().map(t => '- ' + [v.task.of(t), label(t.due) + (t.time ? ' at ' + t.time : ''), t.mins ? t.mins + ' min' : '', t.repeat ? repeatText(t.repeat) : '', t.project ? 'project ' + t.project : '', t.priority < 3 ? 'high priority' : ''].filter(Boolean).join(' | ')).join('\n') || 'none') },
     { id: 'calendar', name: 'Calendar', see: 'plan', steps: {
       move_task_to_day: ['a new day only; a new time is a step of its own', { task: T, day: D }, (a, v) => { const t = v.task.find(a.task, 'task'); return { op: 'task.update', id: t.id, due: day(a.day, t.due) || wrong('the day "' + short(a.day, 30) + '" is not clear') }; }],
       set_task_time: ['a new time only', { task: T, time: 'HH:MM' }, (a, v) => { const t = v.task.find(a.task, 'task'); return Object.assign({ op: 'task.update', id: t.id, time: time(a.time) || wrong('the time is not clear') }, !t.due || t.due < today() ? { due: today() } : {}); }] },
@@ -79,11 +84,13 @@ const Skills = (() => {
       data: v => { const all = {}; MD().tx.filter(p => p.date >= plus(today(), -31)).forEach(p => { all[p.name] = Math.round(((all[p.name] || 0) + p.amount) * 100) / 100; }); return 'Money, last 31 days added up by name: ' + (Object.entries(all).slice(0, 30).map(([k, x]) => k + ' ' + x).join(', ') || 'nothing') + '\nPayments: ' + (paid().map(p => v.payment.of(p) + ' (' + p.cat + ')').join('; ') || 'none') + '\nCategories: ' + CATS.join(', ') + '\nSavings goals: ' + (MD().goals.map(g => g.name + ' ' + g.target).join(', ') || 'none'); } },
     { id: 'track', name: 'Tracking', see: 'track', steps: {
       water: ['more: glasses on top of the diary ("another one"). total: all glasses of today ("three so far")', { glasses: N, counts: ['more', 'total'] }, a => ({ op: 'water.set', glasses: number(a.glasses, 'number of glasses') + (a.counts === 'total' ? 0 : +dayOf(today()).water || 0) })],
-      food: ['one step for each thing they really ate or drank, except water; kcal is your estimate', { what: T, kcal: N, day: D }, a => ({ op: 'food.add', name: some(a.what, 'food'), kcal: Math.max(0, Number(a.kcal) || 0), date: day(a.day) || today() })],
+      food: ['one step for each thing they really ate or drank, except water, with the meal it belonged to; grams and kcal are your estimates for the whole amount eaten', { what: T, meal: ['breakfast', 'lunch', 'dinner', 'snack', 'not said'], grams: N, kcal: N, day: D }, a => Object.assign({ op: 'food.add', name: some(a.what, 'food'), kcal: Math.max(0, Number(a.kcal) || 0), date: day(a.day) || today() }, MEAL[clean(a.meal).toLowerCase()] ? { meal: MEAL[clean(a.meal).toLowerCase()] } : {}, a.grams > 0 ? { grams: +a.grams } : {})],
+      move_food: ['an entry that is in the diary already belongs to another meal', { food: T, meal: ['breakfast', 'lunch', 'dinner', 'snack'] }, (a, v) => ({ op: 'food.update', id: v.food.find(a.food, 'food in the diary').id, meal: MEAL[clean(a.meal).toLowerCase()] || wrong('the meal is not clear') })],
+      remove_food: ['', { food: T }, (a, v) => ({ op: 'food.delete', id: v.food.find(a.food, 'food in the diary').id })],
       exercise: ['kcal is your estimate', { what: T, minutes: N, kcal: N, day: D }, a => ({ op: 'exercise.add', name: some(a.what, 'exercise') + (a.minutes > 0 ? ' (' + +a.minutes + ' min)' : ''), kcal: Math.max(0, Number(a.kcal) || 0), date: day(a.day) || today() })],
       weight: ['', { kg: N }, a => ({ op: 'measure.log', id: KG().id, value: number(a.kg, 'weight') })],
       routine_done: ['', { routine: T }, (a, v) => ({ op: 'routine.log', id: v.routine.find(a.routine, 'routine').id })] },
-      data: v => { const d = dayOf(today()); return 'Diary today: ' + d.water + ' glasses of water; food: ' + (d.food.map(f => f.name).join(', ') || 'nothing yet') + '; exercise: ' + (d.ex.map(e => e.name).join(', ') || 'none') + '\nRoutines: ' + (v.routine.all.join(', ') || 'none'); } },
+      data: v => { const d = dayOf(today()); return 'Diary today: ' + d.water + ' glasses of water; food: ' + (meals(v, 0) || 'nothing yet') + '; exercise: ' + (d.ex.map(e => e.name).join(', ') || 'none') + (eaten(1).length ? '\nFood yesterday: ' + meals(v, 1) : '') + '\nRoutines: ' + (v.routine.all.join(', ') || 'none'); } },
     { id: 'mediator', name: 'Language mediator', see: '', steps: {}, how: 'If they want a message translated or reworded so that it lands well, give the finished text in the answer.' }
   ];
 

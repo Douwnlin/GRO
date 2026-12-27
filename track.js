@@ -208,6 +208,7 @@ function metricCard(m) {
 
 // ---- food diary ----
 const MEALS = [['b', 'Breakfast'], ['l', 'Lunch'], ['d', 'Dinner'], ['s', 'Snacks']];
+const mealWord = m => trString((MEALS.find(x => x[0] === m) || ['', ''])[1]);
 const MACROS = [['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']];
 // Read without creating anything, so an untouched day or goal never overwrites one from another device.
 const goals = () => Object.assign({ kcal: null, p: null, c: null, f: null, water: 8 }, TK().goals);
