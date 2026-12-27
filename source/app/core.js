@@ -20,7 +20,7 @@ const Core = (() => {
     'Big jobs:', '- change_plan {change: text} they change the plan draft that is on the screen',
     Bob.on() ? '- give_bob_job {project: text, job: text} software to build or repair in one of BOB\'s projects' : '',
     Studio.on() ? '- make_picture {kind: image|video, description: text} they want a picture or video made' : '',
-    'Taking back:', '- take_back {what: text} something you did or offered in this talk is not wanted or was wrong ("no wait, leave it", "leave it where it was", "scratch the coffee"). With a new amount, name or day for something you just added ("no, it was 13"), take it back and add it again, right'
+    'Taking back:', '- take_back {what: text} something you did or offered in this talk is not wanted or was wrong ("no wait, leave it", "leave it where it was", "scratch the coffee"). With a new amount, name or day for something you just added ("no, it was 13"), take it back and add it again, right. It also brings back what was deleted; never make that anew'
   ].filter(Boolean).join('\n');
   const system = () => `You are ${anna().name}, the assistant inside GRO, a planner app. People talk to you the way they talk to a friend: loosely, rambling, correcting themselves, several things at once, in any language, often by voice, so a word may be misheard. Understand what they mean, then fill in the form.
 
