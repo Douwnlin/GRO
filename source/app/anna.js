@@ -1,12 +1,14 @@
 // Anna (AN.A.I): with a DeepSeek key she chats through brain.js. Without one, requests are routed to an agent by
 // simple keywords and questions are answered on this device. Changes are only made after you confirm.
 const BOB_AGENT = () => ({ id: 'bob', name: 'BOB', enabled: true, role: 'Builds and repairs software projects, and works through whole jobs by himself.', instructions: '' });
+const TRACK_AGENT = () => ({ id: 'track', name: 'Tracking', enabled: true, role: 'Logs food, water, exercise, weight and routines.', instructions: '' });
 const DEFAULT_AGENTS = () => [
   { id: 'tasks', name: 'Tasks', enabled: true, role: 'Creates and tidies tasks, sets dates, durations and repeats.', instructions: '' },
   { id: 'calendar', name: 'Calendar', enabled: true, role: 'Places timed tasks on the day and proposes re-plans.', instructions: '' },
   { id: 'mail', name: 'Mail', enabled: true, role: 'Reads and drafts email, turns messages into tasks.', instructions: '' },
   { id: 'notes', name: 'Notes', enabled: true, role: 'Captures ideas and keeps notes tidy.', instructions: '' },
   { id: 'money', name: 'Money', enabled: true, role: 'Tracks income, bills and the forecast.', instructions: '' },
+  TRACK_AGENT(),
   { id: 'mediator', name: 'Language mediator', enabled: false, role: 'Rewrites and translates messages so they land the way you mean them.', instructions: '' },
   BOB_AGENT()
 ];
@@ -20,6 +22,7 @@ function anna() {
   a.name = a.name || 'Anna'; a.autonomy = a.autonomy || 'ask';
   a.agents = a.agents && a.agents.length ? a.agents : DEFAULT_AGENTS();
   if (!a.metBob) { a.metBob = true; if (!a.agents.some(g => g.id === 'bob')) a.agents.push(BOB_AGENT()); }   // once: BOB joins agents saved before he existed
+  if (!a.metTrack) { a.metTrack = true; if (!a.agents.some(g => g.id === 'track')) { const i = a.agents.findIndex(g => g.id === 'money'); a.agents.splice(i < 0 ? a.agents.length : i + 1, 0, TRACK_AGENT()); } }   // once: the Tracking planet joins
   a.llm = keepObj(a.llm, { provider: 'none', model: '' });
   a.voice = keepObj(a.voice, { link: '', lang: 'en-US', autoSend: false, server: 'http://localhost:8000' });
   a.log = a.log || [];
@@ -274,7 +277,7 @@ function orbitPoint(d, th) {
   return a.map((v, n) => (v + (b[n] - v) * t) * k);
 }
 const AGENT_DEFAULTS = { tasks: { priority: 1, color: '#4a90e2' }, calendar: { priority: 2, color: '#e2a04a' }, mail: { priority: 3, color: '#e24a6f' },
-  notes: { priority: 4, color: '#8ae24a' }, money: { priority: 4, color: '#4ae2b5' }, mediator: { priority: 5, color: '#a04ae2' }, bob: { priority: 2, color: '#d9813b' } };
+  notes: { priority: 4, color: '#8ae24a' }, money: { priority: 4, color: '#4ae2b5' }, track: { priority: 3, color: '#e2d04a' }, mediator: { priority: 5, color: '#a04ae2' }, bob: { priority: 2, color: '#d9813b' } };
 const Galaxy = { vel: [0, 0], sunTex: null, clock: [0, 0.4, 2.8, 5.0, 1.5, 3.7], yaw: 0.6, pitch: 0.55, roll: -0.2, zoom: 0.47, planets: {}, tex: {}, art: null, sky: null, raf: 0, drag: null, hits: [], gt: 0, last: 0, hover: '', focus: '' };
 
 function seedRand(seed) { let s = (seed % 2147483646) + 1; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
@@ -815,10 +818,10 @@ function annaSettings() {
         el('label', {}, 'Name', el('input', { value: a.name, onchange: e => { a.name = e.target.value.trim() || 'Anna'; commit(); draw(); } })),
         el('h4', {}, 'Language model'),
         el('div', { class: a.llm.provider === 'local' ? 'grid2' : '' },
-          el('label', {}, 'Provider', sel([['none', 'Not connected'], ['local', 'Local model'], ['deepseek', 'DeepSeek'], ...(['none', 'local', 'deepseek'].includes(a.llm.provider) ? [] : [[a.llm.provider, 'Other']])], a.llm.provider, { onchange: e => { const kept = a.llm.saved = a.llm.saved || {}, names = a.llm.names = a.llm.names || {}; if (a.llm.key) kept[a.llm.provider] = a.llm.key; names[a.llm.provider] = a.llm.model || ''; a.llm.provider = e.target.value; if (kept[a.llm.provider]) a.llm.key = kept[a.llm.provider]; else delete a.llm.key; a.llm.model = names[a.llm.provider] || ''; save(); draw(); } })),
+          el('label', {}, 'Provider', sel([['none', 'Not connected'], ['local', 'Local model'], ['scaleway', 'Scaleway: new Anna (test)'], ['deepseek', 'DeepSeek'], ...(['none', 'local', 'scaleway', 'deepseek'].includes(a.llm.provider) ? [] : [[a.llm.provider, 'Other']])], a.llm.provider, { onchange: e => { const kept = a.llm.saved = a.llm.saved || {}, names = a.llm.names = a.llm.names || {}; if (a.llm.key) kept[a.llm.provider] = a.llm.key; names[a.llm.provider] = a.llm.model || ''; a.llm.provider = e.target.value; if (kept[a.llm.provider]) a.llm.key = kept[a.llm.provider]; else delete a.llm.key; a.llm.model = names[a.llm.provider] || ''; save(); draw(); } })),
           a.llm.provider === 'local' ? el('label', {}, 'Model', el('input', { value: a.llm.model, placeholder: 'model name', onchange: e => { a.llm.model = e.target.value.trim(); save(); } })) : null),
         a.llm.provider === 'local' ? el('label', {}, 'Server address', el('input', { type: 'url', value: a.llm.url || '', placeholder: 'http://localhost:11434/v1', onchange: e => { a.llm.url = e.target.value.trim(); save(); } })) : null,
-        ['deepseek', 'local'].includes(a.llm.provider) ? Brain.settings(draw) : el('p', { class: 'hint' }, 'Chat works with DeepSeek or a local model. The key stays on this device and is never synced.'),
+        ['deepseek', 'local', 'scaleway'].includes(a.llm.provider) ? Brain.settings(draw) : el('p', { class: 'hint' }, 'Chat works with DeepSeek or a local model. The key stays on this device and is never synced.'),
         el('h4', {}, 'Voice'),
         el('label', {}, 'Dictation language', sel([['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], a.voice.lang, { onchange: e => { a.voice.lang = e.target.value; save(); } })),
         el('label', {}, 'English voice', sel(Speech.voices(), Speech.englishVoice(), { onchange: e => { a.voice.en = e.target.value; save(); draw(); } })),

@@ -5,7 +5,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app')
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
-NAMES = "parse calc planner store tasks today notes money bank wealth food track gmail mail anna-art facts letters show sense brain hands more studio plan bob speech remind anna look lang settings app link skills".split()
+NAMES = "parse calc planner store tasks today notes money bank wealth food track gmail mail anna-art facts letters show sense brain hands more studio plan link skills core bob speech remind anna look lang settings app".split()
 BOOT = """async names => { document.body.innerHTML = '<nav id="rail"></nav><main id="view"></main><div id="scrim" hidden></div><dialog id="dlg"></dialog><div id="toast" hidden></div>'; location.hash = '#tasks';
   for (const n of names) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/' + n + '.js'; s.onload = ok; s.onerror = () => no(new Error(n)); document.body.appendChild(s); }); }"""
 SEED = """window.SEED = (may = 'auto') => { const n = Date.now(), d = k => Parse.ymd(Parse.addDays(new Date(), k)), t = o => Object.assign({ id: uid(), title: 'x', desc: '', due: '', time: '', repeat: null, priority: 4, project: '', labels: [], mins: 30, done: false, doneAt: 0, created: n, comments: [], section: '', parent: '', deadline: '' }, o);
@@ -36,7 +36,7 @@ TESTS = [
  ('diary: water, food, sport, weight, routine', "const r=ACT({do:'water',glasses_in_all:3},{do:'food',what:'banana',kcal:90,day:'today'},{do:'exercise',what:'run',minutes:40,kcal:400,day:'today'},{do:'weight',kg:78.4},{do:'routine_done',routine:'Stretch'}); const d=dayOf(D(0)); return d.water===3&&d.food[0].name==='banana'&&d.ex[0].name==='run (40 min)'&&TK().metrics[0].entries[0].v===78.4&&TK().routines[0].logs.length===1||JSON.stringify(r)"),
  ('a switched-off planet is a switched-off skill', "anna().agents.find(a=>a.id==='money').enabled=false; const r=ACT({do:'money_spent',who:'Obi',amount:4,day:'today'}); return S.money.tx.length===1&&/switched off/.test(r.p[0])&&!/Rewe/.test(Skills.data())&&!/money_spent/.test(Skills.brief())||JSON.stringify(r)"),
  ('made-up and trick steps do nothing', "const r=ACT({do:'send_email',email:'x'},{do:'constructor'},{do:'__proto__'},{do:'toString'},null,{do:'new_task',title:''}); return !r.r.length&&r.p.length===5&&S.tasks.length===4||JSON.stringify(r)"),
- ('codes in mails are hidden, ids are not shown', "const x=Skills.data(); return !/482913/.test(x)&&!/\"id\"|\\bac\\b/.test(x)&&/Dentist \\| /.test(x)||x"),
+ ('codes in mails are hidden, ids are not shown', "const x=Skills.data(); return !/482913|Where is it/.test(x)&&!/\"id\"|\\bac\\b/.test(x)&&/Dentist \\| /.test(x)||x"),
  ('own wishes on a planet reach the skill', "anna().agents.find(a=>a.id==='tasks').instructions='Always write titles in English.'; return /The person wants here: Always write titles in English/.test(Skills.brief())"),
  ('same step twice counts once', "ACT({do:'new_task',title:'Once',day:'none',time:'none',minutes:0},{do:'new_task',title:'Once',day:'none',time:'none',minutes:0}); return S.tasks.length===5"),
 ]

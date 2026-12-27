@@ -5,14 +5,14 @@ const Link = (() => {
   const HOME = ['localhost', '127.0.0.1', '[::1]'];
   // EUR per million tokens: new input, repeated input, output. Peak prices, so the shown cost is rather too high than too low.
   const START = {
+    scaleway: { name: 'DeepSeek through Scaleway', url: 'https://api.scaleway.ai/v1', model: 'deepseek-v4.1-flash-1214', price: [0.6, 0.12, 1.8] },
     deepseek: { name: 'DeepSeek', url: 'https://api.deepseek.com', model: 'deepseek-flash', price: [0.3, 0.006, 1.2] },
-    europe: { name: 'European host', url: '', model: '', price: [1, 1, 3] },
     local: { name: 'Qwen on this PC', url: 'http://localhost:11434/v1', model: '', price: [0, 0, 0] }
   };
   // every provider keeps its own model name, address and key, also when another one is chosen
   function state(box) {
     const l = box.link = box.link || {};
-    l.main = l.main || 'deepseek'; l.with = l.with || {};
+    l.main = l.main || 'scaleway'; l.with = l.with || {};
     for (const k in START) l.with[k] = Object.assign({}, START[k], l.with[k]);
     return l;
   }
@@ -22,9 +22,9 @@ const Link = (() => {
     if (!p || !p.url || !p.model) return false;
     try { const u = new URL(p.url); if (u.username || u.password) return false; return id === 'local' ? isHome(p.url) : u.protocol === 'https:' && !!p.key; } catch (e) { return false; }
   }
-  // the order in which models are tried; private talk never has an online one in it
+  // Only the chosen model is used. A second one stands in only if the person asked for that (l.standIn), so nobody gets a weaker answer unnoticed.
   function order(l, o = {}) {
-    const all = o.private || o.offline || l.main === 'local' ? ['local'] : [l.main, 'local'];
+    const all = o.private || o.offline ? ['local'] : [l.main].concat(l.standIn || []);
     return [...new Set(all)].filter(id => usable(l.with[id], id));
   }
 
@@ -91,7 +91,7 @@ const Link = (() => {
       if (o.job) { const why = o.job.check(worst(p, c.messages, max)); if (why) throw new Stop(why); }
       try {
         const body = { model: p.model, stream: false, temperature: 0, max_tokens: max, response_format: { type: 'json_object' }, messages: c.messages };
-        if (home) body.reasoning_effort = 'none'; else if (id === 'deepseek') body.thinking = { type: 'disabled' };
+        if (id === 'deepseek') body.thinking = { type: 'disabled' }; else body.reasoning_effort = 'none';
         const r = await go(p.url.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, home ? {} : { authorization: 'Bearer ' + p.key }), body: JSON.stringify(body), signal: o.signal, credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' });
         if (r.status === 402 && !home) throw new Stop('No credits');   // said plainly, not hidden behind a weaker answer
         if (r.status !== 200) throw new Error('answer ' + r.status);

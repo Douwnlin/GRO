@@ -439,7 +439,7 @@ const Plan = (() => {
       if (p.drive) { const x = createTask({ title: trString(p.drive), due: p.due, time: p.time, project: plan.project, priority: 4 }); x.mins = p.mins; made.push(x.id); continue; }
       const t = plan.tasks.find(x => x.id === p.of);
       const desc = [`${t.people} × ${Math.round(p.mins / 6) / 10} h`, t.notes, t.basis].filter(Boolean).join(' · ');
-      const x = createTask({ title: t.title + (p.part ? ` (${p.part})` : ''), desc, due: p.due, time: p.time, project: plan.project, priority: 3 });
+      const x = createTask({ title: t.title + (p.part ? ` (${p.part})` : ''), desc, due: p.due, time: p.time, project: plan.project, priority: t.priority || 3 });
       x.mins = p.mins; made.push(x.id);
     }
     if (remindOn(plan)) { const x = createTask({ title: trString('Finish by') + ' ' + new Date(plan.finishBy + 'T00:00').toLocaleDateString(LC(), { day: 'numeric', month: 'short' }) + ': ' + plan.project, due: remindOn(plan), time: '09:00', remind: 0, project: plan.project, priority: 2 }); x.mins = 15; made.push(x.id); Remind.ask(); }

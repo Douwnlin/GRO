@@ -260,7 +260,7 @@ function securityPanel() {
   const pinPass = pw('Current passphrase', 'current-password'), pin = pw('New PIN (4 to 8 digits)', 'off'); pin.inputMode = 'numeric'; pin.maxLength = 8;
   const setPin = v => V.setPin(pinPass.value, v).then(() => say(v ? 'PIN saved.' : 'PIN removed.'), e => say(e.message));
   const lastBackup = V.getLog().filter(x => x.e === 'backup').pop();
-  const a = S.anna || {}, cloud = !!(a.llm && a.llm.provider === 'deepseek' && a.llm.key);
+  const a = S.anna || {}, cloud = !!(a.llm && ['deepseek', 'scaleway'].includes(a.llm.provider) && a.llm.key);
   const sync = window.GROSync ? GROSync.status() : {};
   const bad = (S.connectors || []).filter(c => !/^https:/i.test(c.url) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(c.url)).length;
   const it = V.integrity(), signed = V.signedUntil ? V.signedUntil() : 0;
