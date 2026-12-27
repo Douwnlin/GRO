@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('groDesktop', {
   popOut: id => ipcRenderer.invoke('gro:pop', String(id)),
   focus: id => ipcRenderer.send('gro:focus', String(id)),
   studio: (what, args) => ipcRenderer.invoke('gro:studio', String(what), args || {}),
+  shot: box => ipcRenderer.invoke('gro:shot', box || {}),
   front: () => ipcRenderer.send('gro:front'),
   list: () => ipcRenderer.invoke('gro:list'),
   onClosed: cb => ipcRenderer.on('gro:closed', (_e, id) => cb(id)),

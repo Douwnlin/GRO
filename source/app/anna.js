@@ -747,7 +747,7 @@ Views.anna = {
     Brain.warm();
     const a = anna();
     Brain.adopt();
-    const send = () => { const v = input.value; AnnaUI.draft = ''; if (v.trim()) submitRequest(v); else setOpen(false); };
+    const send = () => { const v = input.value || (Show.has() ? trString('What is this?') : ''); AnnaUI.draft = ''; if (v.trim()) submitRequest(v); else setOpen(false); };
     const input = el('input', { class: 'annain', autocomplete: 'off', 'aria-label': 'Type a message', value: AnnaUI.draft,
       oninput: e => { AnnaUI.draft = e.target.value; if (!e.target.value) AnnaUI.spoken = false; }, onkeydown: e => { if (e.key === 'Enter') send(); else if (e.key === 'Escape') setOpen(false); },
       onblur: () => setTimeout(() => { if (input.isConnected && !input.value.trim() && !AnnaUI.listening && !bar.contains(document.activeElement)) setOpen(false); }, 150) });
@@ -765,7 +765,7 @@ Views.anna = {
     const panel = el('aside', { class: 'spanel', hidden: true }), prop = el('div', { class: 'sprop', hidden: true }), ans = el('div', { class: 'sans', hidden: true, role: 'status' });
     const space = el('div', { class: 'space' }, cv,
       tip, keys, panel, prop, ans,
-      bar);
+      bar, Show.chip());
     function drawPanel() {
       const g = a.agents.find(x => x.id === AnnaUI.sel); if (!g) { panel.hidden = true; return; }
       const row = (label, ctl, hint) => el('label', { class: 'frow' }, el('span', {}, label), ctl, hint ? el('small', {}, hint) : null);
@@ -833,6 +833,8 @@ function annaSettings() {
         })(),
         [el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!a.voice.wake, onchange: e => { a.voice.wake = e.target.checked; Wake.retry(); save(); } }), 'Listen for “Hey Anna”'),
           el('p', { class: 'hint' }, window.groDesktop ? 'Works while GRO is open, also behind other windows. Needs Speaches running on this PC; the sound never leaves it.' : 'Works while GRO is open and on screen. With Speaches the sound stays on this computer; without it your browser may send it to its maker, such as Google or Microsoft.')],
+        window.groDesktop ? [el('label', { class: 'check' }, el('input', { type: 'checkbox', disabled: !Show.can(), checked: Show.can() && Brain.options().show !== false, onchange: e => { Brain.options().show = e.target.checked; save(); } }), 'Show Anna something with the scroll wheel'),
+          el('p', { class: 'hint' }, Show.can() ? 'Hold the scroll wheel anywhere in GRO and drag a box. The picture is attached to your next message. It goes only to a model on this computer and is never saved.' : 'Needs the newest Windows app. Install it once with the setup file.')] : null,
         el('p', { class: 'hint' }, 'To edit an agent, click its planet.'),
         el('div', { class: 'dlg-actions' },
           el('button', { onclick: () => { const g = { id: uid(), name: 'New agent', enabled: true, role: 'Describe what this agent does.', instructions: '' }; a.agents.push(g); anna(); AnnaUI.sel = g.id; commit(); close(); } }, 'Add agent'),

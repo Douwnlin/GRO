@@ -217,6 +217,16 @@ app.whenReady().then(() => {
   ipcMain.on('gro:focus', (e, id) => { const w = pops[id]; if (w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.focus(); } });
   // "Hey Anna" was said while GRO is behind other windows
   ipcMain.on('gro:front', e => { if (!fromMain(e) || !main || main.isDestroyed()) return; if (main.isMinimized()) main.restore(); main.show(); main.focus(); });
+  // a part of GRO's own main window as a picture, for "show Anna"; nothing outside that window can be taken
+  ipcMain.handle('gro:shot', async (e, b) => {
+    if (!fromMain(e)) return '';
+    const z = e.sender.getZoomFactor(), [w, h] = main.getContentSize(), n = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) * z) || 0));
+    const x = n(b.x, w - 1), y = n(b.y, h - 1), width = Math.min(w - x, n(b.width, w)), height = Math.min(h - y, n(b.height, h)); if (width < 4 || height < 4) return '';
+    let img = await e.sender.capturePage({ x, y, width, height }); if (img.isEmpty()) return '';
+    const s = img.getSize(), big = Math.max(s.width, s.height), k = Math.min(1024 / big, Math.max(1, Math.min(4, 128 / Math.min(s.width, s.height)))); if (k !== 1)   // small enough to be quick, large enough to be read
+      img = img.resize({ width: Math.max(1, Math.round(s.width * k)), quality: 'best' });
+    return 'data:image/jpeg;base64,' + img.toJPEG(85).toString('base64');
+  });
   // Higgsfield for the Visualist, see higgsfield.js; only GRO's own main window may use it
   const studio = require('./higgsfield.js')({ dir: userDir, fetch: (u, o) => net.fetch(u, o), open: u => shell.openExternal(u),
     seal: t => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : null), unseal: b => safeStorage.decryptString(b),

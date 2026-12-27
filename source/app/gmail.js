@@ -183,6 +183,24 @@ const Gmail = (function () {
     st.busy = false; redraw(); changed();
   }
 
+  const fresh = () => !token() || Date.now() - st.last < 2 * 60000;
+  // Searches all of Gmail (not trash or spam). What is found and not here yet is added; returns Gmail's message numbers.
+  async function search(terms, rest) {
+    if (!token() || !(terms.length || rest)) return [];
+    const clean1 = w => String(w).replace(/[^\p{L}\p{N}@.-]/gu, ''), forms = w => { const x = clean1(w), base = x.replace(/(?:ing|ed|er|es|s)$/, ''); return x.length > 5 && base.length > 3 && base !== x ? [x, base, base + 'ing', base + 'ed'] : [x]; };
+    const list = [...new Set(terms.flatMap(forms))].filter(Boolean).slice(0, 24), q = (list.length ? '{' + list.join(' ') + '} ' : '') + (rest || '');
+    const ids = ((await api('messages?maxResults=' + (list.length ? 12 : 40) + '&q=' + encodeURIComponent(q.trim()))).messages || []).map(x => x.id), have = new Set((S.mail || []).map(m => m.gid));
+    const acct = (st.address || S.gmailAddress || '').toLowerCase(), places = ((S.mailPlaces = S.mailPlaces || {})[acct] = S.mailPlaces[acct] || {});
+    const got = (await Promise.all(ids.filter(id => !have.has(id)).map(id => api('messages/' + id + '?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Message-ID').catch(() => null)))).filter(Boolean);
+    got.forEach(g => {
+      if ((S.mail || []).some(m => m.gid === g.id)) return;
+      const labels = g.labelIds || [], place = placeOf(labels), from = person(header(g, 'from')), srv = { read: !labels.includes('UNREAD'), starred: labels.includes('STARRED'), place };
+      S.mail.push(Object.assign({ id: 'g-' + g.id, gid: g.id, gmail: true, folder: place, acct, read: srv.read, starred: srv.starred, tid: g.threadId, mid: header(g, 'message-id'), from: from.name, addr: from.addr, to: header(g, 'to'), subject: header(g, 'subject') || '(no subject)', body: entity(g.snippet), date: new Date(+g.internalDate).toISOString(), srv }, recall(places[g.id], place)));
+    });
+    if (got.length) { save(); redraw(); }
+    return ids;
+  }
+
   const loading = {};
   async function load(m) {
     if (!m || !m.gmail || bodies[m.id] !== undefined || loading[m.id] || !token()) return;
@@ -220,5 +238,5 @@ const Gmail = (function () {
   }
 
   if (supported() && !desk()) takeAnswer();
-  return { supported, redirectUri, linked, token, connect, disconnect, refresh, changed, load, bodyOf, fullText, send, keepDraft, opened, status: () => st };
+  return { supported, redirectUri, linked, token, connect, disconnect, refresh, fresh, search, changed, load, bodyOf, fullText, send, keepDraft, opened, status: () => st };
 })();

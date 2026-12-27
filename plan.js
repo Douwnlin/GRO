@@ -131,7 +131,7 @@ const Job = (() => {
   };
   function asked(text) {
     const out = [], open = /\?|\b(?:need|know|tell|confirm|brauche|sag)\b/i.test(text || '');   // a list only asks when the text does
-    String(text || '').split(/\n|(?<=[?!])\s+(?=[\p{Lu}\d"“(])|(?<=[a-zäöüß)])\.\s+/u).filter(l => /\?|\b(?:need to know|let me know|please (?:confirm|tell)|tell me)\b/i.test(l) || (open && /^\s*(?:\d+[.)]|[-•*])\s/.test(l) && !/\d\s*(?:h\b|hours?|stunden|m2|m²)/i.test(l))).forEach(l => Object.keys(ABOUT).filter(k => ABOUT[k].test(l) && !(k === 'hours' && ABOUT.from.test(l) && !/\bhours|stunden/i.test(l))).map(k => [l.search(ABOUT[k]), k]).sort((a, b) => a[0] - b[0]).forEach(([, k]) => { if (!out.includes(k)) out.push(k); }));
+    String(text || '').split(/\n|(?<=[?!])\s+(?=[\p{Lu}\d"“(])|(?<=[a-zäöüß)])\.\s+/u).filter(l => /\?|\b(?:need (?:to know|a few|some|more|the following|these|your|one more)|let me know|please (?:confirm|tell)|tell me)\b/i.test(l) || (open && /^\s*(?:\d+[.)]|[-•*])\s/.test(l) && !/\d\s*(?:h\b|hours?|stunden|m2|m²)/i.test(l))).forEach(l => Object.keys(ABOUT).filter(k => ABOUT[k].test(l) && !(k === 'hours' && ABOUT.from.test(l) && !/\bhours|stunden/i.test(l))).map(k => [l.search(ABOUT[k]), k]).sort((a, b) => a[0] - b[0]).forEach(([, k]) => { if (!out.includes(k)) out.push(k); }));
     return out;
   }
   const FILL = "(?:(?:let'?s (?:say|do|make it)|so|well|um+|uh+|ehm|okay|ok|yeah|about|around|roughly|maybe|usually|normally|probably|say|like|just|only|max(?:imum)?|ca\\.?|etwa|ungefähr|normalerweise|it'?s|i'?d say|i (?:usually |normally |can )?(?:work|do)|we (?:usually )?(?:work|do)|ich arbeite|meistens)[\\s,]*)*";
@@ -148,6 +148,8 @@ const Job = (() => {
     const v = findDrive(s); if (v) f.drive = v; if (!SIDE.test(s) && /\b(?:remind\w*|erinner\w*)\b/i.test(s) && !/\b(?:no|without|kein\w*|ohne|don'?t)\b[^.,;\n]{0,15}(?:remind|erinner)/i.test(s)) { const n = rx('\\b' + N + '\\s*(?:days?|tage?)\\s*(?:before|vorher|earlier|vor)').exec(s); f.remind = n ? number(n[1]) : 2; }
     if (!f.rate) { const m = rx('\\b(?:paint|cover|streich\\w*)\\b[^.,;\\n\\d]{0,12}?\\b' + N + '\\s*(?:-|–|to|or|bis)\\s*' + N + '\\b(?!\\s*(?:hours?|h\\b|days?|doors?|rooms?|walls?|coats?|min|people|stunden|tage))').exec(s); if (m && number(m[1]) < number(m[2])) f.rate = number(m[1]) + '–' + number(m[2]) + ' m²/h'; }
     const coats = rx('\\b' + N + '\\s*(?:coats?|layers?|anstriche?|mal streichen)\\b').exec(s); if (coats && number(coats[1]) <= 6) f.coats = number(coats[1]);
+    // "just me, 7 hours, start 8, no weekends": in a list of such details the hours are the working day
+    if (f.hours === undefined && ['from', 'weekends', 'people', 'rate'].filter(k => f[k] !== undefined).length > 1) { const b = s.split(/[,;\n]+/).map(x => [ALLHOURS.exec(x), x]).filter(x => x[0] && rx(H + '\\W*', 'i').test(x[1].replace(/^\W*(?:\d|\p{L})+/u, '')) && dayLength(number(x[0][1])) && number(x[0][1]) >= 3); if (b.length === 1) f.hours = number(b[0][0][1]); }
     if (!ask.length) { if (FREE.test(s) && s.trim().split(/\s+/).length < 12) f.free = true; return f; }
     // numbered answers belong to the numbered questions; the same count of fragments is taken in order
     const marks = [...s.matchAll(/(?:^|[\s,;])(\d)[.):]\s*(?=\S)/g)].filter((m, i) => +m[1] === i + 1);
@@ -213,7 +215,7 @@ const Job = (() => {
       heard += '\n' + (m.text || ''); const got = Object.assign({}, m.facts, understand(m.text, question)); if (f.weekends !== undefined && got.weekends !== undefined && !rx(W).test(m.text) && findWeekends(m.text) === null) delete got.weekends; Object.assign(f, got); if (m.now) Object.assign(mine, got);
     });
     const waiting = turns.flatMap(m => m.plans || []).filter(p => p.state === 'wait').pop();
-    const active = turns.some(m => m.role === 'user' && about(m.text || '')) || !!waiting, ask = asked(question);
+    const active = turns.some(m => m.role === 'user' && (m.about || about(m.text || ''))) || !!waiting, ask = asked(question);
     const answering = !!prev && !!prev.text && turns[turns.length - 2] === prev && (/\?/.test(prev.text) || ask.length > 0) && !/\?\s*$/.test(text.trim());
     const side = SIDE.test(text), go = active && !side && !!prev && GO.test(text) && !/\?\s*$/.test(text.trim());
     // she asked for the start of the day and they went on without saying it: the plan is shown with that box empty, so she does not ask in circles

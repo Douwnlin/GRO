@@ -3,6 +3,7 @@ window.LAB = (() => {
   const out = []; let state = 'idle', raw = [];
   const real = window.fetch.bind(window);
   window.fetch = async (u, o) => {
+    if (/\/api\/show$/.test(String(u))) return real(u, o);
     if (!/chat\/completions/.test(String(u))) return Promise.reject(new Error('blocked in lab'));
     const b = JSON.parse(o.body), rec = { stream: !!b.stream, msgs: b.messages.length, chars: b.messages.reduce((n, m) => n + String(m.content || '').length, 0), tools: (b.tools || []).length, last: String(b.messages[b.messages.length - 1].content || '').slice(-160), t0: performance.now(), said: '', calls: '' }; raw.push(rec);
     if (b.stream) { b.stream_options = { include_usage: true }; o = Object.assign({}, o, { body: JSON.stringify(b) }); }
@@ -46,7 +47,7 @@ window.LAB = (() => {
   async function boot(base) {
     localStorage.clear(); document.body.innerHTML = '<nav id="rail"></nav><main id="view"></main><div id="scrim" hidden></div><dialog id="dlg"></dialog><div id="toast" hidden></div>'; location.hash = '#tasks';
     window.LABERR = []; addEventListener('error', e => LABERR.push(e.message)); addEventListener('unhandledrejection', e => LABERR.push('p ' + (e.reason && e.reason.message)));
-    for (const n of ["parse", "calc", "planner", "store", "tasks", "today", "notes", "money", "bank", "wealth", "food", "track", "gmail", "mail", "anna-art", "facts", "sense", "brain", "hands", "more", "studio", "plan", "bob", "speech", "remind", "anna", "look", "lang", "settings", "app"]) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + n + '.js'; s.onload = ok; s.onerror = () => no(new Error('load ' + n)); document.body.appendChild(s); });
+    for (const n of ["parse", "calc", "planner", "store", "tasks", "today", "notes", "money", "bank", "wealth", "food", "track", "gmail", "mail", "anna-art", "facts", "letters", "show", "sense", "brain", "hands", "more", "studio", "plan", "bob", "speech", "remind", "anna", "look", "lang", "settings", "app"]) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + n + '.js'; s.onload = ok; s.onerror = () => no(new Error('load ' + n)); document.body.appendChild(s); });
   }
   return { boot, out, run, seed, day, model: 'qwen3.5:latest', url: 'http://localhost:11434/v1', status: () => ({ state, now: LAB.now, done: out.map(o => o.name + ': ' + JSON.stringify(o.ok)) }) };
 })();
